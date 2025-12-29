@@ -1,14 +1,4 @@
-# Firebase & Project Secrets
-.env
-functions/.env
-.firebase/
-firebase-debug.log*
-firestore-debug.log*
-
-# Node / Dependencies
 node_modules/
-dist/
-build/
-
-# Local OS Files
-.DS_Store
+.env
+.firebase/
+*.log
