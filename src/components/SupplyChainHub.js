@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { db } from '../index';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { useAddress } from '@thirdweb-dev/react';
 
 const SupplyChainHub = ({ prefill }) => {
   const [status, setStatus] = useState('');
+  const address = useAddress();
 
   // Only update if prefill actually changes and isn't empty
   useEffect(() => { 
@@ -10,23 +13,26 @@ const SupplyChainHub = ({ prefill }) => {
   }, [prefill]);
 
   const broadcastUpdate = async () => {
-    // Safety Check: Prevent crash if ENV is missing
-    const instance = process.env.REACT_APP_MASTODON_INSTANCE || 'https://mastodon.social';
-    const token = process.env.REACT_APP_MASTODON_TOKEN;
+    if (!address) {
+      alert("Error: Please connect your wallet to broadcast.");
+      return;
+    }
 
-    if (!token) {
-      alert("Error: No Token Detected. Check ENV settings.");
+    if (!status.trim()) {
+      alert("Error: Broadcast content cannot be empty.");
       return;
     }
 
     try {
-      await axios.post(`${instance}/api/v1/statuses`, 
-        { status }, 
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      await addDoc(collection(db, "transmissions"), {
+        content: status,
+        sender: address,
+        timestamp: serverTimestamp(),
+      });
       setStatus('');
-      alert("Broadcast Successful.");
+      alert("Broadcast Secured on Firestore.");
     } catch (e) { 
+      console.error("Firestore Error:", e);
       alert("Transmission Failed."); 
     }
   };
@@ -39,6 +45,7 @@ const SupplyChainHub = ({ prefill }) => {
         rows='4'
         value={status}
         onChange={(e) => setStatus(e.target.value)}
+        placeholder="ENTER TRANSMISSION DATA..."
       />
       <button 
         onClick={broadcastUpdate} 

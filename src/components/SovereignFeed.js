@@ -1,37 +1,34 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
+import { db } from "../index";
+import { collection, query, orderBy, onSnapshot } from "firebase/firestore";
 
 const SovereignFeed = () => {
   const [posts, setPosts] = useState([]);
   const [status, setStatus] = useState("INITIALIZING...");
 
   useEffect(() => {
-    const fetchFeed = async () => {
-      setStatus("SCANNING MASTODON NODE...");
-      try {
-        const instance = process.env.REACT_APP_MASTODON_INSTANCE;
-        const userId = process.env.REACT_APP_MASTODON_USER_ID;
-
-        if (!instance || !userId) {
-          setStatus("CONFIG_MISSING");
-          return;
-        }
-
-        const res = await axios.get(`${instance}/api/v1/accounts/${userId}/statuses`);
-        
-        // Safety Check: Ensure data is an array before setting state
-        if (res.data && Array.isArray(res.data)) {
-          setPosts(res.data);
-          setStatus("ONLINE");
-        } else {
-          setStatus("INVALID_DATA_FORMAT");
-        }
-      } catch (e) {
-        console.error(e);
+    setStatus("SCANNING SECURE NODE...");
+    
+    try {
+      const q = query(collection(db, "transmissions"), orderBy("timestamp", "desc"));
+      
+      const unsubscribe = onSnapshot(q, (querySnapshot) => {
+        const transmissions = [];
+        querySnapshot.forEach((doc) => {
+          transmissions.push({ id: doc.id, ...doc.data() });
+        });
+        setPosts(transmissions);
+        setStatus("ONLINE");
+      }, (e) => {
+        console.error("Firestore Feed Sync Error:", e);
         setStatus("NODE_OFFLINE");
-      }
-    };
-    fetchFeed();
+      });
+
+      return () => unsubscribe();
+    } catch (e) {
+      console.error("Firestore Initialization Error:", e);
+      setStatus("CONFIG_ERROR");
+    }
   }, []);
 
   return (
@@ -43,17 +40,23 @@ const SovereignFeed = () => {
       <div className="space-y-4">
         {posts && posts.length > 0 ? (
           posts.map((post) => (
-            <div key={post.id || Math.random()} className="border-b border-cyan-900/30 pb-3">
-              <p className="text-[9px] text-slate-500">[{post.created_at ? new Date(post.created_at).toLocaleDateString() : 'UNKNOWN_TIME'}]</p>
-              <div 
-                className="text-cyan-100 text-xs leading-relaxed overflow-hidden" 
-                dangerouslySetInnerHTML={{ __html: post.content || "" }} 
-              />
+            <div key={post.id} className="border-b border-cyan-900/30 pb-3">
+              <div className="flex justify-between items-center mb-1">
+                <p className="text-[9px] text-slate-500">
+                  [{post.timestamp?.toDate ? new Date(post.timestamp.toDate()).toLocaleString() : 'PENDING_SYNC'}]
+                </p>
+                <p className="text-[8px] text-cyan-800">
+                  SENDER: {post.sender?.substring(0, 6)}...{post.sender?.substring(38)}
+                </p>
+              </div>
+              <div className="text-cyan-100 text-xs leading-relaxed overflow-hidden whitespace-pre-wrap">
+                {post.content}
+              </div>
             </div>
           ))
         ) : (
           <div className="text-slate-600 text-[10px] py-10 text-center border border-dashed border-slate-800">
-            NO ACTIVE TRANSMISSIONS FOUND IN THIS SECTOR
+            NO ACTIVE FIRESTORE TRANSMISSIONS FOUND
           </div>
         )}
       </div>

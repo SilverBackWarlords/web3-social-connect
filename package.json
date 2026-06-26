@@ -1,20 +1,40 @@
 {
-  "name": "mastodon-bridge",
+  "name": "web3-social-connect",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
   "scripts": {
+    "build": "react-app-rewired build",
     "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "browserslist": {
+    "production": [
+      ">0.2%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version",
+      "last 1 safari version"
+    ]
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
+    "@thirdweb-dev/react": "^4.9.4",
+    "ajv": "^8.20.0",
+    "axios": "^1.18.1",
     "dotenv": "^17.2.3",
-    "ethers": "^6.16.0",
+    "ethers": "^5.7.2",
+    "firebase": "^12.15.0",
     "firebase-admin": "^13.6.0",
     "megalodon": "^10.2.0",
-    "mongodb": "^7.0.0"
+    "mongodb": "^7.0.0",
+    "react": "^19.2.7",
+    "react-app-rewired": "^2.2.1",
+    "react-dom": "^19.2.7",
+    "react-scripts": "^5.0.1"
   }
 }

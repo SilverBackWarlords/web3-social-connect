@@ -2,3 +2,23 @@ node_modules/
 .env
 .firebase/
 *.log
+
+# Production Build Assets
+build/
+dist/
+
+# Firebase configuration caches
+.firebase/
+*-debug.log
+firebase-debug-*.log
+
+# Sensitive Private Keys, Credentials, and Environment Files
+.env
+.env.local
+.env.*.local
+*.pem
+*.json
+!firebase.json
+!.firebaserc
+!package.json
+!database.rules.json
