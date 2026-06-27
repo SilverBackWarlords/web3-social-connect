@@ -19,3 +19,10 @@ This document tracks the verified application state, infrastructure configuratio
 * **Simulate Contract Deploy Loop**: `npx hardhat run scripts/deploy.js`
 * **Deploy Frontend Code to Live Web**: `gatsby clean && gatsby build && firebase deploy --only hosting`
 * **Secure Progress to Branch History**: `git add . && git commit -m "update" && git push origin feature/ai-integration`
+## 🏢 Institutional Enterprise API Mapping (Pending Hookup)
+* **Coinbase CDP API**: Configured for secure user fiat-to-crypto debit card on-ramps and automated pricing feeds.
+* **
+**: Mapped for high-speed DEX aggregation swaps targeting PAXG (Tokenized Gold) and XRP with an integrated corporate take-rate fee loop.
+* **Mercury Corporate API**: Set up for automated business treasury wire tracking and liquidity settlement routines.
+* **Compliance Grade**: Strictly Non-Custodial architecture to align with commodity-grade trading regulations.
+
