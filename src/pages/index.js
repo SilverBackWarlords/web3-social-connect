@@ -1,0 +1,1 @@
+import * as React from "react"; export default function Home() { return <div style={{padding: "40px", fontFamily: "sans-serif", backgroundColor: "#0f172a", color: "#fff", minHeight: "100vh"}}><h1>🚀 Sovereign Web3 Dashboard Active</h1><p style={{color: "#94a3b8"}}>Navigate to /Blog, /Gaming, or /Streaming to interact with your local sandbox database pipelines.</p></div>; }
