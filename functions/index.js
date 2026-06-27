@@ -1,25 +1,37 @@
 const { onCall, onRequest } = require("firebase-functions/v2/https");
+const { onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { initializeApp } = require("firebase-admin/app");
-const { getFirestore } = require("firebase-admin/firestore"); // New import
+const { getFirestore } = require("firebase-admin/firestore");
 const { getStorage } = require("firebase-admin/storage");
 const { VertexAI } = require('@google-cloud/vertexai');
 const pdf = require('pdf-parse');
 const logger = require("firebase-functions/logger");
 
+// Initialize core Firebase Admin environment
 initializeApp();
-const db = getFirestore(); // New initialization
+const db = getFirestore();
 
+/**
+ * 🛠️ 1. RESEARCH AGENT
+ * Triggered via callable web requests from your frontend React UI.
+ * Extracts data from PDFs/TXT files and reads them via Vertex AI Gemini.
+ */
 exports.researchAgent = onCall({ region: "us-central1" }, async (request) => {
-    const vertexAI = new VertexAI({project: process.env.GCLOUD_PROJECT, location: 'us-central1'});
-    const generativeModel = vertexAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    // Lock down project credentials safely
+    const vertexAI = new VertexAI({ project: process.env.GCLOUD_PROJECT || "web3-social-connect", location: "us-central1" });
+    
+    // Upgraded from deprecated 1.5 model to prevent quota deployment timeouts
+    const generativeModel = vertexAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
     try {
         const bucket = getStorage().bucket("web3-social-connect-research-vault");
-        const [files] = await bucket.getFiles({ prefix: 'research/' });
+        const [files] = await bucket.getFiles({ prefix: "research/" });
         
         const targetFile = files.find(f => f.name.endsWith('.pdf') || f.name.endsWith('.txt'));
 
-        if (!targetFile) return { status: "error", message: "Vault is empty. Please upload a PDF or TXT." };
+        if (!targetFile) {
+            return { status: "error", message: "Vault is empty. Please upload a PDF or TXT file to the storage bucket." };
+        }
 
         const [content] = await targetFile.download();
         let textToAnalyze = "";
@@ -41,55 +53,69 @@ exports.researchAgent = onCall({ region: "us-central1" }, async (request) => {
             summary: response.candidates[0].content.parts[0].text
         };
     } catch (error) {
+        logger.error("Research Agent Error:", error);
         return { status: "error", message: error.message };
     }
 });
 
 /**
- * Mastodon Webhook Receiver
- * This function listens for POST requests from Mastodon's webhook service.
+ * 📡 2. SOVEREIGN TRANSMISSION LISTENERS (Replaces Dead Mastodon Webhook)
+ * Automatically awakens whenever a user drops transaction data into your Firestore database.
+ * Parses strings for valid Ethereum wallet profiles instantly.
  */
-exports.mastodonWebhook = onRequest(async (req, res) => { // Changed to async
-  // 1. Security Check: Only allow POST requests
-  if (req.method !== 'POST') {
-    res.status(405).send('Method Not Allowed');
-    return;
-  }
-
-  try {
-    const payload = req.body;
-    const eventType = payload.event; // e.g., "status.created"
+exports.onNewWalletTransmission = onDocumentCreated("transmissions/{docId}", async (event) => {
+    const snapshot = event.data;
+    if (!snapshot) return null;
     
-    logger.info(`Received ${eventType} from Mastodon`);
+    const data = snapshot.data();
+    logger.info(`📡 Monitoring fresh pipeline transmission entry: ${event.params.docId}`);
+    
+    const contentToAnalyze = data.content || "";
+    const walletRegex = /0x[a-fA-F0-9]{40}/;
+    const walletFound = contentToAnalyze.match(walletRegex);
 
-    // 2. The Parser: Focus on status updates (Your Posts)
-    if (eventType === 'status.created' || eventType === 'status.updated') {
-      const statusData = payload.object;
-      
-      const refinedPost = {
-        postId: statusData.id,
-        content: statusData.content, // This contains your Web3/Gold knowledge
-        url: statusData.url,
-        createdAt: statusData.created_at,
-        account: statusData.account.username,
-        tags: statusData.tags || [],
-        processedAt: new Date().toISOString()
-      };
-
-      // 3. Store in Firestore for the UI to "See"
-      await db.collection('sovereign_feed').doc(statusData.id).set(refinedPost);
-      
-      logger.info("Successfully parsed and saved Mastodon post to Firestore.");
+    if (walletFound) {
+        const extractedAddress = walletFound[0];
+        logger.info(`💎 Success: Valid Web3 Wallet Identified: ${extractedAddress}`);
+        
+        // Securely capture target metrics in Firestore
+        await db.collection("user_wallets").doc(event.params.docId).set({
+            wallet: extractedAddress,
+            source: "firestore_native_transmission_pipeline",
+            linked_at: new Date()
+        }, { merge: true });
+        
+        logger.info("💾 Wallet safely backed up to secure system collections.");
     }
-
-    res.status(200).send('Successfully Parsed');
-  } catch (error) {
-    logger.error("Parsing Error:", error);
-    res.status(500).send('Internal Server Error');
-  }
+    return null;
 });
 
-// --- Advanced Logic Exports ---
+exports.mintSilverbackSupport = onCall({ region: "us-central1" }, async (request) => {
+    const userWallet = request.data?.walletAddress || "0xAnonymous";
+    try {
+        logger.info(`🦍 Sovereign Handshake initiated for: ${userWallet}`);
+        const metadata = {
+            status: "success",
+            message: "Trust Established. Beacon Active.",
+            nftName: "SilverbackGod Gorilla: Detroit-Africa Beacon",
+            description: "Acknowledgment of Sovereign Support. The bridge is open.",
+            attributes: [
+                { "trait_type": "Origin", "value": "Detroit" },
+                { "trait_type": "Destination", "value": "Africa" },
+                { "trait_type": "Rank", "value": "Sovereign Supporter" }
+            ],
+            mintedAt: new Date().toISOString()
+        };
+        await db.collection("sovereign_beacons").doc(userWallet).set(metadata, { merge: true });
+        logger.info(`💾 Secure local ledger record established for wallet: ${userWallet}`);
+        return metadata;
+    } catch (error) {
+        logger.error("❌ Minting Error:", error.message);
+        return { status: "error", message: "Handshake failed." };
+    }
+});
+
+// --- Advanced System Exports ---
 const advancedLogic = require('./advanced-logic');
 
 exports.handleKYC = advancedLogic.handleKYC;
