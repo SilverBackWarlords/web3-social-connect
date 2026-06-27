@@ -1,1 +1,22 @@
-// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n\ncontract SovereignHandshake {\n    string public name = "Detroit-Africa Handshake Beacon";\n    string public symbol = "SVB";\n    address public owner;\n\n    mapping(address => bool) public isSupporter;\n\n    event HandshakeClaimed(address indexed supporter, uint256 timestamp);\n\n    constructor() {\n        owner = msg.sender;\n    }\n\n    function claimHandshake() external {\n        require(!isSupporter[msg.sender], "Sovereign handshake already active for this node.");\n        isSupporter[msg.sender] = true;\n        emit HandshakeClaimed(msg.sender, block.timestamp);\n    }\n}
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract SovereignHandshake {
+    string public name = "Detroit-Africa Handshake Beacon";
+    string public symbol = "SVB";
+    address public owner;
+
+    mapping(address => bool) public isSupporter;
+
+    event HandshakeClaimed(address indexed supporter, uint256 timestamp);
+
+    constructor() {
+        owner = msg.sender;
+    }
+
+    function claimHandshake() external {
+        require(!isSupporter[msg.sender], "Sovereign handshake already active for this node.");
+        isSupporter[msg.sender] = true;
+        emit HandshakeClaimed(msg.sender, block.timestamp);
+    }
+}
