@@ -30,6 +30,7 @@
     "ethers": "^5.7.2",
     "firebase": "^12.15.0",
     "firebase-admin": "^13.6.0",
+    "gatsby": "^5.16.1",
     "megalodon": "^10.2.0",
     "mongodb": "^7.0.0",
     "react": "^19.2.7",
