@@ -22,3 +22,9 @@ firebase-debug-*.log
 !.firebaserc
 !package.json
 !database.rules.json
+
+# Heavy Compiler and Build Artifacts
+artifacts/
+cache/
+.cache/
+public/
