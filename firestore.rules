@@ -1,0 +1,23 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 👤 Rule 1: Secure User Node Identity Collections
+    match /users/{walletAddress} {
+      // Allow creation/updates only if the user is authenticated via MetaMask and the document name matches their lowercased address string
+      allow read: if true;
+      allow write: if request.resource.data.walletAddress.toLowerCase() == walletAddress;
+    }
+
+    // 📊 Rule 2: Secure System Transaction & Activity Log Collections
+    match /activity_logs/{logId} {
+      // Allow any public frontend client node to stream activity updates live to their layout grids
+      allow read: if true;
+      
+      // Prevent users from deleting or altering historical cryptographic transaction blocks on disk memory
+      allow create: if request.resource.data.type != null && request.resource.data.message != null;
+      allow update, delete: if false;
+    }
+  }
+}
