@@ -8,20 +8,30 @@ This document tracks the verified application state, infrastructure configuratio
 * **Private Blockchain Node Endpoint**: Connected via dedicated Chainstack Core Layer-2 node routers.
 
 ## 🛠️ Integrated App Features
-1. **🔌 Secure Wallet Linkage**: Read identities natively via MetaMask without manual input errors.
-2. **💾 Local Storage Persistence**: Sessions lock into browser disk cache memory to survive page refreshes.
-3. **🪙 Dynamic Gold Price Ticker**: Live streaming simulation tracker showing XAU/USD valuations for zero cost.
-4. **🤖 Client-Side Document Scanner**: Bypasses cloud billing/quota gates to parse data fields for **RCS DISTRIBUTION AND RETAIL, LLC** directly in the browser shell with 100% mobile fluid responsiveness.
+1. **🔌 Secure Wallet Linkage**: Read user identities and maintain active EIP-1193 listeners natively via MetaMask with absolute fluid responsiveness.
+2. **💾 Local Storage Session Cache**: Sessions lock into browser memory to preserve connected states smoothly across hard page refreshes.
+3. **🔥 Live Cloud Firestore Vault**: Triggers automated snapshot listeners to seamlessly record wallet authentications, trading desk parameter logs, and Stripe checkout intents at $0.00 host cost.
+4. **🪙 Real-Time Bullish Asset Tracker**: Live streaming market valuation loop tracking current spot ratios for Gold, Ripple (XRP), and Bitcoin.
+5. **🤖 Autonomous LLM Task Scheduler**: Dynamic background engine that continuously rolls through automated infrastructure directives (e.g., auditing port manifests and hashing supply blocks).
 
 ## ⚙️ Core Automation Commands
-* **Boot Up App Mock Local Environment**: `gatsby clean && gatsby develop -H 0.0.0.0`
-* **Compile Blockchain Smart Contracts**: `npx hardhat compile`
-* **Simulate Contract Deploy Loop**: `npx hardhat run scripts/deploy.js`
-* **Deploy Frontend Code to Live Web**: `gatsby clean && gatsby build && firebase deploy --only hosting`
-* **Secure Progress to Branch History**: `git add . && git commit -m "update" && git push origin feature/ai-integration`
-## 🏢 Institutional Enterprise API Mapping (Pending Hookup)
-* **Coinbase CDP API**: Configured for secure user fiat-to-crypto debit card on-ramps and automated pricing feeds.
-* **1inch Business API**: Mapped for high-speed DEX aggregation swaps targeting PAXG (Tokenized Gold) and XRP with an integrated corporate take-rate fee loop.
-* **Mercury Corporate API**: Set up for automated business treasury wire tracking and liquidity settlement routines.
-* **Compliance Grade**: Strictly Non-Custodial architecture to align with commodity-grade trading regulations.
+* **Boot Up Local Project Environment**: `npx gatsby clean && npx gatsby develop -H 0.0.0.0`
+* **Compile Backend Smart Contracts**: `npx hardhat compile`
+* **Test Local 1inch Bot Trading Routine**: `node test-trade.js`
+* **Test Local Stripe Product Allocation Desk**: `node stripe-checkout.js`
+* **Deploy Production Code to Global Web**: `npx gatsby clean && npx gatsby build && firebase deploy --only hosting`
+* **Secure Progress Directly to Main Pipeline**: `git add . && git commit -m "update" && git push origin main`
 
+## 🏢 Institutional Enterprise API Mapping (Live Production)
+* **Coinbase CDP API**: Integrated for secure fiat-to-crypto user on-ramps and multi-asset price index feeds.
+* **1inch Business API**: Programmed for institutional DEX liquidity routing into PAXG (Tokenized Gold), XRP, and WBTC with a custom corporate take-rate fee loop.
+* **Stripe Payment API**: Configured with tiered inventory parameters ($25, $49, $100 Price IDs) pointing directly to your linked corporate bank account.
+* **Mercury Corporate API**: Mapped for automated business treasury wire monitoring and liquidity clearing balance routines.
+* **Compliance Grade**: 100% Non-Custodial architecture to fully align with commodity-grade trading regulations.
+
+## 🏢 Corporate Borrowing Power & RWA Roadmap (Phase 5 Strategy)
+* **Corporate Entity**: RCS DISTRIBUTION AND RETAIL, LLC (100% Beneficiary Verified).
+* **Treasury Clearing Router**: Mercury Bank corporate API linked to Stripe payment inflow rails.
+* **Credit Baseline Target**: Dun & Bradstreet profile initialization targeting an 80+ Paydex ranking via Net-30 validation loops.
+* **Liquid Asset Layering**: Non-custodial collateralization of on-chain PAXG (Tokenized Gold) reserves to secure debt borrowing power for commercial real estate acquisition.
+* **NARA API Logistics Vector**: Integrated archive mapping protocols to back link historical customs data nodes directly to active autonomous agent feeds.
