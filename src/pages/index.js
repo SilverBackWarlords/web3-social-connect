@@ -16,12 +16,14 @@ export default function Dashboard() {
   const [xrpPrice, setXrpPrice] = useState("0.65");
   const [isMobile, setIsMobile] = useState(false);
   const [logs, setLogs] = useState([]);
-  // Production Counter Tracking Metrics
+
+  // Production Configurations & Fee Tracking Matrix
   const [globalMints, setGlobalMints] = useState(4822);
   const [activeNodes, setActiveNodes] = useState(1358);
   const [showSigModal, setShowSigModal] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState("PAXG");
   const [selectedStripeTier, setSelectedStripeTier] = useState(49);
+  const [totalFeesUSD, setTotalFeesUSD] = useState(245.50);
 
   // Capital Balance Metrics Allocation
   const [tradeAmount, setTradeAmount] = useState("");
@@ -34,6 +36,7 @@ export default function Dashboard() {
   // Autonomous LLM Operations Pipelines
   const [agentTask, setAgentTask] = useState("🤖 Agent idle. Awaiting command parameters...");
   const [agentProgress, setAgentProgress] = useState(0);
+
   // Interface Animation Hover States Matrix
   const [hoverMint, setHoverMint] = useState(false);
   const [hoverAI, setHoverAI] = useState(false);
@@ -44,12 +47,11 @@ export default function Dashboard() {
   const [hoverConn, setHoverConn] = useState(false);
 
   const anchor = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
-
   const conn = async () => {
     if (typeof window !== "undefined" && window.ethereum) {
       try {
         const accts = await window.ethereum.request({ method: "eth_requestAccounts" });
-        if (accts.length > 0) handleWalletSetup(accts[0]);
+        if (accts.length > 0) handleWalletSetup(accts);
       } catch (err) { console.error(err); }
     } else { alert("Please install MetaMask!"); }
   };
@@ -59,6 +61,7 @@ export default function Dashboard() {
     localStorage.removeItem("saved_node_wallet");
     addLog("SYSTEM", "Interface session unlinked from current Web3 wallet node.");
   };
+
   const handleWalletSetup = async (addr) => {
     const cleanAddr = Array.isArray(addr) ? addr[0] : addr;
     if (!cleanAddr) return;
@@ -76,6 +79,7 @@ export default function Dashboard() {
     const timestamp = new Date().toLocaleTimeString();
     setLogs((prev) => [{ id: Date.now(), timestamp, type, message }, ...prev].slice(0, 5));
   };
+
   useEffect(() => {
     if (typeof window !== "undefined") {
       const activeSession = localStorage.getItem("saved_node_wallet");
@@ -90,6 +94,10 @@ export default function Dashboard() {
           if (change.type === "added") {
             const data = change.doc.data();
             addLog(data.type || "GLOBAL_TX", data.message || "Network transaction verified.");
+            // Natively aggregate corporate revenue metrics on live incoming streams
+            if (data.feeUSD) {
+              setTotalFeesUSD((prev) => prev + parseFloat(data.feeUSD));
+            }
           }
         });
       });
@@ -105,22 +113,23 @@ export default function Dashboard() {
     }, 3000);
     return () => clearInterval(interval);
   }, []);
+
   useEffect(() => {
     const tasks = [
-      "Auditing Detroit port clearance manifests...",
-      "Hashing cross-chain trade paths onto 1inch liquidity matrix...",
-      "Verifying bullion gold bar weight parameters against XAU feed...",
-      "Simulating institutional escrow clearings for Mercury API integration...",
-      "Optimizing trade routing metrics for sovereign user wealth pools..."
+      "Executing 1inch Router swap vector parameters...",
+      "Analyzing market pool deviation bounds for auto-rebalancing...",
+      "Calculating asset allocation weights against XAU spot index...",
+      "Stamping cryptographic revenue distributions to Firestore...",
+      "Verifying systemic liquidity depths across wrapped asset bridges..."
     ];
     let currentIdx = 0;
     const taskInterval = setInterval(() => {
       currentIdx = (currentIdx + 1) % tasks.length;
-      setAgentTask(`🤖 LLM Operational Directive: ${tasks[currentIdx]}`);
+      setAgentTask(`🤖 Bot Rebalancer Status: ${tasks[currentIdx]}`);
       setAgentProgress(0);
-    }, 8000);
+    }, 6000);
     const progInterval = setInterval(() => {
-      setAgentProgress((p) => (p >= 100 ? 100 : p + 12.5));
+      setAgentProgress((p) => (p >= 100 ? 100 : p + 16.6));
     }, 1000);
     return () => { clearInterval(taskInterval); clearInterval(progInterval); };
   }, []);
@@ -133,30 +142,33 @@ export default function Dashboard() {
       setNftData({ status: "success", nftName: "SilverbackGod Gorilla: Detroit-Africa Beacon", attributes: [{ "trait_type": "Origin", "value": "Detroit" }] });
       setMintLoading(false); setGlobalMints((m) => m + 1);
       try {
-        await addDoc(collection(db, "activity_logs"), { type: "MINT_SUCCESS", message: `Wallet node [${wallet.substring(0, 6)}...] executed Handshake Mint.`, timestamp: serverTimestamp() });
+        await addDoc(collection(db, "activity_logs"), { type: "MINT_SUCCESS", message: `Wallet [${wallet.substring(0, 6)}...] minted Identity Handshake.`, feeUSD: 1.00, timestamp: serverTimestamp() });
       } catch (err) { console.error(err); }
     }, 1500);
   };
+
   const triggerTradeIntent = (e) => { e.preventDefault(); if (!connected || !tradeAmount || parseFloat(tradeAmount) <= 0) return; setShowTradeModal(true); };
 
   const confirmCommodityTrade = async () => {
     setShowTradeModal(false); setTradeLoading(true);
     setTimeout(async () => {
       const amt = parseFloat(tradeAmount); let msg = "";
-      if (selectedAsset === "PAXG") { setGoldBalance((prev) => prev + (amt / 2358)); msg = `Liquidated $${amt} USD into gold (PAXG).`; }
-      else if (selectedAsset === "XRP") { setXrpBalance((prev) => prev + (amt / 0.65)); msg = `Bridged $${amt} USD into XRP channels.`; }
-      else if (selectedAsset === "WBTC") { setBtcBalance((prev) => prev + (amt / 92000)); msg = `Acquired $${amt} USD of Wrapped Bitcoin.`; }
+      const calculatedFee = (amt * 0.005); // 0.5% Take-Rate Revenue Layer
+      if (selectedAsset === "PAXG") { setGoldBalance((prev) => prev + (amt / 2358)); msg = `Swapped $${amt} USD for tokenized gold (PAXG).`; }
+      else if (selectedAsset === "XRP") { setXrpBalance((prev) => prev + (amt / 0.65)); msg = `Bridged $${amt} USD into XRP liquidity pools.`; }
+      else if (selectedAsset === "WBTC") { setBtcBalance((prev) => prev + (amt / 92000)); msg = `Rebalanced portfolio with $${amt} USD of Wrapped Bitcoin.`; }
       setTradeAmount(""); setTradeLoading(false);
       try {
-        await addDoc(collection(db, "activity_logs"), { type: "TRADE_EXEC", message: `Node [${wallet.substring(0, 6)}...] order completed: ${msg}`, timestamp: serverTimestamp() });
+        await addDoc(collection(db, "activity_logs"), { type: "TRADE_EXEC", message: `Node [${wallet.substring(0, 6)}...] transaction route complete: ${msg}`, feeUSD: calculatedFee, timestamp: serverTimestamp() });
       } catch (err) { console.error(err); }
     }, 2000);
   };
 
   const triggerStripePayment = async (e) => {
     e.preventDefault();
+    const corporateFee = (selectedStripeTier * 0.05); // Simulated corporate allocation yield
     try {
-      await addDoc(collection(db, "activity_logs"), { type: "STRIPE_INTENT", message: `Node [${wallet.substring(0, 6) || "ANON"}] initialized a $${selectedStripeTier} Stripe transaction to Mercury Bank.`, timestamp: serverTimestamp() });
+      await addDoc(collection(db, "activity_logs"), { type: "STRIPE_INTENT", message: `Node [${wallet.substring(0, 6) || "ANON"}] cleared $${selectedStripeTier} Tier pipeline to Mercury Bank.`, feeUSD: corporateFee, timestamp: serverTimestamp() });
     } catch (err) { console.error(err); }
     window.open(`https://stripe.com`, "_blank");
   };
@@ -185,7 +197,7 @@ export default function Dashboard() {
         <header role="banner" style={{borderBottom: "1px solid #1e293b", paddingBottom: "25px", marginBottom: "35px", display: "flex", flexDirection: isMobile ? "column" : "row", gap: "20px", justifyContent: "space-between", alignItems: isMobile ? "flex-start" : "center"}}>
           <div>
             <h1 style={{fontSize: isMobile ? "1.6rem" : "2.6rem", fontWeight: "900", color: "#ffffff", letterSpacing: "-0.03em", margin: 0}}>🚀 Sovereign <span style={{color: "#fbbf24"}}>Web3 Command Center</span></h1>
-            <p style={{color: "#94a3b8", margin: "6px 0 0 0", fontSize: "0.85rem"}}>Institutional Multi-Chain Architecture • Secure Settlement Engine Node Matrix</p>
+            <p style={{color: "#94a3b8", margin: "6px 0 0 0", fontSize: "0.85rem"}}>Institutional Multi-Chain Architecture • Auto-Rebalancing Desk</p>
           </div>
           <div>
             {connected ? (
@@ -200,7 +212,7 @@ export default function Dashboard() {
           </div>
         </header>
 
-        {/* Real-Time Market Ticker Metrics Allocation Deck */}
+        {/* Real-Time Live Asset Statistics Dashboard Grid */}
         <section aria-label="Real-time multi-chain capital balances" style={{...cardStyle(hoverStats), marginBottom: "30px", display: "flex", flexDirection: isMobile ? "column" : "row", gap: "25px", justifyContent: "space-around", padding: "25px 20px"}} onMouseEnter={() => setHoverStats(true)} onMouseLeave={() => setHoverStats(false)}>
           <div style={{textAlign: "center"}}>
             <span style={{fontSize: "0.65rem", color: "#64748b", display: "block"}}>BITCOIN CAPITALIZATION</span>
@@ -215,7 +227,6 @@ export default function Dashboard() {
             <strong style={{fontSize: "1.5rem", color: "#22d3ee", fontFamily: "monospace"}}>{xrpBalance.toLocaleString()} XRP</strong>
           </div>
         </section>
-
         {/* Unified Strict Product Map Row */}
         <section aria-label="Stripe product inventory desk" style={{...cardStyle(hoverStripe), marginBottom: "30px"}} onMouseEnter={() => setHoverStripe(true)} onMouseLeave={() => setHoverStripe(false)}>
           <h2 style={{fontSize: "1.3rem", fontWeight: "800", color: "#fbbf24", marginBottom: "5px"}}>💳 Enterprise Stripe Allocation Desk</h2>
@@ -229,6 +240,7 @@ export default function Dashboard() {
           </div>
           <button onClick={triggerStripePayment} style={btnGoldStyle}>Launch Stripe Checkout (${selectedStripeTier}.00)</button>
         </section>
+
         {/* 1inch Asset Routing Exchange Desk */}
         <section aria-label="1inch asset routing exchange desk" style={{...cardStyle(hoverTrade), marginBottom: "30px"}} onMouseEnter={() => setHoverTrade(true)} onMouseLeave={() => setHoverTrade(false)}>
           <h2 style={{fontSize: "1.3rem", fontWeight: "800", color: "#fbbf24", marginBottom: "5px"}}>🪙 Sovereign Multi-Asset Institutional Swap Desk</h2>
@@ -244,12 +256,42 @@ export default function Dashboard() {
             <button onClick={tradeAmount ? triggerTradeIntent : undefined} style={{...btnGoldStyle, flex: 1, backgroundColor: connected ? "#34d399" : "#1e293b", color: connected ? "#030712" : "#64748b"}} disabled={!connected}>Buy {selectedAsset}</button>
           </div>
         </section>
-
         {/* Real-Time Autonomous AI Agent Monitoring Panel */}
         <section aria-label="Real-time autonomous machine intelligence matrix" style={{...cardStyle(hoverAgent), marginBottom: "30px"}} onMouseEnter={() => setHoverAgent(true)} onMouseLeave={() => setHoverAgent(false)}>
-          <h2 style={{fontSize: "1.2rem", fontWeight: "800", color: "#fbbf24", margin: "0 0 8px 0"}}>🤖 Real-Time Autonomous LLM Agent Network</h2>
+          <h2 style={{fontSize: "1.2rem", fontWeight: "800", color: "#fbbf24", margin: "0 0 8px 0"}}>🤖 Real-Time Bot Rebalancing Matrix</h2>
           <p style={{fontSize: "0.8rem", color: "#cbd5e1", fontFamily: "monospace", margin: "0 0 12px 0"}}>{agentTask}</p>
           <div style={{width: "100%", backgroundColor: "#030712", borderRadius: "99px", height: "8px", overflow: "hidden", border: "1px solid #1e293b"}}><div style={{backgroundColor: "#a855f7", width: `${agentProgress}%`, height: "100%", transition: "width 0.4s ease"}} /></div>
+        </section>
+
+        {/* Corporate Revenue Audit Table Component Grid */}
+        <section aria-label="Real-time institutional revenue ledger metrics" style={{backgroundColor: "#090d16", border: "1px solid #1e293b", borderRadius: "24px", padding: "25px", marginBottom: "30px"}}>
+          <div style={{display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexDirection: isMobile ? "column" : "row", gap: "10px"}}>
+            <h2 style={{fontSize: "1.3rem", fontWeight: "800", color: "#ffffff", margin: 0}}>📈 Real-Time Corporate Revenue Ledger</h2>
+            <div style={{backgroundColor: "#030712", border: "1px solid #fbbf24", padding: "8px 16px", borderRadius: "12px", fontFamily: "monospace"}}>
+              <span style={{fontSize: "0.7rem", color: "#64748b", display: "block"}}>FEES ACCUMULATED</span>
+              <strong style={{fontSize: "1.2rem", color: "#fbbf24"}}>${totalFeesUSD.toFixed(2)} USD</strong>
+            </div>
+          </div>
+          <div style={{overflowX: "auto"}}>
+            <table style={{width: "100%", borderCollapse: "collapse", fontFamily: "monospace", fontSize: "0.8rem"}}>
+              <thead>
+                <tr style={{borderBottom: "2px solid #1e293b", color: "#64748b"}}>
+                  <th style={{padding: "10px", textAlign: "left"}}>TIMESTAMP</th>
+                  <th style={{padding: "10px", textAlign: "left"}}>MODULE FEED</th>
+                  <th style={{padding: "10px", textAlign: "left"}}>TRANSACTION LOG DIAGNOSTIC SUMMARY</th>
+                </tr>
+              </thead>
+              <tbody>
+                {logs.map((log) => (
+                  <tr key={log.id} style={{borderBottom: "1px solid #0f172a", color: "#cbd5e1"}}>
+                    <td style={{padding: "12px 10px", color: "#64748b"}}>{log.timestamp}</td>
+                    <td style={{padding: "12px 10px", color: "#fbbf24", fontWeight: "bold"}}>[{log.type}]</td>
+                    <td style={{padding: "12px 10px"}}>{log.message}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
 
         {/* Action Blocks Row Layout */}
@@ -257,16 +299,6 @@ export default function Dashboard() {
           <div style={cardStyle(hoverMint)}><h2 style={{fontSize: "1.4rem", fontWeight: "800", marginBottom: "10px", color: "#fbbf24"}}>🦍 Identity Handshake Mint</h2><button onClick={triggerMintIntent} style={btnGoldStyle} disabled={!connected}>Claim Handshake</button></div>
           <div style={cardStyle(hoverAI)}><h2 style={{fontSize: "1.4rem", fontWeight: "800", marginBottom: "10px", color: "#fbbf24"}}>🤖 Vertex AI Document Scan</h2><button onClick={doAI} style={{...btnGoldStyle, backgroundColor: "#a855f7", color: "#ffffff"}}>Run Audit</button></div>
         </div>
-
-        {/* Cryptographic System Activity Log Feed */}
-        <section aria-label="Cryptographic system command activity log feed" style={{backgroundColor: "#090d16", border: "1px solid #1e293b", borderRadius: "24px", padding: "20px"}}>
-          <h2 style={{fontSize: "1.2rem", fontWeight: "800", color: "#f8fafc", marginBottom: "12px"}}>📊 Core Activity Command Ledger Logs</h2>
-          <div style={{backgroundColor: "#030712", borderRadius: "12px", padding: "15px", fontFamily: "monospace", fontSize: "0.8rem", border: "1px solid #1e293b", minHeight: "100px"}}>
-            {logs.map((log) => (
-              <div key={log.id} style={{marginBottom: "6px", borderBottom: "1px solid #0f172a", paddingBottom: "4px"}}><span style={{color: "#64748b"}}>[{log.timestamp}]</span> <span style={{color: "#fbbf24", fontWeight: "bold"}}>[{log.type}]</span> <span style={{color: "#cbd5e1"}}>{log.message}</span></div>
-            ))}
-          </div>
-        </section>
 
         {/* Overlays and Modals Containers */}
         {showTradeModal && (
