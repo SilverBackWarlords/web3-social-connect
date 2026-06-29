@@ -53,11 +53,11 @@ export default function Dashboard() {
   const corporateDuns = "064164611"; 
   const conn = async () => {
     if (typeof window !== "undefined") {
-      // Check if the user is on a mobile device and missing a web3 provider
-      const mobileBrowser = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      // Server-safe evaluation wrapper to protect Gatsby builds from crashing
+      const isMobile = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       
-      if (mobileBrowser && !window.ethereum) {
-        // Force break out of Safari/Chrome and open your live DApp natively inside MetaMask app
+      if (isMobile && !window.ethereum) {
+        // Direct mobile breakout hook into the native MetaMask web3 browser sandbox
         const dAppUrl = "web3-social-connect.web.app";
         window.location.href = `https://app.link{dAppUrl}`;
         return;
@@ -67,7 +67,7 @@ export default function Dashboard() {
         try {
           const accts = await window.ethereum.request({ method: "eth_requestAccounts" });
           
-          // Smooth onboarding: ensure they are switched to a low-fee layer (Polygon)
+          // Secure low-fee routing alignment parameter rule
           try {
             await window.ethereum.request({
               method: "wallet_switchEthereumChain",
@@ -90,7 +90,7 @@ export default function Dashboard() {
           if (accts.length > 0) handleWalletSetup(accts);
         } catch (err) { console.error("Web3 node handshake interrupted:", err); }
       } else {
-        alert("Please install MetaMask or open this link directly inside your Web3 Browser app!");
+        alert("Please install MetaMask or launch this page from inside your Web3 Browser app!");
       }
     }
   };
