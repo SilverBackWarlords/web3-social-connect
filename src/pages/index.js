@@ -52,13 +52,49 @@ export default function Dashboard() {
   const anchor = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
   const corporateDuns = "064164611"; 
   const conn = async () => {
-    if (typeof window !== "undefined" && window.ethereum) {
-      try {
-        const accts = await window.ethereum.request({ method: "eth_requestAccounts" });
-        if (accts.length > 0) handleWalletSetup(accts);
-      } catch (err) { console.error(err); }
-    } else { alert("Please install MetaMask!"); }
+    if (typeof window !== "undefined") {
+      // Check if the user is on a mobile device and missing a web3 provider
+      const mobileBrowser = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      
+      if (mobileBrowser && !window.ethereum) {
+        // Force break out of Safari/Chrome and open your live DApp natively inside MetaMask app
+        const dAppUrl = "web3-social-connect.web.app";
+        window.location.href = `https://app.link{dAppUrl}`;
+        return;
+      }
+
+      if (window.ethereum) {
+        try {
+          const accts = await window.ethereum.request({ method: "eth_requestAccounts" });
+          
+          // Smooth onboarding: ensure they are switched to a low-fee layer (Polygon)
+          try {
+            await window.ethereum.request({
+              method: "wallet_switchEthereumChain",
+              params: [{ chainId: "0x89" }],
+            });
+          } catch (switchError) {
+            if (switchError.code === 4902) {
+              await window.ethereum.request({
+                method: "wallet_addEthereumChain",
+                params: [{
+                  chainId: "0x89",
+                  chainName: "Polygon Mainnet",
+                  nativeCurrency: { name: "MATIC", symbol: "MATIC", decimals: 18 },
+                  rpcUrls: ["https://polygon-rpc.com"],
+                  blockExplorerUrls: ["https://polygonscan.com"]
+                }],
+              });
+            }
+          }
+          if (accts.length > 0) handleWalletSetup(accts);
+        } catch (err) { console.error("Web3 node handshake interrupted:", err); }
+      } else {
+        alert("Please install MetaMask or open this link directly inside your Web3 Browser app!");
+      }
+    }
   };
+
 
   const disconn = () => {
     setWallet(""); setConnected(false);
