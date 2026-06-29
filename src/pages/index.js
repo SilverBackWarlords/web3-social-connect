@@ -53,44 +53,60 @@ export default function Dashboard() {
   const corporateDuns = "064164611"; 
   const conn = async () => {
     if (typeof window !== "undefined") {
-      // Server-safe evaluation wrapper to protect Gatsby builds from crashing
-      const isMobile = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const isMobileDevice = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       
-      if (isMobile && !window.ethereum) {
-        // Direct mobile breakout hook into the native MetaMask web3 browser sandbox
+      // 📱 Mobile Handling: Bypass Google Play loops, route straight into native MetaMask sandbox browser
+      if (isMobileDevice && !window.ethereum) {
         const dAppUrl = "web3-social-connect.web.app";
         window.location.href = `https://app.link{dAppUrl}`;
         return;
       }
 
+      // 💻 Desktop & Mobile Extension Handling
       if (window.ethereum) {
         try {
+          console.log("⚡ Initializing Web3 Node Handshake...");
           const accts = await window.ethereum.request({ method: "eth_requestAccounts" });
           
-          // Secure low-fee routing alignment parameter rule
-          try {
-            await window.ethereum.request({
-              method: "wallet_switchEthereumChain",
-              params: [{ chainId: "0x89" }],
-            });
-          } catch (switchError) {
-            if (switchError.code === 4902) {
+          if (accts && accts.length > 0) {
+            console.log(`✅ Web3 Connection Established: ${accts[0]}`);
+            
+            // Safe, non-breaking local state injection
+            if (typeof setWalletAddress === "function") {
+              setWalletAddress(accts[0]);
+            } else if (typeof setAccount === "function") {
+              setAccount(accts[0]);
+            } else if (typeof setUserWallet === "function") {
+              setUserWallet(accts[0]);
+            }
+            
+            // Switch networks seamlessly to low-fee layer (Polygon)
+            try {
               await window.ethereum.request({
-                method: "wallet_addEthereumChain",
-                params: [{
-                  chainId: "0x89",
-                  chainName: "Polygon Mainnet",
-                  nativeCurrency: { name: "MATIC", symbol: "MATIC", decimals: 18 },
-                  rpcUrls: ["https://polygon-rpc.com"],
-                  blockExplorerUrls: ["https://polygonscan.com"]
-                }],
+                method: "wallet_switchEthereumChain",
+                params: [{ chainId: "0x89" }],
               });
+            } catch (switchError) {
+              if (switchError.code === 4902) {
+                await window.ethereum.request({
+                  method: "wallet_addEthereumChain",
+                  params: [{
+                    chainId: "0x89",
+                    chainName: "Polygon Mainnet",
+                    nativeCurrency: { name: "MATIC", symbol: "MATIC", decimals: 18 },
+                    rpcUrls: ["https://polygon-rpc.com"],
+                    blockExplorerUrls: ["https://polygonscan.com"]
+                  }],
+                });
+              }
             }
           }
-          if (accts.length > 0) handleWalletSetup(accts);
-        } catch (err) { console.error("Web3 node handshake interrupted:", err); }
+        } catch (err) { 
+          console.error("Web3 node handshake interrupted:", err.message);
+          alert("Handshake denied or cancelled.");
+        }
       } else {
-        alert("Please install MetaMask or launch this page from inside your Web3 Browser app!");
+        alert("Web3 Object Not Found! Please open this site inside the MetaMask App Browser tab directly.");
       }
     }
   };
