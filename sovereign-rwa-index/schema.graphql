@@ -1,0 +1,1 @@
+type AttestationApproved @entity { id: ID! recipient: Bytes! signer: Bytes! metadataJSON: String! amountUSD: BigDecimal! timestamp: BigInt! }
