@@ -2,7 +2,7 @@
 This document tracks the verified application state, infrastructure configurations, and architectural patterns of the **web3-social-connect** system.
 
 ## 📡 Active Deployment Matrix
-* **Frontend Production URL**: `https://web.app` (Hosted on free-tier optimized Firebase CDN infrastructure).
+* **Frontend Production URL**: `https://web3-social-connect.web.app` (Hosted on free-tier optimized Firebase CDN infrastructure).
 * **Private Repository Vault**: `git@github.com:SilverBackWarlords/web3-social-connect.git` (Protected by branch rulesets).
 * **Solidity Smart Contract Address**: `0x5FbDB2315678afecb367f032d93F642f64180aa3` (Target EVM compilation: `paris` version `0.8.20`).
 * **Private Blockchain Node Endpoint**: Connected via dedicated Chainstack Core Layer-2 node routers.
