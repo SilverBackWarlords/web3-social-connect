@@ -28,3 +28,4 @@ artifacts/
 cache/
 .cache/
 public/
+service-account-key.json
