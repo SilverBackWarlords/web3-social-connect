@@ -1,18 +1,27 @@
-name: 24/7 Autonomous Gemini Agent Loop
+name: 24/7 Autonomous Gemini App Loop
 on:
   schedule:
     - cron: "0 13 * * *"
   workflow_dispatch:
 jobs:
-  broadcast:
+  build-and-broadcast:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 20
       - name: Deploy Direct Script Modules
-        run: echo "package-lock=false" > .npmrc && npm install node-fetch@2 dotenv --no-audit --no-fund --legacy-peer-deps
+        run: echo "package-lock=false" > .npmrc && npm install --legacy-peer-deps --no-audit --no-fund
+      - name: Build React Front-End Application
+        run: npm run build
+      - name: Deploy Live App to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KEY }}
+          projectId: web3-social-connect
+          channelId: live
       - name: Trigger Daily AI Dispatch Broadcast
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
