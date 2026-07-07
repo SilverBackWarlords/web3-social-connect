@@ -12,7 +12,7 @@ jobs:
         with:
           node-version: 24
       - name: Deploy Direct Script Modules
-        run: npm install node-fetch@2 dotenv
+        run: echo "package-lock=false" > .npmrc && npm install node-fetch@2 dotenv --no-audit --no-fund --legacy-peer-deps
       - name: Trigger Daily AI Dispatch Broadcast
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
