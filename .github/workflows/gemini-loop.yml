@@ -11,10 +11,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Build Isolated Agent Runtime Environment
-        run: mkdir -p _agent && cd _agent && npm init -y && npm install node-fetch@2 dotenv --legacy-peer-deps && cp ../serverless-blog.mjs .
-      - name: Trigger Daily AI Generation And Mainnet Broadcast
+      - name: Deploy Direct Script Modules
+        run: npm install node-fetch@2 dotenv
+      - name: Trigger Daily AI Dispatch Broadcast
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
-        run: cd _agent && node serverless-blog.mjs
+        run: node serverless-blog.mjs
