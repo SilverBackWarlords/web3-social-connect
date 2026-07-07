@@ -1,7 +1,7 @@
 name: 24/7 Autonomous Gemini Agent Loop
 on:
   schedule:
-    - cron: '0 13 * * *'
+    - cron: "0 13 * * *"
   workflow_dispatch:
 jobs:
   broadcast:
@@ -11,8 +11,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install node-fetch dotenv --legacy-peer-deps
+      - run: mkdir -p _agent && cd _agent && npm init -y && npm install node-fetch@2 dotenv --legacy-peer-deps && cp ../serverless-blog.mjs .
       - env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
-        run: node serverless-blog.mjs
+        run: cd _agent && node serverless-blog.mjs
