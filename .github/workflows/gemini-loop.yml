@@ -1,21 +1,19 @@
-name: 24/7 Autonomous Gemini App Loop
+name: 24/7 Autonomous Gemini Agent Loop
 on:
   schedule:
     - cron: "0 13 * * *"
   workflow_dispatch:
 jobs:
-  build-and-broadcast:
+  broadcast:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - name: Build React Front-End Application
-        run: npm install --legacy-peer-deps && npm run build
-      - name: Setup Isolated Gemini Agent Runtime
+          node-version: 24
+      - name: Build Isolated Agent Runtime Environment
         run: mkdir -p _agent && cd _agent && npm init -y && npm install node-fetch@2 dotenv --legacy-peer-deps && cp ../serverless-blog.mjs .
-      - name: Trigger Daily AI Dispatch Broadcast
+      - name: Trigger Daily AI Generation And Mainnet Broadcast
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
