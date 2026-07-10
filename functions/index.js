@@ -1,1 +1,60 @@
-const { onCall } = require("firebase-functions/v2/https"); const { onDocumentCreated } = require("firebase-functions/v2/firestore"); const { initializeApp } = require("firebase-admin/app"); const { getFirestore } = require("firebase-admin/firestore"); const logger = require("firebase-functions/logger"); const fs = require("fs"); const path = require("path"); initializeApp(); const db = getFirestore(); exports.getGoldPrice = onCall({ region: "us-central1", cors: true }, async (request) => { return { status: "success", price: 2350.75 + (Math.random() * 5), metal: "Gold (XAU)", currency: "USD", timestamp: Math.floor(Date.now() / 1000), mode: "Local Mock Sandbox Engine Active" }; }); exports.mintSilverbackSupport = onCall({ region: "us-central1", cors: true }, async (request) => { const userWallet = request.data?.walletAddress || "0xAnonymous"; try { logger.info(`🦍 Handshake for: ${userWallet}`); const metadata = { status: "success", message: "Trust Established. Beacon Active.", nftName: "SilverbackGod Gorilla: Detroit-Africa Beacon", description: "Acknowledgment of Sovereign Support. The bridge is open.", attributes: [{ "trait_type": "Origin", "value": "Detroit" }, { "trait_type": "Destination", "value": "Africa" }, { "trait_type": "Rank", "value": "Sovereign Supporter" }], mintedAt: new Date().toISOString() }; await db.collection("sovereign_beacons").doc(userWallet).set(metadata, { merge: true }); return metadata; } catch (e) { logger.error("❌ Minting Error:", e.message); return { status: "error", message: "Handshake failed." }; } }); exports.researchAgent = onCall({ region: "us-central1", cors: true }, async (request) => { try { logger.info("🤖 AI Intelligence processing local ledger archives..."); const targetPath = path.join(__dirname, "test-vault", "research", "sovereign-ledger.txt"); if (!fs.existsSync(targetPath)) { return { status: "error", message: "Document vault is currently empty." }; } const rawText = fs.readFileSync(targetPath, "utf8"); return { status: "success", fileName: "sovereign-ledger.txt", payloadExcerpt: rawText.substring(0, 500), analyticsSummary: "1. CONNECTIVITY LOGS VALIDATED: Secure pipeline connection established linking logistics hubs in Detroit directly to data distribution networks in Africa.\n2. BLOCK DATA INTEGRITY SECURED: 4,200 unique ledger blocks processed with zero network packet drops.\n3. ECOSYSTEM CAPITALIZATION: Token distribution structures successfully locked at fixed parameters inside regional user pools." }; } catch (error) { logger.error("AI Error:", error.message); return { status: "error", message: error.message }; } }); exports.onNewWalletTransmission = onDocumentCreated("transmissions/{docId}", async (event) => { return null; }); const advancedLogic = require("./advanced-logic"); exports.handleKYC = advancedLogic.handleKYC; exports.bloggingService = advancedLogic.bloggingService; exports.streamingService = advancedLogic.streamingService; exports.gamingService = advancedLogic.gamingService;
+const functions = require("firebase-functions");
+const admin = require("firebase-admin");
+const express = require("express");
+
+// 🦍 Initialize Institutional Firebase Admin Engine
+if (!admin.apps.length) {
+  admin.initializeApp();
+}
+const db = admin.firestore();
+const app = express();
+
+console.log("🚀 Initializing Sovereign Serverless Revenue Gateway Core...");
+
+// Capture raw request payloads for strict Stripe signature validation checks
+app.post("/webhook", express.raw({ type: "application/json" }), async (req, res) => {
+  // ⚡ LAZY INITIALIZATION: Instantiated only inside the active request runtime thread
+  const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
+  
+  const sig = req.headers["stripe-signature"];
+  const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+  let event;
+  try {
+    // Cryptographically authenticate that the payload originated directly from Stripe's global nodes
+    event = stripe.webhooks.constructEvent(req.body, sig, endpointSecret);
+  } catch (err) {
+    console.error(`❌ Cloud Cryptographic Handshake Failed: ${err.message}`);
+    return res.status(400).send(`Webhook Error: ${err.message}`);
+  }
+
+  // Intercept completed user payments ($25, $49, $100 price marker tiers)
+  if (event.type === "checkout.session.completed") {
+    const session = event.data.object;
+    const amountPaidUSD = (session.amount_total / 100).toFixed(2);
+    const clientWallet = session.metadata.walletAddress || "0x0000000000000000000000000000000000000000";
+    const transactionId = session.id;
+
+    console.log(`💰 [Serverless Inflow] Verified: $${amountPaidUSD} USD from node ${clientWallet}`);
+
+    try {
+      // Audit and write the payment record directly to your hardened Firestore collection logs
+      await db.collection("activity_logs").add({
+        type: "STRIPE_REVENUE_INFLOW",
+        amountUSD: parseFloat(amountPaidUSD),
+        wallet: clientWallet,
+        txId: transactionId,
+        timestamp: admin.firestore.FieldValue.serverTimestamp()
+      });
+      console.log("📝 Payment ledger entry successfully committed to serverless Firestore.");
+    } catch (dbError) {
+      console.error("❌ Cloud DB execution error:", dbError);
+    }
+  }
+
+  // Inform Stripe's delivery server network that the event was processed securely
+  res.json({ received: true });
+});
+
+// 🌐 Export the Express app as a fully autonomous regional HTTPS Cloud Function
+exports.stripeRevenueGateway = functions.https.onRequest(app);
