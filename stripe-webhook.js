@@ -2,7 +2,6 @@ require("dotenv").config();
 const express = require("express");
 const admin = require("firebase-admin");
 const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
-const axios = require("axios");
 
 // 🦍 Initialize Institutional Firebase Admin Engine
 if (!admin.apps.length) {
@@ -52,21 +51,6 @@ app.post("/webhook", express.raw({ type: "application/json" }), async (req, res)
         timestamp: admin.firestore.FieldValue.serverTimestamp()
       });
       console.log("📝 Payment ledger audit entry successfully logged to Cloud Firestore.");
-
-      // 2. In-place injection: Push a live production alert directly to your Telegram Bot
-      const tgToken = process.env.TELEGRAM_BOT_TOKEN;
-      const tgChatId = process.env.TELEGRAM_CHAT_ID;
-      
-      if (tgToken && tgChatId) {
-        const tgMessage = encodeURIComponent(
-          `🔱 *RCS REVENUE INFLOW REVEALED*\n\n` +
-          `💰 *Amount Cleared:* $${amountPaidUSD} USD\n` +
-          `🏦 *Treasury Allocation:* ACH settlement queued for Mercury Account.\n` +
-          `🦍 *Identity Link:* Node [${clientWallet.substring(0, 6)}...] is now 100% ACTIVE.`
-        );
-        await axios.post(`https://telegram.org{tgToken}/sendMessage?chat_id=${tgChatId}&text=${tgMessage}&parse_mode=Markdown`);
-        console.log("📡 Encrypted payment alert pushed straight to Telegram Bot Engine.");
-      }
 
     } catch (dbError) {
       console.error("❌ Failed to finalize transaction node upgrade loops:", dbError);
