@@ -19,7 +19,7 @@ export default function Dashboard() {
   const [logs, setLogs] = useState([]);
   const [gameScore, setGameScore] = useState(50);
   const [naraQuery, setNaraQuery] = useState("Sovereign Land Patent Matrix 1880");
-  const [naraResult, setNaraResult] = useState("Awaiting premium node clearance parameters.");
+  const [naraResult, setNaraResult] = useState("Awaiting premium node clearance.");
   const [naraLoading, setNaraLoading] = useState(false);
   const [subgraphData, setSubgraphData] = useState([]);
   const [wcProvider, setWcProvider] = useState(null);
@@ -35,19 +35,15 @@ export default function Dashboard() {
     try {
       const projectId = process.env.GATSBY_WALLETCONNECT_PROJECT_ID || "238b7437112477a1f45a04849451fd1b";
       const provider = await EthereumProvider.init({
-        projectId: projectId,
-        chains: [1],
-        showQrModal: true,
+        projectId: projectId, chains: [1], showQrModal: true,
         qrModalOptions: { themeMode: "dark" },
         metadata: {
-          name: "RCS Real-World Asset Portal",
-          description: "Web3 Social Connect Gateway",
+          name: "RCS Portal", description: "Web3 social connect gateway",
           url: "https://web.app",
           icons: ["https://web.app/favicon.ico"]
         }
       });
-      setWcProvider(provider);
-      await provider.connect();
+      setWcProvider(provider); await provider.connect();
       const accts = await provider.request({ method: "eth_accounts" });
       if (accts && accts.length > 0) { handleWalletSetup(accts[0]); }
     } catch (err) { addLog("HANDSHAKE", "Modal dismissed."); }
@@ -55,14 +51,12 @@ export default function Dashboard() {
 
   const disconn = async () => {
     if (wcProvider) { try { await wcProvider.disconnect(); } catch(e) {} }
-    setWallet(""); setConnected(false);
-    localStorage.removeItem("saved_node_wallet");
+    setWallet(""); setConnected(false); localStorage.removeItem("saved_node_wallet");
     addLog("SYSTEM", "Sovereign node session unlinked cleanly.");
   };
 
   const handleWalletSetup = async (addr) => {
-    if (!addr) return;
-    setWallet(addr); setConnected(true);
+    if (!addr) return; setWallet(addr); setConnected(true);
     localStorage.setItem("saved_node_wallet", addr);
     addLog("WALLET", `Authorized connection: ${addr.substring(0,6)}...`);
     try {
@@ -79,9 +73,8 @@ export default function Dashboard() {
     }
     setNaraLoading(true);
     setTimeout(() => {
-      setNaraResult("SUCCESS: Extracted verified Ancestry Track & Land Patent matches inside Sovereign Archives.");
-      setNaraLoading(false);
-      addLog("NARA_NODE", "Sovereign Archive Data Stream Synced.");
+      setNaraResult("SUCCESS: Extracted verified Land Patent matches inside Archives.");
+      setNaraLoading(false); addLog("NARA_NODE", "Sovereign Archive Data Stream Synced.");
     }, 1200);
   };
 
@@ -102,7 +95,8 @@ export default function Dashboard() {
     if (typeof window !== "undefined") {
       const activeSession = localStorage.getItem("saved_node_wallet");
       if (activeSession) handleWalletSetup(activeSession);
-      setIsMobile(window.innerWidth < 768);
+      const handleResize = () => setIsMobile(window.innerWidth < 768);
+      handleResize(); window.addEventListener("resize", handleResize);
 
       const interval = setInterval(() => {
         setGoldPrice(`$${(2360.32 + Math.random() * 2).toFixed(2)}`);
@@ -126,7 +120,7 @@ export default function Dashboard() {
         });
       });
 
-      return () => { clearInterval(interval); unsubscribe(); };
+      return () => { clearInterval(interval); window.removeEventListener("resize", handleResize); unsubscribe(); };
     }
   }, []);
   return (
@@ -136,21 +130,21 @@ export default function Dashboard() {
           <h2 style={{ color: "#d4af37", margin: 0, letterSpacing: "1px", textShadow: "0 0 10px rgba(212,175,55,0.2)" }}>🔱 RCS DISTRIBUTION & RETAIL</h2>
           <p style={{ color: "#8a99ad", margin: "5px 0 0 0", fontSize: "0.85rem" }}>Sovereign Node Level: <span style={{ color: "#00f0ff", fontWeight: "bold" }}>{userTier}</span> • DUNS: {corporateDuns}</p>
         </div>
-        <button onClick={connected ? disconn : conn} style={{ background: "linear-gradient(45deg, #d4af37, #f3e5ab)", color: "#03060f", border: "none", padding: "10px 20px", fontWeight: "bold", cursor: "pointer", borderRadius: "4px", boxShadow: "0 0 15px rgba(212,175,55,0.3)" }}>
+        <button onClick={connected ? disconn : conn} style={{ background: "linear-gradient(45deg, #d4af37, #f3e5ab)", color: "#03060f", border: "none", padding: "10px 20px", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>
           {connected ? `DISCONNECT: ${wallet.substring(0,6)}...` : "CONNECT WEB3"}
         </button>
       </header>
 
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "3fr 1.2fr", gap: "20px", marginTop: "20px" }}>
         <div>
-          {/* MATCH MINI-GAME */}
+          {/* GAME CARD */}
           <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px", marginBottom: "20px" }}>
             <h3 style={{ color: "#d4af37", marginTop: 0 }}>🎮 SOVEREIGN LIQUIDITY MATCH MINI-GAME</h3>
             <p style={{ fontSize: "0.85rem", color: "#94a3b8" }}>Current Score: <span style={{ color: "#00f0ff", fontWeight: "bold" }}>{gameScore} pts</span></p>
             <button onClick={() => setGameScore(prev => prev + 25)} style={{ background: "transparent", color: "#00f0ff", border: "1px solid #00f0ff", padding: "12px", fontWeight: "bold", cursor: "pointer", width: "100%", borderRadius: "4px" }}>⚡ Match Commodity Blocks & Boost Score</button>
           </section>
 
-          {/* COMMODITIES MATRIX */}
+          {/* COMMODITIES ASSET ENGINE */}
           <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #d4af37", borderRadius: "8px", marginBottom: "20px" }}>
             <h3 style={{ color: "#d4af37", marginTop: 0 }}>🏅 SOVEREIGN COMMODITIES MATRIX (GOLD)</h3>
             <p style={{ fontSize: "0.95rem" }}>Live Price: <span style={{ color: "#39ff14", fontWeight: "bold" }}>{goldPrice}</span> • BTC: <span style={{ color: "#00f0ff" }}>{btcPrice}</span> • XRP: <span style={{ color: "#00f0ff" }}>{xrpPrice}</span></p>
@@ -160,25 +154,24 @@ export default function Dashboard() {
             </div>
           </section>
 
-          {/* NARA NODE */}
+          {/* NARA SEARCH */}
           <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px", marginBottom: "20px" }}>
             <h3 style={{ color: "#d4af37", marginTop: 0 }}>🏛️ NARA SOVEREIGN LAND ARCHIVE NODE</h3>
             <input type="text" value={naraQuery} onChange={(e) => setNaraQuery(e.target.value)} style={{ width: "100%", padding: "10px", background: "#04060e", border: "1px solid #2e3b4e", color: "#fff", marginBottom: "12px", borderRadius: "4px" }} />
             <button onClick={triggerNaraSearch} style={{ background: "#d4af37", border: "none", color: "#03060f", padding: "12px", fontWeight: "bold", cursor: "pointer", width: "100%", borderRadius: "4px" }}>🔍 Search Sovereign Land Patents</button>
             <p style={{ background: "rgba(0,0,0,0.4)", padding: "12px", borderLeft: "4px solid #d4af37", marginTop: "12px", fontSize: "0.85rem" }}>{naraResult}</p>
           </section>
-
           {/* STRIPE CART CONNECTIONS */}
           <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px", marginBottom: "20px" }}>
             <h3 style={{ color: "#d4af37", marginTop: 0 }}>💳 UPGRADE SOVEREIGN NODE CAPABILITIES</h3>
             <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr 1fr", gap: "12px" }}>
-              <button onClick={() => window.open(process.env.GATSBY_STRIPE_LINK_25 || "https://stripe.com", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>⚡ $25 SENTINEL</button>
-              <button onClick={() => window.open(process.env.GATSBY_STRIPE_LINK_49 || "https://stripe.com", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>💿 $49 BLUEPRINT</button>
-              <button onClick={() => window.open(process.env.GATSBY_STRIPE_LINK_100 || "https://stripe.com", "_blank")} style={{ padding: "15px", background: "linear-gradient(45deg, #d4af37, #a27b18)", color: "#03060f", border: "none", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>👑 $100 COMMAND</button>
+              <button onClick={() => window.open("https://buy.stripe.com/00wfZgejLguuh1f2Wh8g006", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>⚡ $25 SENTINEL</button>
+              <button onClick={() => window.open("https://buy.stripe.com/bJe8wOb7z0vwh1faoJ8g005", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>💿 $49 BLUEPRINT</button>
+              <button onClick={() => window.open("https://buy.stripe.com/bJe00idfHdiieT740l8g004", "_blank")} style={{ padding: "15px", background: "linear-gradient(45deg, #d4af37, #a27b18)", color: "#03060f", border: "none", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>👑 $100 COMMAND</button>
             </div>
           </section>
 
-          {/* SUBGRAPH INDEX TELEMETRY */}
+          {/* TELEMETRY TABLES */}
           <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px" }}>
             <h3 style={{ color: "#00f0ff", marginTop: 0 }}>📡 PRODUCTION MAINNET SUBGRAPH INDEX TELEMETRY</h3>
             <div style={{ overflowX: "auto" }}>
@@ -215,4 +208,3 @@ export default function Dashboard() {
     </div>
   );
 }
-
