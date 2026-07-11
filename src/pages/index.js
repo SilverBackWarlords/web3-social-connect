@@ -18,8 +18,8 @@ export default function Dashboard() {
   const [isMobile, setIsMobile] = useState(false);
   const [logs, setLogs] = useState([]);
   const [gameScore, setGameScore] = useState(50);
-  const [naraQuery, setNaraQuery] = useState("Sovereign Land Patent Matrix 1880");
-  const [naraResult, setNaraResult] = useState("Awaiting premium node clearance.");
+  const [naraQuery, setNaraQuery] = useState("0x9568");
+  const [naraResult, setNaraResult] = useState("Awaiting live Subgraph query parameters.");
   const [naraLoading, setNaraLoading] = useState(false);
   const [subgraphData, setSubgraphData] = useState([]);
   const [wcProvider, setWcProvider] = useState(null);
@@ -29,7 +29,7 @@ export default function Dashboard() {
     if (window.ethereum && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
       try {
         const accts = await window.ethereum.request({ method: "eth_requestAccounts" });
-        if (accts && accts.length > 0) { handleWalletSetup(accts[0]); return; }
+        if (accts && accts.length > 0) { handleWalletSetup(accts); return; }
       } catch (e) { addLog("ERROR", "Handshake denied."); }
     }
     try {
@@ -38,14 +38,14 @@ export default function Dashboard() {
         projectId: projectId, chains: [1], showQrModal: true,
         qrModalOptions: { themeMode: "dark" },
         metadata: {
-          name: "RCS Portal", description: "Web3 social connect gateway",
-          url: "https://web.app",
-          icons: ["https://web.app/favicon.ico"]
+          name: "RCS Real-World Asset Portal", description: "Web3 Social Connect Gateway",
+          url: "https://web3-social-connect.web.app",
+          icons: ["https://web3-social-connect.web.app/favicon.ico"]
         }
       });
       setWcProvider(provider); await provider.connect();
       const accts = await provider.request({ method: "eth_accounts" });
-      if (accts && accts.length > 0) { handleWalletSetup(accts[0]); }
+      if (accts && accts.length > 0) { handleWalletSetup(accts); }
     } catch (err) { addLog("HANDSHAKE", "Modal dismissed."); }
   };
 
@@ -56,26 +56,46 @@ export default function Dashboard() {
   };
 
   const handleWalletSetup = async (addr) => {
-    if (!addr) return; setWallet(addr); setConnected(true);
-    localStorage.setItem("saved_node_wallet", addr);
-    addLog("WALLET", `Authorized connection: ${addr.substring(0,6)}...`);
+    if (!addr) return;
+    const cleanAddr = Array.isArray(addr) ? addr[0] : addr;
+    setWallet(cleanAddr); setConnected(true);
+    localStorage.setItem("saved_node_wallet", cleanAddr);
+    addLog("WALLET", `Authorized connection: ${cleanAddr.substring(0,6)}...`);
     try {
-      const uDoc = await getDoc(doc(db, "users", addr.toLowerCase()));
+      const uDoc = await getDoc(doc(db, "users", cleanAddr.toLowerCase()));
       if (uDoc.exists()) { setUserTier(uDoc.data().nodeStatus || "FREE"); }
       else { setUserTier("FREE"); }
     } catch(e) { setUserTier("FREE"); }
   };
 
-  const triggerNaraSearch = () => {
+  // 🕸️ TARGETED INDEXER TRIGGER: Directly scrapes your live Graph Studio query URL pipeline
+  const triggerNaraSearch = async () => {
     if (userTier === "FREE") {
       alert("⚠️ Access Blocked. Sovereign Land records require an Active Node Tier upgrade.");
       return;
     }
     setNaraLoading(true);
-    setTimeout(() => {
-      setNaraResult("SUCCESS: Extracted verified Land Patent matches inside Archives.");
-      setNaraLoading(false); addLog("NARA_NODE", "Sovereign Archive Data Stream Synced.");
-    }, 1200);
+    setNaraResult("🛰️ Connecting to decentralized Graph Studio indexer query lanes...");
+    try {
+      const targetUrl = process.env.SUBGRAPH_QUERY_URL || "https://thegraph.com";
+      const response = await fetch(targetUrl, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: `{ attestationApproveds(first: 1, where: { recipient_contains: "${naraQuery}" }) { id recipient signer metadataJSON } }`
+        })
+      });
+      const resJson = await response.json();
+      if (resJson.data && resJson.data.attestationApproveds && resJson.data.attestationApproveds.length > 0) {
+        const item = resJson.data.attestationApproveds[0];
+        setNaraResult(`✅ VERIFIED MAINNET RECORD FOUND\nID: ${item.id.substring(0,12)}...\nRecipient: ${item.recipient}\nSchema: ${item.metadataJSON}\nSigner: ${item.signer}`);
+        addLog("SUBGRAPH", "Successfully pulled live real-world asset ledger metadata.");
+      } else {
+        setNaraResult(`⚠️ Search Complete: No tokenized RWA attestations found for keyword match: "${naraQuery}".`);
+      }
+    } catch (err) {
+      setNaraResult("⚠️ Subgraph Query Error. Verify API key allowance constraints.");
+    }
+    setNaraLoading(false);
   };
 
   const executeGoldAction = (act) => {
@@ -137,7 +157,7 @@ export default function Dashboard() {
 
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "3fr 1.2fr", gap: "20px", marginTop: "20px" }}>
         <div>
-          {/* GAME CARD */}
+          {/* MINI-GAME */}
           <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px", marginBottom: "20px" }}>
             <h3 style={{ color: "#d4af37", marginTop: 0 }}>🎮 SOVEREIGN LIQUIDITY MATCH MINI-GAME</h3>
             <p style={{ fontSize: "0.85rem", color: "#94a3b8" }}>Current Score: <span style={{ color: "#00f0ff", fontWeight: "bold" }}>{gameScore} pts</span></p>
@@ -158,10 +178,11 @@ export default function Dashboard() {
           <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px", marginBottom: "20px" }}>
             <h3 style={{ color: "#d4af37", marginTop: 0 }}>🏛️ NARA SOVEREIGN LAND ARCHIVE NODE</h3>
             <input type="text" value={naraQuery} onChange={(e) => setNaraQuery(e.target.value)} style={{ width: "100%", padding: "10px", background: "#04060e", border: "1px solid #2e3b4e", color: "#fff", marginBottom: "12px", borderRadius: "4px" }} />
-            <button onClick={triggerNaraSearch} style={{ background: "#d4af37", border: "none", color: "#03060f", padding: "12px", fontWeight: "bold", cursor: "pointer", width: "100%", borderRadius: "4px" }}>🔍 Search Sovereign Land Patents</button>
-            <p style={{ background: "rgba(0,0,0,0.4)", padding: "12px", borderLeft: "4px solid #d4af37", marginTop: "12px", fontSize: "0.85rem" }}>{naraResult}</p>
+            <button onClick={triggerNaraSearch} style={{ background: "#d4af37", border: "none", color: "#03060f", padding: "12px", fontWeight: "bold", cursor: "pointer", width: "100%", borderRadius: "4px" }}>🔍 Search Sovereign Land Patents via Subgraph</button>
+            <pre style={{ background: "rgba(0,0,0,0.4)", padding: "12px", borderLeft: "4px solid #d4af37", marginTop: "12px", fontSize: "0.8rem", whiteSpace: "pre-wrap", color: "#39ff14", fontFamily: "monospace" }}>{naraResult}</pre>
           </section>
-          {/* STRIPE CART CONNECTIONS */}
+
+          {/* PRISTINE CLEAN STRIPE SELECTIONS */}
           <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px", marginBottom: "20px" }}>
             <h3 style={{ color: "#d4af37", marginTop: 0 }}>💳 UPGRADE SOVEREIGN NODE CAPABILITIES</h3>
             <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr 1fr", gap: "12px" }}>
