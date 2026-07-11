@@ -168,13 +168,13 @@ export default function Dashboard() {
             <p style={{ background: "rgba(0,0,0,0.4)", padding: "12px", borderLeft: "4px solid #d4af37", marginTop: "12px", fontSize: "0.85rem" }}>{naraResult}</p>
           </section>
 
-          {/* STRIPE CAPABILITIES */}
+          {/* STRIPE CART CONNECTIONS */}
           <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px", marginBottom: "20px" }}>
             <h3 style={{ color: "#d4af37", marginTop: 0 }}>💳 UPGRADE SOVEREIGN NODE CAPABILITIES</h3>
             <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr 1fr", gap: "12px" }}>
-              <button onClick={() => window.open("https://stripe.com", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>⚡ $25 SENTINEL</button>
-              <button onClick={() => window.open("https://stripe.com", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>💿 $49 BLUEPRINT</button>
-              <button onClick={() => window.open("https://stripe.com", "_blank")} style={{ padding: "15px", background: "linear-gradient(45deg, #d4af37, #a27b18)", color: "#03060f", border: "none", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>👑 $100 COMMAND</button>
+              <button onClick={() => window.open(process.env.GATSBY_STRIPE_LINK_25 || "https://stripe.com", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>⚡ $25 SENTINEL</button>
+              <button onClick={() => window.open(process.env.GATSBY_STRIPE_LINK_49 || "https://stripe.com", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>💿 $49 BLUEPRINT</button>
+              <button onClick={() => window.open(process.env.GATSBY_STRIPE_LINK_100 || "https://stripe.com", "_blank")} style={{ padding: "15px", background: "linear-gradient(45deg, #d4af37, #a27b18)", color: "#03060f", border: "none", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>👑 $100 COMMAND</button>
             </div>
           </section>
 
