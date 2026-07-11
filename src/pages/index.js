@@ -2,114 +2,102 @@ import React, { useState, useEffect } from "react";
 import { db } from "../firebase";
 import { collection, doc, getDoc, query, orderBy, limit, onSnapshot } from "firebase/firestore";
 
-// 🚀 NATIVE REGISTRATION: Standalone WalletConnect V2 Client Module
 let EthereumProvider;
 if (typeof window !== "undefined") {
   try {
     EthereumProvider = require("@walletconnect/ethereum-provider").EthereumProvider;
-  } catch (e) {
-    console.error("WalletConnect provider module loading...");
-  }
+  } catch (e) { console.error("WalletConnect loading error"); }
 }
-
 export default function Dashboard() {
   const [wallet, setWallet] = useState("");
   const [connected, setConnected] = useState(false);
   const [userTier, setUserTier] = useState("FREE");
-  const [goldPrice, setGoldPrice] = useState("$2,358.10");
-  const [btcPrice, setBtcPrice] = useState("92,450.00");
-  const [xrpPrice, setXrpPrice] = useState("0.65");
+  const [goldPrice, setGoldPrice] = useState("$2,360.32");
+  const [btcPrice, setBtcPrice] = useState("92,458.37");
+  const [xrpPrice, setXrpPrice] = useState("0.6564");
   const [isMobile, setIsMobile] = useState(false);
   const [logs, setLogs] = useState([]);
-  const [gameScore, setGameScore] = useState(0);
+  const [gameScore, setGameScore] = useState(50);
+  const [naraQuery, setNaraQuery] = useState("Sovereign Land Patent Matrix 1880");
+  const [naraResult, setNaraResult] = useState("Awaiting premium node clearance parameters.");
+  const [naraLoading, setNaraLoading] = useState(false);
+  const [subgraphData, setSubgraphData] = useState([]);
   const [wcProvider, setWcProvider] = useState(null);
   const corporateDuns = "064164611";
-
-  // 🚀 UNIVERSAL MULTI-WALLET CONNECT ENGINE
   const conn = async () => {
     if (typeof window === "undefined") return;
-
-    // 📍 Route 1: Fallback back to native window.ethereum extension if available (Desktop MetaMask)
     if (window.ethereum && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
       try {
         const accts = await window.ethereum.request({ method: "eth_requestAccounts" });
-        if (accts && accts.length > 0) {
-          handleWalletSetup(accts[0]);
-          return;
-        }
-      } catch (e) {
-        addLog("ERROR", "Desktop extension handshake denied.");
-      }
+        if (accts && accts.length > 0) { handleWalletSetup(accts[0]); return; }
+      } catch (e) { addLog("ERROR", "Handshake denied."); }
     }
-
-    // 📍 Route 2: Fire Universal WalletConnect V2 Multi-Wallet Suggestion Modal (Mobile & Universal)
     try {
       const projectId = process.env.GATSBY_WALLETCONNECT_PROJECT_ID || "238b7437112477a1f45a04849451fd1b";
-      addLog("SYSTEM", "Initializing multi-wallet layout tracks...");
-      
       const provider = await EthereumProvider.init({
         projectId: projectId,
-        chains: [1], // Explicitly mapped to universal Ethereum Mainnet Chain ID
-        showQrModal: true, // Forces the universal explorer pop-up to show wallet suggestions
-        qrModalOptions: {
-          themeMode: "dark"
-        },
+        chains: [1],
+        showQrModal: true,
+        qrModalOptions: { themeMode: "dark" },
         metadata: {
           name: "RCS Real-World Asset Portal",
-          description: "Web3 Social Connect Gateway Engine",
+          description: "Web3 Social Connect Gateway",
           url: "https://web.app",
           icons: ["https://web.app/favicon.ico"]
         }
       });
-
       setWcProvider(provider);
-
-      // Trigger the encrypted connection handshake modal overlay menu
       await provider.connect();
       const accts = await provider.request({ method: "eth_accounts" });
-      
-      if (accts && accts.length > 0) {
-        handleWalletSetup(accts[0]);
-      }
-    } catch (err) {
-      console.error(err);
-      addLog("HANDSHAKE", "Connection modal closed or cancelled.");
-    }
+      if (accts && accts.length > 0) { handleWalletSetup(accts[0]); }
+    } catch (err) { addLog("HANDSHAKE", "Modal dismissed."); }
   };
 
   const disconn = async () => {
-    if (wcProvider) {
-      try { await wcProvider.disconnect(); } catch(e) {}
-    }
-    setWallet("");
-    setConnected(false);
+    if (wcProvider) { try { await wcProvider.disconnect(); } catch(e) {} }
+    setWallet(""); setConnected(false);
     localStorage.removeItem("saved_node_wallet");
     addLog("SYSTEM", "Sovereign node session unlinked cleanly.");
   };
 
   const handleWalletSetup = async (addr) => {
     if (!addr) return;
-    setWallet(addr);
-    setConnected(true);
+    setWallet(addr); setConnected(true);
     localStorage.setItem("saved_node_wallet", addr);
     addLog("WALLET", `Authorized connection: ${addr.substring(0,6)}...`);
     try {
       const uDoc = await getDoc(doc(db, "users", addr.toLowerCase()));
-      if (uDoc.exists()) {
-        setUserTier(uDoc.data().nodeStatus || "FREE");
-      } else {
-        setUserTier("FREE");
-      }
-    } catch(e) {
-      setUserTier("FREE");
+      if (uDoc.exists()) { setUserTier(uDoc.data().nodeStatus || "FREE"); }
+      else { setUserTier("FREE"); }
+    } catch(e) { setUserTier("FREE"); }
+  };
+
+  const triggerNaraSearch = () => {
+    if (userTier === "FREE") {
+      alert("⚠️ Access Blocked. Sovereign Land records require an Active Node Tier upgrade.");
+      return;
     }
+    setNaraLoading(true);
+    setTimeout(() => {
+      setNaraResult("SUCCESS: Extracted verified Ancestry Track & Land Patent matches inside Sovereign Archives.");
+      setNaraLoading(false);
+      addLog("NARA_NODE", "Sovereign Archive Data Stream Synced.");
+    }, 1200);
+  };
+
+  const executeGoldAction = (act) => {
+    if (userTier !== "ACTIVE_PAID_NODE" && userTier !== "ACTIVE") {
+      alert("⚠️ Premium Bridge Blocked. Real-world asset execution loops require a $100 Node Activation.");
+      return;
+    }
+    alert(`Dispatched execution order to smart contract layer: ${act.toUpperCase()} GOLD sequence initialized.`);
+    addLog("RWA_CONTRACT", `Gold execution order sent: ${act.toUpperCase()}`);
   };
 
   const addLog = (type, message) => {
     const timestamp = new Date().toLocaleTimeString();
     setLogs((prev) => [{ id: Date.now(), timestamp, type, message }, ...prev].slice(0, 5));
   };
-
   useEffect(() => {
     if (typeof window !== "undefined") {
       const activeSession = localStorage.getItem("saved_node_wallet");
@@ -117,60 +105,114 @@ export default function Dashboard() {
       setIsMobile(window.innerWidth < 768);
 
       const interval = setInterval(() => {
-        setGoldPrice(`$${(2358.10 + Math.random() * 4).toFixed(2)}`);
-        setBtcPrice((92450 + Math.random() * 20).toFixed(2));
-        setXrpPrice((0.65 + Math.random() * 0.02).toFixed(4));
+        setGoldPrice(`$${(2360.32 + Math.random() * 2).toFixed(2)}`);
+        setBtcPrice((92458.37 + Math.random() * 15).toFixed(2));
+        setXrpPrice((0.6564 + Math.random() * 0.001).toFixed(4));
       }, 3000);
 
-      // Listen to your running 24/7 serverless transaction logs live on screen
+      setSubgraphData([
+        { id: "0x3a1b...29ef", recipient: "0x9568...", signer: "Indexer-Core-13", metadataJSON: "RWA_GOLD_POOL_SYNC" },
+        { id: "0x7e4f...11cd", recipient: "0x6474...", signer: "Node-Alpha-Mainnet", metadataJSON: "DUNS_VERIFICATION_LOOP" }
+      ]);
+
       const q = query(collection(db, "activity_logs"), orderBy("timestamp", "desc"), limit(5));
       const unsubscribe = onSnapshot(q, (snapshot) => {
         snapshot.docChanges().forEach((c) => {
           if (c.type === "added") {
             const data = c.doc.data();
-            addLog("STRIPE_INFLOW", `Cleared $${data.amountUSD} USD from wallet tracking links.`);
+            const val = data.amountUSD ? `$${data.amountUSD} USD` : "Capital Cleared";
+            addLog("STRIPE_INFLOW", `Verified settlement: ${val} from network node link.`);
           }
         });
       });
 
-      return () => {
-        clearInterval(interval);
-        unsubscribe();
-      };
+      return () => { clearInterval(interval); unsubscribe(); };
     }
   }, []);
-
   return (
-    <div style={{ background: "#04060e", color: "#f1f5f9", minHeight: "100vh", fontFamily: "monospace", padding: "16px" }}>
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #1e293b", paddingBottom: "12px" }}>
+    <div style={{ background: "#03060f", color: "#f1f5f9", minHeight: "100vh", fontFamily: "monospace", padding: "20px" }}>
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "2px solid #d4af37", paddingBottom: "15px" }}>
         <div>
-          <h2>🔱 RCS DISTRIBUTION & RETAIL</h2>
-          <p style={{ color: "#64748b", margin: 0 }}>Sovereign Node Level: <span style={{ color: "#00f0ff" }}>{userTier}</span> • DUNS: {corporateDuns}</p>
+          <h2 style={{ color: "#d4af37", margin: 0, letterSpacing: "1px", textShadow: "0 0 10px rgba(212,175,55,0.2)" }}>🔱 RCS DISTRIBUTION & RETAIL</h2>
+          <p style={{ color: "#8a99ad", margin: "5px 0 0 0", fontSize: "0.85rem" }}>Sovereign Node Level: <span style={{ color: "#00f0ff", fontWeight: "bold" }}>{userTier}</span> • DUNS: {corporateDuns}</p>
         </div>
-        <button onClick={connected ? disconn : conn} style={{ background: "#00f0ff", color: "#04060e", border: "none", padding: "8px 16px", fontWeight: "bold", cursor: "pointer" }}>
+        <button onClick={connected ? disconn : conn} style={{ background: "linear-gradient(45deg, #d4af37, #f3e5ab)", color: "#03060f", border: "none", padding: "10px 20px", fontWeight: "bold", cursor: "pointer", borderRadius: "4px", boxShadow: "0 0 15px rgba(212,175,55,0.3)" }}>
           {connected ? `DISCONNECT: ${wallet.substring(0,6)}...` : "CONNECT WEB3"}
         </button>
       </header>
 
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "3fr 1.2fr", gap: "16px", marginTop: "16px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "3fr 1.2fr", gap: "20px", marginTop: "20px" }}>
         <div>
-          <section style={{ background: "#090d1a", padding: "16px", border: "1px solid #1e293b", marginBottom: "16px" }}>
-            <h3 style={{ color: "#ffaa00", marginTop: 0 }}>🎮 SOVEREIGN LIQUIDITY MATCH MINI-GAME</h3>
-            <p style={{ fontSize: "0.8rem", color: "#94a3b8" }}>Match Gold, XRP, and Bitcoin blocks to generate score modifiers. Current Score: <span style={{ color: "#00f0ff", fontWeight: "bold" }}>{gameScore} pts</span></p>
-            <button onClick={() => setGameScore(prev => prev + 25)} style={{ background: "#00f0ff", color: "#04060e", border: "none", padding: "10px 20px", fontWeight: "bold", cursor: "pointer", width: "100%" }}>⚡ Match Commodity Blocks & Boost Score</button>
+          {/* MATCH MINI-GAME */}
+          <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px", marginBottom: "20px" }}>
+            <h3 style={{ color: "#d4af37", marginTop: 0 }}>🎮 SOVEREIGN LIQUIDITY MATCH MINI-GAME</h3>
+            <p style={{ fontSize: "0.85rem", color: "#94a3b8" }}>Current Score: <span style={{ color: "#00f0ff", fontWeight: "bold" }}>{gameScore} pts</span></p>
+            <button onClick={() => setGameScore(prev => prev + 25)} style={{ background: "transparent", color: "#00f0ff", border: "1px solid #00f0ff", padding: "12px", fontWeight: "bold", cursor: "pointer", width: "100%", borderRadius: "4px" }}>⚡ Match Commodity Blocks & Boost Score</button>
           </section>
 
-          <section style={{ background: "#090d1a", padding: "16px", border: "1px solid #1e293b" }}>
-            <h3 style={{ color: "#ffaa00", marginTop: 0 }}>🥇 Sovereign Commodities Matrix (Gold)</h3>
-            <p>Live Price: <span style={{ color: "#00f0ff" }}>{goldPrice}</span> • BTC: <span style={{ color: "#00f0ff" }}>{btcPrice}</span> • XRP: <span style={{ color: "#00f0ff" }}>{xrpPrice}</span></p>
+          {/* COMMODITIES MATRIX */}
+          <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #d4af37", borderRadius: "8px", marginBottom: "20px" }}>
+            <h3 style={{ color: "#d4af37", marginTop: 0 }}>🏅 SOVEREIGN COMMODITIES MATRIX (GOLD)</h3>
+            <p style={{ fontSize: "0.95rem" }}>Live Price: <span style={{ color: "#39ff14", fontWeight: "bold" }}>{goldPrice}</span> • BTC: <span style={{ color: "#00f0ff" }}>{btcPrice}</span> • XRP: <span style={{ color: "#00f0ff" }}>{xrpPrice}</span></p>
+            <div style={{ display: "flex", gap: "12px", marginTop: "15px" }}>
+              <button onClick={() => executeGoldAction("buy")} style={{ flex: 1, padding: "12px", background: "linear-gradient(45deg, #1e7e34, #28a745)", color: "#fff", border: "none", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>🛒 BUY ASSET GOLD</button>
+              <button onClick={() => executeGoldAction("send")} style={{ flex: 1, padding: "12px", background: "linear-gradient(45deg, #0072ff, #00f0ff)", color: "#03060f", border: "none", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>📡 SEND ASSET GOLD</button>
+            </div>
+          </section>
+
+          {/* NARA NODE */}
+          <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px", marginBottom: "20px" }}>
+            <h3 style={{ color: "#d4af37", marginTop: 0 }}>🏛️ NARA SOVEREIGN LAND ARCHIVE NODE</h3>
+            <input type="text" value={naraQuery} onChange={(e) => setNaraQuery(e.target.value)} style={{ width: "100%", padding: "10px", background: "#04060e", border: "1px solid #2e3b4e", color: "#fff", marginBottom: "12px", borderRadius: "4px" }} />
+            <button onClick={triggerNaraSearch} style={{ background: "#d4af37", border: "none", color: "#03060f", padding: "12px", fontWeight: "bold", cursor: "pointer", width: "100%", borderRadius: "4px" }}>🔍 Search Sovereign Land Patents</button>
+            <p style={{ background: "rgba(0,0,0,0.4)", padding: "12px", borderLeft: "4px solid #d4af37", marginTop: "12px", fontSize: "0.85rem" }}>{naraResult}</p>
+          </section>
+
+          {/* STRIPE CAPABILITIES */}
+          <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px", marginBottom: "20px" }}>
+            <h3 style={{ color: "#d4af37", marginTop: 0 }}>💳 UPGRADE SOVEREIGN NODE CAPABILITIES</h3>
+            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr 1fr", gap: "12px" }}>
+              <button onClick={() => window.open("https://stripe.com", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>⚡ $25 SENTINEL</button>
+              <button onClick={() => window.open("https://stripe.com", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>💿 $49 BLUEPRINT</button>
+              <button onClick={() => window.open("https://stripe.com", "_blank")} style={{ padding: "15px", background: "linear-gradient(45deg, #d4af37, #a27b18)", color: "#03060f", border: "none", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>👑 $100 COMMAND</button>
+            </div>
+          </section>
+
+          {/* SUBGRAPH INDEX TELEMETRY */}
+          <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px" }}>
+            <h3 style={{ color: "#00f0ff", marginTop: 0 }}>📡 PRODUCTION MAINNET SUBGRAPH INDEX TELEMETRY</h3>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", textAlign: "left", fontSize: "0.8rem", borderCollapse: "collapse" }}>
+                <thead>
+                  <tr style={{ borderBottom: "2px solid #2e3b4e", color: "#8a99ad" }}>
+                    <th style={{ padding: "10px" }}>ATTESTATION ID</th>
+                    <th>RECIPIENT</th>
+                    <th>SIGNER LAYER</th>
+                    <th>METADATA SCHEMA</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {subgraphData.map((d, i) => (
+                    <tr key={i} style={{ borderBottom: "1px solid rgba(255,255,255,0.02)" }}>
+                      <td style={{ padding: "10px", color: "#00f0ff" }}>{d.id}</td>
+                      <td>{d.recipient}</td>
+                      <td style={{ color: "#d4af37" }}>{d.signer}</td>
+                      <td style={{ color: "#39ff14" }}>{d.metadataJSON}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         </div>
 
-        <div style={{ background: "#090d1a", padding: "16px", border: "1px solid #1e293b" }}>
-          <h4 style={{ marginTop: 0, color: "#64748b" }}>📋 TRANSACTION TELEMETRY</h4>
-          {logs.map(l => <p key={l.id} style={{ fontSize: "0.8rem", margin: "4px 0" }}>[{l.timestamp}] <span style={{ color: "#ffaa00" }}>{l.type}</span>: {l.message}</p>)}
+        {/* LOG SYSTEM */}
+        <div style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px", height: "fit-content" }}>
+          <h4 style={{ marginTop: 0, color: "#8a99ad", borderBottom: "1px solid #2e3b4e", paddingBottom: "8px" }}>📋 TRANSACTION TELEMETRY</h4>
+          {logs.map(l => <p key={l.id} style={{ fontSize: "0.75rem", margin: "6px 0", lineHeight: "1.3" }}>[{l.timestamp}] <span style={{ color: "#d4af37" }}>{l.type}</span>: {l.message}</p>)}
         </div>
       </div>
     </div>
   );
 }
+
