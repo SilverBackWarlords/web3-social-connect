@@ -25,9 +25,11 @@
   "dependencies": {
     "@graphprotocol/graph-ts": "^0.38.2",
     "@thirdweb-dev/react": "^4.9.4",
+    "@walletconnect/ethereum-provider": "^2.23.10",
     "ajv": "^8.20.0",
     "axios": "^1.18.1",
-    "firebase": "^12.15.0",
+    "express": "^5.2.1",
+    "firebase": "^12.16.0",
     "firebase-admin": "^13.6.0",
     "gatsby": "^5.16.1",
     "megalodon": "^10.2.0",
@@ -36,7 +38,7 @@
     "react-app-rewired": "^2.2.1",
     "react-dom": "^19.2.7",
     "react-scripts": "^5.0.1",
-    "stripe": "^22.3.0"
+    "stripe": "^22.3.1"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-chai-matchers": "^2.1.2",

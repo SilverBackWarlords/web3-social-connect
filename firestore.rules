@@ -1,20 +1,24 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // 💳 Protect Activity Logs (Stripe / Treasury logs)
-    match /activity_logs/{logId} {
-      // Allow public creation (so the front-end can push logs) but lock down reading and updates
-      allow create: if request.resource.data.type != null;
-      allow read, update, delete: if false; // Only viewable inside your private Firebase console
+    // 🛡️ Collection 1: Protect Individual User Node Profiles
+    match /users/{userId} {
+      // Users can only view or check their own private nodeStatus matching their wallet string address
+      allow read: if request.auth != null && request.auth.uid.toLowerCase() == userId.toLowerCase();
+      
+      // Deny all frontend public write/delete permissions. Upgrades can only be injected by your Cloud Functions
+      allow write, delete: if false;
     }
-
-    // 🦍 Protect User Nodes (Identity mappings)
-    match /users/{walletAddress} {
-      // Users can only view their own node status, and cannot manually rewrite payment flags
-      allow read: if true;
-      allow create, update: if request.resource.data.nodeStatus != "ACTIVE_PAID_NODE"; 
-      allow delete: if false;
+    
+    // 🛡️ Collection 2: Protect Stripe Revenue and ACH Inflow Logs
+    match /activity_logs/{logId} {
+      // Complete public lockout on reading ledger streams to protect real-world asset metrics
+      allow read: if false;
+      
+      // Prevent direct public writing from client browsers to prevent counterfeit log spoofing
+      allow write, delete: if false;
     }
   }
 }
