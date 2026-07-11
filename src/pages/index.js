@@ -130,7 +130,7 @@ export default function Dashboard() {
     }
   }, []);
   return (
-    <div style={{ background: "#03060f", color: "#f1f5f9", minHeight: "100vh", fontFamily: "monospace", padding: "20px" }}>
+    <div style={{ background: "#03060f", color: "#f1f5f9", minHeight: "100vh", fontFamily: "monospace", padding: "20px", overflowX: "hidden", width: "100%" }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "2px solid #d4af37", paddingBottom: "15px" }}>
         <div>
           <h2 style={{ color: "#d4af37", margin: 0, letterSpacing: "1px", textShadow: "0 0 10px rgba(212,175,55,0.2)" }}>🔱 RCS DISTRIBUTION & RETAIL</h2>
@@ -182,7 +182,7 @@ export default function Dashboard() {
           <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px" }}>
             <h3 style={{ color: "#00f0ff", marginTop: 0 }}>📡 PRODUCTION MAINNET SUBGRAPH INDEX TELEMETRY</h3>
             <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", textAlign: "left", fontSize: "0.8rem", borderCollapse: "collapse" }}>
+              <table style={{ width: "100%", maxHeight: "100%", textAlign: "left", fontSize: "0.75rem", borderCollapse: "collapse", tableLayout: "fixed", wordBreak: "break-all" }}>
                 <thead>
                   <tr style={{ borderBottom: "2px solid #2e3b4e", color: "#8a99ad" }}>
                     <th style={{ padding: "10px" }}>ATTESTATION ID</th>
