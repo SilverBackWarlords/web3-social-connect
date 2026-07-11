@@ -77,7 +77,7 @@ export default function Dashboard() {
     setNaraLoading(true);
     setNaraResult("🛰️ Connecting to decentralized Graph Studio indexer query lanes...");
     try {
-      const targetUrl = process.env.SUBGRAPH_QUERY_URL || "https://thegraph.com";
+      const targetUrl = process.env.SUBGRAPH_QUERY_URL || "https://api.studio.thegraph.com/query/1755903/sovereign-rwa-index/v1.0.0";
       const response = await fetch(targetUrl, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
