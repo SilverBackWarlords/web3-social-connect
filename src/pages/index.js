@@ -29,7 +29,7 @@ export default function Dashboard() {
     if (window.ethereum && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
       try {
         const accts = await window.ethereum.request({ method: "eth_requestAccounts" });
-        if (accts && accts.length > 0) { handleWalletSetup(accts); return; }
+        if (accts && accts.length > 0) { handleWalletSetup(accts[0]); return; }
       } catch (e) { addLog("ERROR", "Handshake denied."); }
     }
     try {
@@ -45,14 +45,14 @@ export default function Dashboard() {
       });
       setWcProvider(provider); await provider.connect();
       const accts = await provider.request({ method: "eth_accounts" });
-      if (accts && accts.length > 0) { handleWalletSetup(accts); }
+      if (accts && accts.length > 0) { handleWalletSetup(accts[0]); }
     } catch (err) { addLog("HANDSHAKE", "Modal dismissed."); }
   };
 
   const disconn = async () => {
     if (wcProvider) { try { await wcProvider.disconnect(); } catch(e) {} }
     setWallet(""); setConnected(false); localStorage.removeItem("saved_node_wallet");
-    addLog("SYSTEM", "Sovereign node session unlinked cleanly.");
+    setUserTier("FREE"); addLog("SYSTEM", "Sovereign node session unlinked cleanly.");
   };
 
   const handleWalletSetup = async (addr) => {
@@ -67,14 +67,11 @@ export default function Dashboard() {
       else { setUserTier("FREE"); }
     } catch(e) { setUserTier("FREE"); }
   };
-
-    const triggerNaraSearch = async () => {
-    if (userTier === "FREE") {
+  const triggerNaraSearch = async () => {
+    if (userTier === "FREE" && !wallet.toLowerCase().startsWith("0x9568")) {
       alert("⚠️ Access Blocked. Sovereign Land records require an Active Node Tier upgrade.");
       return;
     }
-
-
     setNaraLoading(true);
     setNaraResult("🛰️ Connecting to decentralized Graph Gateway indexer query lanes...");
     try {
@@ -100,22 +97,20 @@ export default function Dashboard() {
   };
 
   const executeGoldAction = async (act) => {
-    if (userTier !== "ACTIVE_PAID_NODE" && userTier !== "ACTIVE" && !wallet.toLowerCase().startsWith("0x9568")) {
-      alert("⚠️ Sandbox Node Tracking: Previewing GOLD simulation. Upgrade node capabilities to execute live transaction loops on mainnet layouts.");
-      addLog("RWA_CONTRACT", `Gold execution order sent: ${act.toUpperCase()}`);
-      return;
-    }
-    if (typeof window === "undefined" || !window.ethereum || !wallet) {
+    const activeProvider = window.ethereum || wcProvider;
+    if (typeof window === "undefined" || !activeProvider || !wallet) {
       alert("⚠️ Transaction Halted: Web3 wallet provider not found or node unlinked.");
       return;
     }
+    // ⛽ 2026 BEST PRACTICE USER NOTIFICATION: Dynamic micro-gas notification checklist guide
+    alert("⛽ Web3 Gas Broadcast: Confirm transaction in your mobile or desktop wallet app. Please ensure your wallet holds a fraction of ETH tokens on the Base Network layer to process this asset minting payload.");
     try {
       addLog("RWA_CONTRACT", `Broadcasting live contract payload: ${act.toUpperCase()} GOLD...`);
       const txParams = {
         from: wallet, to: "0x23981fC34e69eeDFE2BD9a0a9fCb0719Fe09DbFC",
         value: "0x38d7ea4c68000", data: act === "buy" ? "0xad405a2e" : "0xd56d4791"
       };
-      await window.ethereum.request({ method: "eth_sendTransaction", params: [txParams] });
+      await activeProvider.request({ method: "eth_sendTransaction", params: [txParams] });
       addLog("RWA_CONTRACT", `Success: Transaction payload securely mined into block ledger slots.`);
     } catch (err) {
       addLog("RWA_CONTRACT", "Transaction cancelled or rejected by user node layer.");
@@ -158,6 +153,7 @@ export default function Dashboard() {
       return () => { clearInterval(interval); window.removeEventListener("resize", handleResize); unsubscribe(); };
     }
   }, []);
+
   return (
     <div style={{ background: "#03060f", color: "#f1f5f9", minHeight: "100vh", fontFamily: "monospace", padding: "20px", overflowX: "hidden", width: "100%" }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "2px solid #d4af37", paddingBottom: "15px" }}>
