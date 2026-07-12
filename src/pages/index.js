@@ -29,7 +29,7 @@ export default function Dashboard() {
     if (window.ethereum && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
       try {
         const accts = await window.ethereum.request({ method: "eth_requestAccounts" });
-        if (accts && accts.length > 0) { handleWalletSetup(accts[0]); return; }
+        if (accts && accts.length > 0) { handleWalletSetup(accts); return; }
       } catch (e) { addLog("ERROR", "Handshake denied."); }
     }
     try {
@@ -45,7 +45,7 @@ export default function Dashboard() {
       });
       setWcProvider(provider); await provider.connect();
       const accts = await provider.request({ method: "eth_accounts" });
-      if (accts && accts.length > 0) { handleWalletSetup(accts[0]); }
+      if (accts && accts.length > 0) { handleWalletSetup(accts); }
     } catch (err) { addLog("HANDSHAKE", "Modal dismissed."); }
   };
 
@@ -54,7 +54,6 @@ export default function Dashboard() {
     setWallet(""); setConnected(false); localStorage.removeItem("saved_node_wallet");
     setUserTier("FREE"); addLog("SYSTEM", "Sovereign node session unlinked cleanly.");
   };
-
   const handleWalletSetup = async (addr) => {
     if (!addr) return;
     const cleanAddr = Array.isArray(addr) ? addr[0] : addr;
@@ -102,12 +101,12 @@ export default function Dashboard() {
       alert("⚠️ Transaction Halted: Web3 wallet provider not found or node unlinked.");
       return;
     }
-    // ⛽ 2026 BEST PRACTICE USER NOTIFICATION: Dynamic micro-gas notification checklist guide
-    alert("⛽ Web3 Gas Broadcast: Confirm transaction in your mobile or desktop wallet app. Please ensure your wallet holds a fraction of ETH tokens on the Base Network layer to process this asset minting payload.");
+    alert("⛽ Web3 Gas Broadcast: Confirm transaction in your wallet app. Ensure your account holds a fraction of ETH tokens on the Base Network layer to process this asset payload.");
     try {
       addLog("RWA_CONTRACT", `Broadcasting live contract payload: ${act.toUpperCase()} GOLD...`);
+      const targetContract = process.env.GATSBY_SMART_CONTRACT_ADDRESS || "0x23981fC34e69eeDFE2BD9a0a9fCb0719Fe09DbFC";
       const txParams = {
-        from: wallet, to: "0x23981fC34e69eeDFE2BD9a0a9fCb0719Fe09DbFC",
+        from: wallet, to: targetContract,
         value: "0x38d7ea4c68000", data: act === "buy" ? "0xad405a2e" : "0xd56d4791"
       };
       await activeProvider.request({ method: "eth_sendTransaction", params: [txParams] });
@@ -153,7 +152,6 @@ export default function Dashboard() {
       return () => { clearInterval(interval); window.removeEventListener("resize", handleResize); unsubscribe(); };
     }
   }, []);
-
   return (
     <div style={{ background: "#03060f", color: "#f1f5f9", minHeight: "100vh", fontFamily: "monospace", padding: "20px", overflowX: "hidden", width: "100%" }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "2px solid #d4af37", paddingBottom: "15px" }}>
@@ -193,9 +191,9 @@ export default function Dashboard() {
           <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px", marginBottom: "20px" }}>
             <h3 style={{ color: "#d4af37", marginTop: 0 }}>💳 UPGRADE SOVEREIGN NODE CAPABILITIES</h3>
             <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr 1fr", gap: "12px" }}>
-              <button onClick={() => window.open("https://stripe.com", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>⚡ $25 SENTINEL</button>
-              <button onClick={() => window.open("https://stripe.com", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>💿 $49 BLUEPRINT</button>
-              <button onClick={() => window.open("https://stripe.com", "_blank")} style={{ padding: "15px", background: "linear-gradient(45deg, #d4af37, #a27b18)", color: "#03060f", border: "none", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>👑 $100 COMMAND</button>
+              <button onClick={() => window.open(process.env.GATSBY_STRIPE_LINK_25 || "#", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>⚡ $25 SENTINEL</button>
+              <button onClick={() => window.open(process.env.GATSBY_STRIPE_LINK_49 || "#", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>💿 $49 BLUEPRINT</button>
+              <button onClick={() => window.open(process.env.GATSBY_STRIPE_LINK_100 || "#", "_blank")} style={{ padding: "15px", background: "linear-gradient(45deg, #d4af37, #a27b18)", color: "#03060f", border: "none", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>👑 $100 COMMAND</button>
             </div>
           </section>
 
