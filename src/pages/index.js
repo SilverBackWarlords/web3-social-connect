@@ -35,12 +35,15 @@ export default function Dashboard() {
     try {
       const projectId = process.env.GATSBY_WALLETCONNECT_PROJECT_ID || "238b7437112477a1f45a04849451fd1b";
       const provider = await EthereumProvider.init({
-        projectId: projectId, chains: [1], showQrModal: true,
+        projectId: projectId,
+        chains: [1],
+        showQrModal: true,
         qrModalOptions: { themeMode: "dark" },
         metadata: {
-          name: "RCS Real-World Asset Portal", description: "Web3 Social Connect Gateway",
-          url: "https://web.app",
-          icons: ["https://web.app/favicon.ico"]
+          name: "RCS Real-World Asset Portal",
+          description: "Web3 Social Connect Gateway",
+          url: "https://web3-social-connect.web.app",
+          icons: ["https://web3-social-connect.web.app/favicon.ico"]
         }
       });
       setWcProvider(provider); await provider.connect();
@@ -66,6 +69,7 @@ export default function Dashboard() {
       else { setUserTier("FREE"); }
     } catch(e) { setUserTier("FREE"); }
   };
+
   const triggerNaraSearch = async () => {
     if (userTier === "FREE" && !wallet.toLowerCase().startsWith("0x9568")) {
       alert("⚠️ Access Blocked. Sovereign Land records require an Active Node Tier upgrade.");
@@ -94,19 +98,17 @@ export default function Dashboard() {
     }
     setNaraLoading(false);
   };
-
   const executeGoldAction = async (act) => {
     const activeProvider = window.ethereum || wcProvider;
     if (typeof window === "undefined" || !activeProvider || !wallet) {
       alert("⚠️ Transaction Halted: Web3 wallet provider not found or node unlinked.");
       return;
     }
-    alert("⛽ Web3 Gas Broadcast: Confirm transaction in your wallet app. Ensure your account holds a fraction of ETH tokens on the Base Network layer to process this asset payload.");
+    alert("⛽ Web3 Gas Broadcast: Confirm transaction in your wallet app. Please ensure your wallet holds a fraction of ETH tokens on the Base Network layer to process this asset minting payload.");
     try {
       addLog("RWA_CONTRACT", `Broadcasting live contract payload: ${act.toUpperCase()} GOLD...`);
-      const targetContract = process.env.GATSBY_SMART_CONTRACT_ADDRESS || "0x23981fC34e69eeDFE2BD9a0a9fCb0719Fe09DbFC";
       const txParams = {
-        from: wallet, to: targetContract,
+        from: wallet, to: "0x23981fC34e69eeDFE2BD9a0a9fCb0719Fe09DbFC",
         value: "0x38d7ea4c68000", data: act === "buy" ? "0xad405a2e" : "0xd56d4791"
       };
       await activeProvider.request({ method: "eth_sendTransaction", params: [txParams] });
@@ -191,9 +193,9 @@ export default function Dashboard() {
           <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #2e3b4e", borderRadius: "8px", marginBottom: "20px" }}>
             <h3 style={{ color: "#d4af37", marginTop: 0 }}>💳 UPGRADE SOVEREIGN NODE CAPABILITIES</h3>
             <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr 1fr", gap: "12px" }}>
-              <button onClick={() => window.open(process.env.GATSBY_STRIPE_LINK_25 || "#", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>⚡ $25 SENTINEL</button>
-              <button onClick={() => window.open(process.env.GATSBY_STRIPE_LINK_49 || "#", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>💿 $49 BLUEPRINT</button>
-              <button onClick={() => window.open(process.env.GATSBY_STRIPE_LINK_100 || "#", "_blank")} style={{ padding: "15px", background: "linear-gradient(45deg, #d4af37, #a27b18)", color: "#03060f", border: "none", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>👑 $100 COMMAND</button>
+              <button onClick={() => window.open("https://stripe.com", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>⚡ $25 SENTINEL</button>
+              <button onClick={() => window.open("https://stripe.com", "_blank")} style={{ padding: "15px", background: "rgba(255,255,255,0.02)", border: "1px solid #2e3b4e", color: "#fff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>💿 $49 BLUEPRINT</button>
+              <button onClick={() => window.open("https://stripe.com", "_blank")} style={{ padding: "15px", background: "linear-gradient(45deg, #d4af37, #a27b18)", color: "#03060f", border: "none", fontWeight: "bold", cursor: "pointer", borderRadius: "4px" }}>👑 $100 COMMAND</button>
             </div>
           </section>
 
