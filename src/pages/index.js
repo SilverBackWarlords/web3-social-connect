@@ -68,11 +68,13 @@ export default function Dashboard() {
     } catch(e) { setUserTier("FREE"); }
   };
 
-  const triggerNaraSearch = async () => {
+    const triggerNaraSearch = async () => {
     if (userTier === "FREE") {
       alert("⚠️ Access Blocked. Sovereign Land records require an Active Node Tier upgrade.");
       return;
     }
+
+
     setNaraLoading(true);
     setNaraResult("🛰️ Connecting to decentralized Graph Gateway indexer query lanes...");
     try {
