@@ -1,0 +1,8 @@
+type AttestationApproved @entity(immutable: true) {
+  id: ID!
+  recipient: Bytes!
+  signer: Bytes!
+  metadataJSON: String!
+  amountUSD: BigDecimal!
+  timestamp: BigInt!
+}
