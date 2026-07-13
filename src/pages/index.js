@@ -98,17 +98,34 @@ export default function Dashboard() {
     }
     setNaraLoading(false);
   };
-  const executeGoldAction = async (act) => {
+    const executeGoldAction = async (act) => {
     const activeProvider = window.ethereum || wcProvider;
     if (typeof window === "undefined" || !activeProvider || !wallet) {
       alert("⚠️ Transaction Halted: Web3 wallet provider not found or node unlinked.");
       return;
     }
+
+    try {
+      const hexBalance = await activeProvider.request({
+        method: "eth_getBalance",
+        params: [wallet, "latest"]
+      });
+      const parsedWei = parseInt(hexBalance, 16);
+      if (parsedWei === 0) {
+        alert("⛽ Refuel Notice: Low Base Gas Status Detected. Please ensure your wallet holds a fraction of ETH tokens on the Base Network layer to process this asset minting payload, otherwise this on-chain transaction execution line will fail!");
+        addLog("SYSTEM_ALERT", "On-chain action paused: Wallet holds 0 Base ETH gas tokens.");
+        return;
+      }
+    } catch (balanceErr) {
+      console.error("Gas state calculation bypassed:", balanceErr);
+    }
+
     alert("⛽ Web3 Gas Broadcast: Confirm transaction in your wallet app. Please ensure your wallet holds a fraction of ETH tokens on the Base Network layer to process this asset minting payload.");
+
     try {
       addLog("RWA_CONTRACT", `Broadcasting live contract payload: ${act.toUpperCase()} GOLD...`);
       const txParams = {
-        from: wallet, to: "0x23981fC34e69eeDFE2BD9a0a9fCb0719Fe09DbFC",
+        from: wallet, to: "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A",
         value: "0x38d7ea4c68000", data: act === "buy" ? "0xad405a2e" : "0xd56d4791"
       };
       await activeProvider.request({ method: "eth_sendTransaction", params: [txParams] });

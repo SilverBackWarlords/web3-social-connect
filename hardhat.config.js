@@ -1,14 +1,15 @@
-import "@nomicfoundation/hardhat-toolbox";
-import * as dotenv from "dotenv";
-dotenv.config();
+require("@nomicfoundation/hardhat-toolbox");
+require("dotenv").config({ path: "./.env" });
 
-export default {
+const PRIVATE_KEY = process.env.PRIVATE_KEY;
+const INFURA_KEY = process.env.INFURA_GAS_API_KEY;
+
+module.exports = {
   solidity: "0.8.20",
   networks: {
-    hardhat: {},
-    baseSepolia: {
-      url: process.env.BASE_SEPOLIA_RPC_URL,
-      accounts: process.env.PRIVATE_KEY ? [process.env.PRIVATE_KEY] : []
+    baseMainnet: {
+      url: `https://base-mainnet.infura.io/v3/${INFURA_KEY}`,
+      accounts: PRIVATE_KEY ? [PRIVATE_KEY] : []
     }
   }
 };
