@@ -1,60 +1,56 @@
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
-const express = require("express");
+const stripe = require("stripe")(functions.config().stripe ? functions.config().stripe.secret : "sk_live_PLACEHOLDER_KEY_DO_NOT_HARDCODE_TRUE_KEY");
 
-// 🦍 Initialize Institutional Firebase Admin Engine
-if (!admin.apps.length) {
-  admin.initializeApp();
-}
+admin.initializeApp();
 const db = admin.firestore();
-const app = express();
 
-console.log("🚀 Initializing Sovereign Serverless Revenue Gateway Core...");
-
-// Capture raw request payloads for strict Stripe signature validation checks
-app.post("/webhook", express.raw({ type: "application/json" }), async (req, res) => {
-  // ⚡ LAZY INITIALIZATION: Instantiated only inside the active request runtime thread
-  const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
-  
+// 🔒 SECURE STRIPE WEBHOOK ENDPOINT: Listens for verified incoming checkout settlement loops 24/7
+exports.processStripePaymentInflow = functions.https.onRequest(async (req, res) => {
   const sig = req.headers["stripe-signature"];
-  const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
-
+  const endpointSecret = functions.config().stripe ? functions.config().stripe.webhook_secret : "whsec_PLACEHOLDER";
+  
   let event;
   try {
-    // Cryptographically authenticate that the payload originated directly from Stripe's global nodes
-    event = stripe.webhooks.constructEvent(req.body, sig, endpointSecret);
+    // Verifies cryptographically that this payload originated directly from Stripe firewalls
+    event = stripe.webhooks.constructEvent(req.rawBody, sig, endpointSecret);
   } catch (err) {
-    console.error(`❌ Cloud Cryptographic Handshake Failed: ${err.message}`);
+    console.error("❌ Cryptographic verification failed:", err.message);
     return res.status(400).send(`Webhook Error: ${err.message}`);
   }
 
-  // Intercept completed user payments ($25, $49, $100 price marker tiers)
+  // Handle successful credit card swipe checkouts exclusively
   if (event.type === "checkout.session.completed") {
     const session = event.data.object;
-    const amountPaidUSD = (session.amount_total / 100).toFixed(2);
-    const clientWallet = session.metadata.walletAddress || "0x0000000000000000000000000000000000000000";
-    const transactionId = session.id;
+    
+    // Extract custom parameters passed during the user checkout tunnel initialization
+    const targetWalletAddress = session.metadata && session.metadata.walletAddress ? session.metadata.walletAddress.toLowerCase() : null;
+    const paidAmount = session.amount_total / 100; // Converts standard cents values to absolute fiat USD
 
-    console.log(`💰 [Serverless Inflow] Verified: $${amountPaidUSD} USD from node ${clientWallet}`);
+    if (targetWalletAddress) {
+      try {
+        const userRef = db.collection("users").doc(targetWalletAddress);
+        
+        // Overwrite the account node database profile values programmatically in real-time
+        await userRef.set({
+          nodeStatus: "ACTIVE_PAID_NODE",
+          walletAddress: targetWalletAddress,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
 
-    try {
-      // Audit and write the payment record directly to your hardened Firestore collection logs
-      await db.collection("activity_logs").add({
-        type: "STRIPE_REVENUE_INFLOW",
-        amountUSD: parseFloat(amountPaidUSD),
-        wallet: clientWallet,
-        txId: transactionId,
-        timestamp: admin.firestore.FieldValue.serverTimestamp()
-      });
-      console.log("📝 Payment ledger entry successfully committed to serverless Firestore.");
-    } catch (dbError) {
-      console.error("❌ Cloud DB execution error:", dbError);
+        // Simultaneously log metadata to populate your UI activity stream metrics logs
+        await db.collection("activity_logs").add({
+          timestamp: admin.firestore.FieldValue.serverTimestamp(),
+          type: "STRIPE_INFLOW",
+          amountUSD: paidAmount.toFixed(2),
+          message: `Verified settlement: $${paidAmount.toFixed(2)} USD from network node link.`
+        });
+
+        console.log(`✅ System Whitelisted Premium Node: ${targetWalletAddress}`);
+      } catch (dbErr) {
+        console.error("⚠️ Firestore database sync exception error:", dbErr);
+      }
     }
   }
-
-  // Inform Stripe's delivery server network that the event was processed securely
   res.json({ received: true });
 });
-
-// 🌐 Export the Express app as a fully autonomous regional HTTPS Cloud Function
-exports.stripeRevenueGateway = functions.https.onRequest(app);
