@@ -1,6 +1,6 @@
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
-const stripe = require("stripe")(functions.config().stripe ? functions.config().stripe.secret : "sk_live_PLACEHOLDER_KEY_DO_NOT_HARDCODE_TRUE_KEY");
+const stripe = require("stripe")("sk_live_PLACEHOLDER_KEY_DO_NOT_HARDCODE_TRUE_KEY");
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -8,7 +8,7 @@ const db = admin.firestore();
 // 🔒 SECURE STRIPE WEBHOOK ENDPOINT: Listens for verified incoming checkout settlement loops 24/7
 exports.processStripePaymentInflow = functions.https.onRequest(async (req, res) => {
   const sig = req.headers["stripe-signature"];
-  const endpointSecret = functions.config().stripe ? functions.config().stripe.webhook_secret : "whsec_PLACEHOLDER";
+  const endpointSecret = "whsec_PLACEHOLDER";
   
   let event;
   try {
