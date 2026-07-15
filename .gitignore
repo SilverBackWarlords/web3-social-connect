@@ -7,3 +7,6 @@ functions/.env
 
 # GitHub Enterprise App Master Security Key
 github-app-key.pem
+
+# Terminate corrupted terminal tracking cache artifacts
+*PL*X*
