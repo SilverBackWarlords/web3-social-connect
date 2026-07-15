@@ -1,10 +1,12 @@
 steps:
-  # Step 1: Install workspace packages cleanly bypassing peer restrictions
+  # Step 1: Install workspace packages natively forcing legacy resolution engines
   - name: 'node:20'
     entrypoint: 'npm'
-    args: ['install', '--legacy-peer-deps']
+    args: ['install']
+    env:
+      - 'NPM_CONFIG_LEGACY_PEER_DEPS=true'
 
-  # Step 2: Dynamically inject public file stubs and execute framework build compilation
+  # Step 2: Dynamically patch public index stubs and execute framework build compilation
   - name: 'node:20'
     entrypoint: 'bash'
     args:
@@ -21,7 +23,7 @@ steps:
     entrypoint: 'node'
     args: ['mcpDataBridge.js', 'verify contract parameters']
 
-  # Step 4: Pull CI token from Secret Manager and deploy to Firebase Hosting slots
+  # Step 4: Extract the secure token from Secret Manager and deploy to Firebase Hosting slots
   - name: 'node:20'
     entrypoint: 'bash'
     args:
