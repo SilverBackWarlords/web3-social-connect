@@ -41,7 +41,7 @@ export default function Dashboard() {
       const projectId = "238b7437112477a1f45a04849451fd1b";
       const provider = await EthereumProvider.init({
         projectId: projectId,
-        chains:,
+        chains: [1],
         showQrModal: true,
         qrModalOptions: { themeMode: "dark" },
         metadata: {
