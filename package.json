@@ -2,10 +2,11 @@
   "name": "web3-social-connect",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "mcpDataBridge.js",
   "scripts": {
-    "build": "react-app-rewired build",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node mcpDataBridge.js",
+    "mcp-test": "node mcpDataBridge.js 'verify contract parameters'",
+    "build": "gatsby build"
   },
   "browserslist": {
     "production": [
