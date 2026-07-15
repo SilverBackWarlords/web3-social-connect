@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { db } from "../firebase";
 import { collection, doc, getDoc, query, orderBy, limit, onSnapshot } from "firebase/firestore";
+import { sdk } from "@farcaster/miniapp-sdk";
+
 
 let EthereumProvider;
 if (typeof window !== "undefined") {
@@ -140,11 +142,19 @@ export default function Dashboard() {
     setLogs((prev) => [{ id: Date.now(), timestamp, type, message }, ...prev].slice(0, 5));
   };
   useEffect(() => {
+    // Shut down the Farcaster native loading page splash screens cleanly
+    if (typeof window !== "undefined") {
+      try {
+        sdk.actions.ready();
+      } catch (e) { console.log("Standard browser execution context detected."); }
+    }
+
     if (typeof window !== "undefined") {
       const activeSession = localStorage.getItem("saved_node_wallet");
       if (activeSession) handleWalletSetup(activeSession);
       const handleResize = () => setIsMobile(window.innerWidth < 768);
       handleResize(); window.addEventListener("resize", handleResize);
+      // ... (leave the rest of your price tick intervals untouched)
 
       const interval = setInterval(() => {
         setGoldPrice(`$${(2360.32 + Math.random() * 2).toFixed(2)}`);
