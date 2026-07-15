@@ -34,6 +34,7 @@
     "firebase": "^12.16.0",
     "firebase-admin": "^13.6.0",
     "gatsby": "^5.16.1",
+    "@farcaster/miniapp-sdk": "^0.2.0",
     "megalodon": "^10.2.0",
     "mongodb": "^7.0.0",
     "react": "^19.2.7",
