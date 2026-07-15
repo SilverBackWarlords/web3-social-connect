@@ -4,3 +4,6 @@ public/
 .env
 package-lock.json
 functions/.env
+
+# GitHub Enterprise App Master Security Key
+github-app-key.pem
