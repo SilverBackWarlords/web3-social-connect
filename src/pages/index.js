@@ -213,6 +213,7 @@ const triggerNaraSearch = async () => {
             </div>
           </section>
           <section style={styles.panel}>
+          <section style={{ background: "rgba(9,13,26,0.7)", padding: "20px", border: "1px solid #00f0ff", borderRadius: "8px", marginBottom: "20px" }}><h3 style={{ color: "#00f0ff", marginTop: 0 }}>🌍 PAN-AFRICAN LOW-LATENCY LIQUIDITY BRIDGE (CELO)</h3><p style={{ fontSize: "0.85rem", color: "#94a3b8" }}>Mobile-Optimized EVM Layer (Chain ID: 42220) • Active Stablecoin Gas Routing</p><p style={{ fontSize: "0.95rem" }}>Live Celo Gold Reserve: <span style={{ color: "#00f0ff", fontWeight: "bold" }}>0x471ece37...a438</span></p><button onClick={() => alert("📡 Routing transaction through Celo Mobile Gasless API Gateway...")} style={{ background: "transparent", color: "#00f0ff", border: "1px solid #00f0ff", padding: "12px", fontWeight: "bold", cursor: "pointer", width: "100%", borderRadius: "4px" }}>⚡ Execute Instant Low-Latency Settlement Sweep</button></section>
             <h3 style={{ ...styles.subTitle, color: "#00f0ff" }}>📡 PRODUCTION MAINNET SUBGRAPH INDEX TELEMETRY</h3>
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", textAlign: "left", fontSize: "0.75rem", borderCollapse: "collapse", tableLayout: "fixed", wordBreak: "break-all" }}>
