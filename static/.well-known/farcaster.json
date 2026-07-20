@@ -1,6 +1,6 @@
 {
   "accountAssociation": {
-    "header": "eyJmaWQiOjMzNDIzMjUsInR5cGUiOiJjdXN0b2R5Iiwia2V5IjoiMHhDRUJEZjk2ZjZCNY3NzNmMmE4NWRCYjZBYzFhYThjMTkyN2I4MmVGIn0",
+    "header": "eyJmaWQiOjMzNDIzMjUsInR5cGUiOiJjdXN0b2R5Iiwia2V5IjoiMHhDRUJEZjk2ZjZCNjY3NzNmMmE4NWRCYjZBYzFhYThjMTkyN2I4MmVGIn0",
     "payload": "eyJkb21haW4iOiJ3ZWIzLXNvY2lhbC1jb25uZWN0LndlYi5hcHAifQ",
     "signature": "OpTdtNZA4NISKdy3xtjpOGly8mIm5Bspzi45wwh8Gw9hwY8q26+oTDTd/dKI54h2SX3IJb4DXtZheT5WyY/CPhw="
   },
