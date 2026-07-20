@@ -7,20 +7,20 @@
   "miniapp": {
     "version": "1",
     "name": "Gemini Dapp Companion",
-    "iconUrl": "https://web3-social-connect.web.app/favicon.ico",
+    "iconUrl": "https://web3-social-connect.web.app/geminiDappLogo.jpeg",
     "homeUrl": "https://web3-social-connect.web.app",
-    "imageUrl": "https://web3-social-connect.web.app/favicon.ico",
+    "imageUrl": "https://web3-social-connect.web.app/geminiDappLogo.jpeg",
     "buttonTitle": "Launch Portal",
-    "splashImageUrl": "https://web3-social-connect.web.app/favicon.ico",
+    "splashImageUrl": "https://web3-social-connect.web.app/geminiDappLogo.jpeg",
     "splashBackgroundColor": "#03060f",
     "webhookUrl": "https://web3-social-connect.web.app",
     "subtitle": "Sovereign Real-World Assets",
     "description": "Route token swaps via 1inch, execute instant asset settlements, and mint immutable land titles natively via the Ethereum Attestation Service on Base.",
     "primaryCategory": "finance",
     "screenshotUrls": [
-      "https://web3-social-connect.web.app/favicon.ico"
+      "https://web3-social-connect.web.app/geminiDappLogo.jpeg"
     ],
-    "heroImageUrl": "https://web3-social-connect.web.app/favicon.ico",
+    "heroImageUrl": "https://web3-social-connect.web.app/geminiDappLogo.jpeg",
     "tags": [
       "rwa",
       "finance",
@@ -30,7 +30,7 @@
     "tagline": "Global Peer-to-Peer Privacy",
     "ogTitle": "RCS Sovereign Real-World Asset",
     "ogDescription": "Secure cross-border fractional urban infrastructure settlements natively inside Farcaster.",
-    "ogImageUrl": "https://web3-social-connect.web.app/favicon.ico",
+    "ogImageUrl": "https://web3-social-connect.web.app/geminiDappLogo.jpeg",
     "castShareUrl": "https://web3-social-connect.web.app"
   }
 }
