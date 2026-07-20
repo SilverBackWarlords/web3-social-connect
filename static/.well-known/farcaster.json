@@ -1,1 +1,35 @@
-{"account": {"fid": 3342169, "type": "custody", "address": "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A"}, "application": {"name": "Web3 Social Connect", "version": "1.0.0", "description": "Sovereign asset distribution nodes and local MCP bridge infrastructure", "url": "https://web3-social-connect.web.app", "splashImageUrl": "https://web3-social-connect.web.app/icons/splash.png", "splashBackgroundColor": "#111111", "webhookUrl": "https://web3-social-connect.web.app/api/webhook"}}
+{
+  "accountAssociation": {
+    "header": "eyJmaWQiOjMzNDIzMjUsInR5cGUiOiJjdXN0b2R5Iiwia2V5IjoiMHhDRUJEZjk2ZjZCNjY3NzNmMmE4NWRCYjZBYzFhYThjMTkyN2I4MmVGIn0",
+    "payload": "eyJkb21haW4iOiJ3ZWIzLXNvY2lhbC1jb25uZWN0LndlYi5hcHAifQ",
+    "signature": "OpTdtNZA4NISKdy3xtjpOGly8mIm5Bspzi45wwh8Gw9hwY8q26+oTDTd/dKI54h2SX3IJb4DXtZheT5WyY/CPhw="
+  },
+  "frame": {
+    "version": "1",
+    "iconUrl": "https://web3-social-connect.web.app/favicon.ico",
+    "homeUrl": "https://web3-social-connect.web.app",
+    "imageUrl": "https://web3-social-connect.web.app/favicon.ico",
+    "buttonTitle": "Launch Portal",
+    "splashImageUrl": "https://web3-social-connect.web.app/favicon.ico",
+    "splashBackgroundColor": "#03060f",
+    "webhookUrl": "https://web3-social-connect.web.app",
+    "subtitle": "Sovereign Real-World Assets",
+    "description": "Execute instant real-world asset settlements, route multi-chain token swaps via 1inch, and mint immutable land titles natively via the Ethereum Attestation Service on Base.",
+    "primaryCategory": "finance",
+    "screenshotUrls": [
+      "https://web3-social-connect.web.app/favicon.ico"
+    ],
+    "heroImageUrl": "https://web3-social-connect.web.app/favicon.ico",
+    "tags": [
+      "rwa",
+      "finance",
+      "privacy",
+      "notary"
+    ],
+    "tagline": "Global Peer-to-Peer Privacy",
+    "ogTitle": "RCS Sovereign Real-World Asset",
+    "ogDescription": "Secure cross-border fractional urban infrastructure settlements natively inside Farcaster.",
+    "ogImageUrl": "https://web3-social-connect.web.app/favicon.ico",
+    "castShareUrl": "https://warpcast.com/~/compose?text=Check%20out%20the%20RCS%20Sovereign%20Asset%20Portal%20on%20Base!"
+  }
+}
