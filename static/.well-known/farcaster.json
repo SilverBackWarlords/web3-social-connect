@@ -6,6 +6,7 @@
   },
   "frame": {
     "version": "1",
+    "name": "RCS Portal",
     "iconUrl": "https://web3-social-connect.web.app/favicon.ico",
     "homeUrl": "https://web3-social-connect.web.app",
     "imageUrl": "https://web3-social-connect.web.app/favicon.ico",
@@ -14,7 +15,7 @@
     "splashBackgroundColor": "#03060f",
     "webhookUrl": "https://web3-social-connect.web.app",
     "subtitle": "Sovereign Real-World Assets",
-    "description": "Execute instant real-world asset settlements, route multi-chain token swaps via 1inch, and mint immutable land titles natively via the Ethereum Attestation Service on Base.",
+    "description": "Route token swaps via 1inch, execute instant asset settlements, and mint immutable land titles natively via the Ethereum Attestation Service on Base.",
     "primaryCategory": "finance",
     "screenshotUrls": [
       "https://web3-social-connect.web.app/favicon.ico"
