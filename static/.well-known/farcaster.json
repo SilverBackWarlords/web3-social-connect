@@ -4,9 +4,9 @@
     "payload": "eyJkb21haW4iOiJ3ZWIzLXNvY2lhbC1jb25uZWN0LndlYi5hcHAifQ",
     "signature": "OpTdtNZA4NISKdy3xtjpOGly8mIm5Bspzi45wwh8Gw9hwY8q26+oTDTd/dKI54h2SX3IJb4DXtZheT5WyY/CPhw="
   },
-  "frame": {
+  "miniapp": {
     "version": "1",
-    "name": "RCS Portal",
+    "name": "Gemini Dapp Companion",
     "iconUrl": "https://web3-social-connect.web.app/favicon.ico",
     "homeUrl": "https://web3-social-connect.web.app",
     "imageUrl": "https://web3-social-connect.web.app/favicon.ico",
@@ -31,6 +31,6 @@
     "ogTitle": "RCS Sovereign Real-World Asset",
     "ogDescription": "Secure cross-border fractional urban infrastructure settlements natively inside Farcaster.",
     "ogImageUrl": "https://web3-social-connect.web.app/favicon.ico",
-    "castShareUrl": "https://warpcast.com/~/compose?text=Check%20out%20the%20RCS%20Sovereign%20Asset%20Portal%20on%20Base!"
+    "castShareUrl": "https://farcaster.xyz/~/compose?text=Check%20out%20the%20RCS%20Sovereign%20Asset%20Portal%20on%20Base!"
   }
 }
