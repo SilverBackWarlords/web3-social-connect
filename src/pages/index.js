@@ -1,3 +1,4 @@
+import { GoogleWalletButton } from '../components/wallet/GoogleWalletButton';
 import React, { useState, useEffect } from "react";
 import { db } from "../firebase";
 import { collection, doc, getDoc, query, orderBy, limit, onSnapshot } from "firebase/firestore";
