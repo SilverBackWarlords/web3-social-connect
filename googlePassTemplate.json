@@ -1,0 +1,35 @@
+{
+  "id": "3388000000022341256.Web3SocialConnect_VIP_Tier",
+  "classTemplateInfo": {
+    "cardTemplateOverride": {
+      "cardRowTemplateInfos": [
+        {
+          "twoItems": {
+            "startItem": {
+              "firstValue": {
+                "fields": [{ "fieldPath": "object.textModulesData['account_id']" }]
+              }
+            },
+            "endItem": {
+              "firstValue": {
+                "fields": [{ "fieldPath": "object.textModulesData['verification_tier']" }]
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "heroImage": {
+    "sourceUri": {
+      "uri": "https://web3-social-connectweb.app"
+    },
+    "contentDescription": {
+      "localizedString": {
+        "defaultValue": "Web3 Social Connect Premium Header Emblem",
+        "language": "en-US"
+      }
+    }
+  },
+  "reviewStatus": "UNDER_REVIEW"
+}
