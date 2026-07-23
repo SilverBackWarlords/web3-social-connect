@@ -5,7 +5,6 @@
     <meta charset='UTF-8'/>
     <meta content='width=device-width, initial-scale=1.0' name='viewport'/>
     <title>RCS Sovereign Gateway | Corporate Intelligence Hub</title>
-    
     <b:skin><![CDATA[
         :root { --gold: #D4AF37; --bg: #03060f; --text: #f1f5f9; --panel: rgba(9,13,26,0.85); --mstdn: #6366f1; }
         body { background: var(--bg); color: var(--text); font-family: 'Share Tech Mono', monospace; margin: 0; padding: 20px; }
@@ -22,7 +21,6 @@
         .tier-card p { font-size: 0.85rem; color: #cbd5e1; margin: 0 0 15px 0; line-height: 1.5; text-align: left; }
         .educational-hub { line-height: 1.7; color: #cbd5e1; }
         .educational-hub h3 { color: var(--gold); border-bottom: 1px solid rgba(212,175,55,0.2); padding-bottom: 8px; margin-top: 35px; }
-        .fact-box { background: rgba(212,175,55,0.03); border: 1px dashed var(--gold); padding: 15px; border-radius: 4px; margin: 15px 0; font-size: 0.9rem; }
         .stripe-btn { display: block; background: #28a745; color: #fff; text-decoration: none; padding: 12px; font-weight: bold; font-size: 0.9rem; border-radius: 4px; border: none; text-align: center; width: 100%; cursor: pointer; box-sizing: border-box; font-family: 'Share Tech Mono', monospace; }
         .stripe-btn:hover { background: #218838; }
         .qa-block { margin-top: 20px; }
@@ -34,7 +32,6 @@
         a { color: #00f0ff; text-decoration: none; }
         a:hover { text-decoration: underline; }
     ]]></b:skin>
-    <link href='https://googleapis.com' rel='stylesheet'/>
 </head>
 <body>
     <div class='container'>
@@ -43,43 +40,38 @@
             <h2 style='color:var(--gold); margin-top:0;'>🔱 RCS SOVEREIGN GATEWAY INTERFACE</h2>
             <p>Portal Status: <span class='status-active'>ONLINE</span></p>
             <p>Official DApp Portal: <a href='https://web3-social-connect.web.app' target='_blank'>https://web3-social-connect.web.app</a></p>
-            <p>Enterprise Support: <a href='https://wa.me' target='_blank'>💬 Contact via Secure WhatsApp Chat Node</a></p>
-            
+            <p>Enterprise Support: <a href='https://wa.me' target='_blank'>💬 Contact via Secure WhatsApp Chat Node (+1 248 382 8317)</a></p>
             <div class='btn-group'>
                 <a class='link-btn' href='https://web3-social-connect.web.app' style='background:linear-gradient(45deg, #d4af37, #a27b18); color:#03060f;' target='_blank'>Launch Official Minting Engine</a>
             </div>
         </div>
-
         <!-- Live Decentralized Social Feed Panel -->
         <div class='nara-panel'>
             <h3 style='color:var(--gold); margin-top:0;'>📡 DECENTRALIZED OPERATIONS LOGS</h3>
             <p style='font-size:0.9rem; color:#94a3b8; line-height:1.5;'>Follow our un-censorable updates directly across the Web3 social matrix:</p>
-            
             <div style='margin-bottom:15px;'>
                 <a class='link-btn' href='https://mstdn.social' style='background:var(--mstdn); color:#fff;' target='_blank'>🌐 Follow @geminidapp on Mastodon</a>
             </div>
-            
             <div class='help-box' style='font-size:0.85rem; border-left: 4px solid var(--mstdn); background:rgba(255,255,255,0.02); padding:15px; margin:0;'>
                 <strong style='color:#00f0ff;'>Why Mastodon?</strong><br/>
                 Unlike traditional networks, Mastodon runs on open peer-to-peer protocols, ensuring our enterprise logs stay immutable and completely immune to corporate censorship.
             </div>
         </div>
+
         <!-- Stripe Corporate Product Catalog Telemetry Overview -->
         <div class='nara-panel'>
             <h3 style='color:var(--gold); margin-top:0;'>📦 CORE ENTERPRISE NODE CAPABILITIES</h3>
             <p style='font-size:0.9rem; color:#94a3b8; line-height:1.5;'>Select an infrastructure tier below to deploy your checkout tunnel instantly via secure Stripe links:</p>
-            
             <div class='tier-grid'>
                 <!-- Sentinel -->
                 <div class='tier-card'>
                     <div>
-                        <h4>&#9889; SENTINEL INITIALIZATION</h4>
+                        <h4>⚡ SENTINEL INITIALIZATION</h4>
                         <div class='tier-sku'>SKU: RCS-BLUE-01 | $25.00 USD</div>
                         <p>Secure your digital perimeter with the Sentinel Initialization kit. This entry-level tier tracks your blockchain validator health and node status in real-time with zero monthly fees.</p>
                     </div>
                     <a class='stripe-btn' href='https://buy.stripe.com/00wfZgejLguuh1f2Wh8g006' target='_blank'>Checkout Sentinel ($25)</a>
                 </div>
-
                 <!-- Blueprint -->
                 <div class='tier-card'>
                     <div>
@@ -89,7 +81,6 @@
                     </div>
                     <a class='stripe-btn' href='https://buy.stripe.com/bJe8wOb7z0vwh1faoJ8g005' target='_blank'>Checkout Blueprint ($49)</a>
                 </div>
-
                 <!-- Command Node -->
                 <div class='tier-card'>
                     <div>
@@ -101,484 +92,45 @@
                 </div>
             </div>
         </div>
-        <!-- Onboarding Educational Content Center Section -->
-                <!-- Automated Live Matrix Feeds Container -->
+        <!-- Master Automated Live Matrix Feeds Container -->
         <b:section id='main-matrix-feed' maxwidgets='1' showaddelement='yes'>
-          <b:widget id='Blog1' locked='true' title='Blog Posts' type='Blog' version='2' visible='true'>
-            <b:widget-settings>
-              <b:widget-setting name='showDateHeader'>false</b:widget-setting>
-              <b:widget-setting name='style.textcolor'>#ffffff</b:widget-setting>
-              <b:widget-setting name='showShareButtons'>false</b:widget-setting>
-              <b:widget-setting name='showCommentLink'>true</b:widget-setting>
-              <b:widget-setting name='style.urlcolor'>#ffffff</b:widget-setting>
-              <b:widget-setting name='showAuthor'>true</b:widget-setting>
-              <b:widget-setting name='style.linkcolor'>#ffffff</b:widget-setting>
-              <b:widget-setting name='style.unittype'>TextAndImage</b:widget-setting>
-              <b:widget-setting name='style.bgcolor'>#ffffff</b:widget-setting>
-              <b:widget-setting name='reactionsLabel'/>
-              <b:widget-setting name='showAuthorProfile'>false</b:widget-setting>
-              <b:widget-setting name='style.layout'>1x1</b:widget-setting>
-              <b:widget-setting name='showLabels'>true</b:widget-setting>
-              <b:widget-setting name='showLocation'>true</b:widget-setting>
-              <b:widget-setting name='showTimestamp'>true</b:widget-setting>
-              <b:widget-setting name='postsPerAd'>1</b:widget-setting>
-              <b:widget-setting name='showBacklinks'>false</b:widget-setting>
-              <b:widget-setting name='style.bordercolor'>#ffffff</b:widget-setting>
-              <b:widget-setting name='showInlineAds'>false</b:widget-setting>
-              <b:widget-setting name='showReactions'>false</b:widget-setting>
-            </b:widget-settings>
+          <b:widget id='Blog1' locked='true' title='Blog Posts' type='Blog' version='2'>
             <b:includable id='main' var='top'>
               <b:loop values='data:posts' var='post'>
                 <div class='nara-panel' style='border: 1px solid var(--gold); padding: 25px; background: var(--panel); border-radius: 8px; margin-bottom: 25px;'>
                   <b:if cond='data:post.title'>
-                    <h3 style='color: var(--gold); margin-top: 0;'>
-                      <data:post.title/>
-                    </h3>
+                    <h3 style='color:var(--gold); margin-top:0; font-family:"Share Tech Mono", monospace;'><data:post.title/></h3>
                   </b:if>
                   <data:post.body/>
                 </div>
               </b:loop>
             </b:includable>
-            <b:includable id='aboutPostAuthor'>
-  <div class='author-name'>
-    <a class='g-profile' expr:href='data:post.author.profileUrl' rel='author' title='author profile'>
-      <span>
-        <data:post.author.name/>
-      </span>
-    </a>
-  </div>
-  <div>
-    <span class='author-desc'>
-      <data:post.author.aboutMe/>
-    </span>
-  </div>
-</b:includable>
-            <b:includable id='addComments'>
-  <a expr:href='data:post.commentsUrl' expr:onclick='data:post.commentsUrlOnclick'>
-    <b:message name='messages.postAComment'/>
-  </a>
-</b:includable>
-            <b:includable id='commentAuthorAvatar'>
-  <div class='avatar-image-container'>
-    <img class='author-avatar' expr:src='data:comment.authorAvatarSrc' height='35' width='35'/>
-  </div>
-</b:includable>
-            <b:includable id='commentDeleteIcon' var='comment'>
-  <span expr:class='&quot;item-control &quot; + data:comment.adminClass'>
-    <b:if cond='data:showCmtPopup'>
-      <div class='goog-toggle-button'>
-        <div class='goog-inline-block comment-action-icon'/>
-      </div>
-    <b:else/>
-      <a class='comment-delete' expr:href='data:comment.deleteUrl' expr:title='data:messages.deleteComment'>
-        <img src='https://resources.blogblog.com/img/icon_delete13.gif'/>
-      </a>
-    </b:if>
-  </span>
-</b:includable>
-            <b:includable id='commentForm' var='post'>
-  <div class='comment-form'>
-    <a name='comment-form'/>
-    <h4 id='comment-post-message'><data:messages.postAComment/></h4>
-    <b:if cond='data:this.messages.blogComment != &quot;&quot;'>
-      <p><data:this.messages.blogComment/></p>
-    </b:if>
-    <b:include data='post' name='commentFormIframeSrc'/>
-    <iframe allowtransparency='allowtransparency' class='blogger-iframe-colorize blogger-comment-from-post' expr:height='data:cmtIframeInitialHeight ?: &quot;90px&quot;' frameborder='0' id='comment-editor' name='comment-editor' src='' width='100%'/>
-    <data:post.cmtfpIframe/>
-    <script type='text/javascript'>
-      BLOG_CMT_createIframe(&#39;<data:post.appRpcRelayPath/>&#39;);
-    </script>
-  </div>
-</b:includable>
-            <b:includable id='commentFormIframeSrc' var='post'>
-  <a expr:href='data:post.commentFormIframeSrc' id='comment-editor-src'/>
-</b:includable>
-            <b:includable id='commentItem' var='comment'>
-  <div class='comment' expr:id='&quot;c&quot; + data:comment.id'>
-    <b:include cond='data:blog.enabledCommentProfileImages' name='commentAuthorAvatar'/>
-
-    <div class='comment-block'>
-      <div class='comment-author'>
-        <b:if cond='data:comment.authorUrl'>
-          <b:message name='messages.authorSaidWithLink'>
-            <b:param expr:value='data:comment.author' name='authorName'/>
-            <b:param expr:value='data:comment.authorUrl' name='authorUrl'/>
-          </b:message>
-        <b:else/>
-          <b:message name='messages.authorSaid'>
-            <b:param expr:value='data:comment.author' name='authorName'/>
-          </b:message>
-        </b:if>
-      </div>
-      <div expr:class='&quot;comment-body&quot; + (data:comment.isDeleted ? &quot; deleted&quot; : &quot;&quot;)'>
-        <data:comment.body/>
-      </div>
-      <div class='comment-footer'>
-        <span class='comment-timestamp'>
-          <a expr:href='data:comment.url' title='comment permalink'>
-            <data:comment.timestamp/>
-          </a>
-          <b:include data='comment' name='commentDeleteIcon'/>
-        </span>
-      </div>
-    </div>
-  </div>
-</b:includable>
-            <b:includable id='commentList' var='comments'>
-  <div id='comments-block'>
-    <b:loop values='data:comments' var='comment'>
-      <b:include data='comment' name='commentItem'/>
-    </b:loop>
-  </div>
-</b:includable>
-            <b:includable id='commentPicker' var='post'>
-  <b:if cond='data:post.showThreadedComments'>
-    <b:include data='post' name='threadedComments'/>
-  <b:else/>
-    <b:include data='post' name='comments'/>
-  </b:if>
-</b:includable>
-            <b:includable id='comments' var='post'>
-  <section expr:class='&quot;comments&quot; + (data:post.embedCommentForm ? &quot; embed&quot; : &quot;&quot;)' expr:data-num-comments='data:post.numberOfComments' id='comments'>
-    <a name='comments'/>
-    <b:if cond='data:post.allowComments'>
-
-      <b:include name='commentsTitle'/>
-
-      <div expr:id='data:widget.instanceId + &quot;_comments-block-wrapper&quot;'>
-        <b:include cond='data:post.comments' data='post.comments' name='commentList'/>
-      </div>
-
-      <b:if cond='data:post.commentPagingRequired'>
-        <div class='paging-control-container'>
-          <b:if cond='data:post.hasOlderLinks'>
-            <a expr:class='data:post.oldLinkClass' expr:href='data:post.oldestLinkUrl'>
-              <data:messages.oldest/>
-            </a>
-            <a expr:class='data:post.oldLinkClass' expr:href='data:post.olderLinkUrl'>
-              <data:messages.older/>
-            </a>
-          </b:if>
-
-          <span class='comment-range-text'>
-            <data:post.commentRangeText/>
-          </span>
-
-          <b:if cond='data:post.hasNewerLinks'>
-            <a expr:class='data:post.newLinkClass' expr:href='data:post.newerLinkUrl'>
-              <data:messages.newer/>
-            </a>
-            <a expr:class='data:post.newLinkClass' expr:href='data:post.newestLinkUrl'>
-              <data:messages.newest/>
-            </a>
-          </b:if>
-        </div>
-      </b:if>
-
-      <div class='footer'>
-        <b:if cond='data:post.embedCommentForm'>
-          <b:if cond='data:post.allowNewComments'>
-            <b:include data='post' name='commentForm'/>
-          <b:else/>
-            <data:post.noNewCommentsText/>
-          </b:if>
-        <b:else/>
-          <b:if cond='data:post.allowComments'>
-            <b:include data='post' name='addComments'/>
-          </b:if>
-        </b:if>
-      </div>
-    </b:if>
-    <b:if cond='data:showCmtPopup'>
-      <div id='comment-popup'>
-        <iframe allowtransparency='allowtransparency' frameborder='0' id='comment-actions' name='comment-actions' scrolling='no'>
-        </iframe>
-      </div>
-    </b:if>
-  </section>
-</b:includable>
-            <b:includable id='commentsTitle'>
-  <h3 class='title'><data:messages.comments/></h3>
-</b:includable>
-            <b:includable id='feedLinks'>
-  <b:if cond='!data:view.isPost'> <!-- Blog feed links -->
-    <b:if cond='data:feedLinks'>
-      <div class='blog-feeds'>
-        <b:include data='feedLinks' name='feedLinksBody'/>
-      </div>
-    </b:if>
-  <b:else/> <!--Post feed links -->
-    <div class='post-feeds'>
-      <b:loop values='data:posts' var='post'>
-        <b:if cond='data:post.allowComments and data:post.feedLinks'>
-          <b:include data='post.feedLinks' name='feedLinksBody'/>
-        </b:if>
-      </b:loop>
-    </div>
-  </b:if>
-</b:includable>
-            <b:includable id='feedLinksBody' var='links'>
-  <div class='feed-links'>
-  <data:messages.subscribeTo/>
-  <b:loop values='data:links' var='f'>
-     <a class='feed-link' expr:href='data:f.url' expr:type='data:f.mimeType' target='_blank'><data:f.name/> (<data:f.feedType/>)</a>
-  </b:loop>
-  </div>
-</b:includable>
-            <b:includable id='homePageLink'>
-  <a class='home-link' expr:href='data:blog.homepageUrl'>
-    <data:messages.home/>
-  </a>
-</b:includable>
-            <b:includable id='iframeComments' var='post'>
-  <!-- G+ comments, no longer available. The includable is retained for backwards-compatibility. -->
-</b:includable>
-            <b:includable id='inlineAd' var='post'>
-  <b:if cond='!data:view.isPreview'>
-    <b:if cond='data:this.adCode or data:this.adClientId or data:blog.adsenseClientId'>
-      <!-- Ad -->
-      <div class='inline-ad'>
-        <b:if cond='data:this.adCode != &quot;&quot;'>
-          <data:this.adCode/>
-        <b:else/>
-          <b:include cond='data:this.adClientId or data:blog.adsenseClientId' name='defaultAdUnit'/>
-        </b:if>
-      </div>
-    </b:if>
-  <b:else/>
-    <div class='inline-ad'>
-      <div class='inline-ad-placeholder'>
-        <span><b:message name='messages.adsGoHere'/></span>
-      </div>
-    </div>
-  </b:if>
-</b:includable>
-            <b:includable id='nextPageLink'>
-  <a class='blog-pager-older-link' expr:href='data:olderPageUrl' expr:id='data:widget.instanceId + &quot;_blog-pager-older-link&quot;' expr:title='data:messages.olderPosts'>
-    <data:messages.olderPosts/>
-  </a>
-</b:includable>
-            <b:includable id='post' var='post'>
-  <div class='post'>
-    <b:include data='post' name='postMeta'/>
-    <b:include data='post' name='postTitle'/>
-    <b:include name='headerByline'/>
-    <b:if cond='data:view.isSingleItem'>
-      <b:include data='post' name='postBody'/>
-    <b:else/>
-      <b:include data='post' name='postBodySnippet'/>
-      <b:include data='post' name='postJumpLink'/>
-    </b:if>
-    <b:include data='post' name='postFooter'/>
-  </div>
-</b:includable>
-            <b:includable id='postBody' var='post'>
-  <!-- If metaDescription is empty, use the post body as the schema.org description too, for G+/FB snippeting. -->
-  <div class='post-body entry-content float-container' expr:id='&quot;post-body-&quot; + data:post.id'>
-    <data:post.body/>
-  </div>
-</b:includable>
-            <b:includable id='postBodySnippet' var='post'>
-  <b:include data='post' name='postBody'/>
-</b:includable>
-            <b:includable id='postCommentsAndAd' var='post'>
-  <article class='post-outer-container'>
-    <!-- Post title and body -->
-    <div class='post-outer'>
-      <b:include data='post' name='post'/>
-    </div>
-
-    <!-- Comments -->
-    <b:include cond='data:view.isSingleItem' data='post' name='commentPicker'/>
-
-    <!-- Show ad inside post container, after comments, if single item. -->
-    <b:include cond='data:view.isSingleItem and data:post.includeAd' data='post' name='inlineAd'/>
-  </article>
-
-  <!-- Show ad outside post container (between posts) for feed pages. -->
-  <b:include cond='data:view.isMultipleItems and data:post.includeAd' data='post' name='inlineAd'/>
-</b:includable>
-            <b:includable id='postCommentsLink'>
-  <b:if cond='data:view.isMultipleItems'>
-    <span class='byline post-comment-link container'>
-      <b:include cond='data:post.commentSource != 1' name='commentsLink'/>
-    </span>
-  </b:if>
-</b:includable>
-            <b:includable id='postFooter' var='post'>
-  <div class='post-footer'>
-    <b:include name='footerBylines'/>
-    <b:include data='post' name='postFooterAuthorProfile'/>
-  </div>
-</b:includable>
-            <b:includable id='postFooterAuthorProfile' var='post'>
-  <b:if cond='data:post.author.aboutMe and data:view.isPost'>
-    <div class='author-profile'>
-      <b:if cond='data:post.author.authorPhoto.url'>
-        <img class='author-image' expr:src='data:post.author.authorPhoto.url' width='50px'/>
-        <div class='author-about'>
-          <b:include data='post' name='aboutPostAuthor'/>
-        </div>
-      <b:else/>
-        <b:include data='post' name='aboutPostAuthor'/>
-      </b:if>
-    </div>
-  </b:if>
-</b:includable>
-            <b:includable id='postHeader' var='post'>
-  <b:include name='headerByline'/>
-</b:includable>
-            <b:includable id='postMeta' var='post'>
-  <b:include data='post' name='postMetadataJSON'/>
-</b:includable>
-            <b:includable id='postPagination'>
-  <div class='blog-pager container' id='blog-pager'>
-    <b:include cond='data:newerPageUrl' name='previousPageLink'/>
-    <b:include cond='data:olderPageUrl' name='nextPageLink'/>
-    <b:include cond='data:view.url != data:blog.homepageUrl' name='homePageLink'/>
-  </div>
-</b:includable>
-            <b:includable id='postTitle' var='post'>
-  <a expr:name='data:post.id'/>
-  <b:if cond='data:post.title != &quot;&quot;'>
-    <h3 class='post-title entry-title'>
-      <b:if cond='data:post.link or (data:post.url and data:view.url != data:post.url)'>
-        <a expr:href='data:post.link ?: data:post.url'><data:post.title/></a>
-      <b:else/>
-        <data:post.title/>
-      </b:if>
-    </h3>
-  </b:if>
-</b:includable>
-            <b:includable id='previousPageLink'>
-  <a class='blog-pager-newer-link' expr:href='data:newerPageUrl' expr:id='data:widget.instanceId + &quot;_blog-pager-newer-link&quot;' expr:title='data:messages.newerPosts'>
-    <data:messages.newerPosts/>
-  </a>
-</b:includable>
-            <b:includable id='threadedCommentForm' var='post'>
-  <div class='comment-form'>
-    <a name='comment-form'/>
-    <h4 id='comment-post-message'><data:messages.postAComment/></h4>
-    <b:if cond='data:this.messages.blogComment != &quot;&quot;'>
-      <p><data:this.messages.blogComment/></p>
-    </b:if>
-    <b:include data='post' name='commentFormIframeSrc'/>
-    <iframe allowtransparency='allowtransparency' class='blogger-iframe-colorize blogger-comment-from-post' expr:height='data:cmtIframeInitialHeight ?: &quot;90px&quot;' frameborder='0' id='comment-editor' name='comment-editor' src='' width='100%'/>
-    <data:post.cmtfpIframe/>
-    <script type='text/javascript'>
-      BLOG_CMT_createIframe(&#39;<data:post.appRpcRelayPath/>&#39;);
-    </script>
-  </div>
-</b:includable>
-            <b:includable id='threadedCommentJs' var='post'>
-  <script async='async' expr:src='data:post.commentSrc' type='text/javascript'/>
-  <b:template-script inline='true' name='threaded_comments'/>
-  <script type='text/javascript'>
-    blogger.widgets.blog.initThreadedComments(
-        <data:post.commentJso/>,
-        <data:post.commentMsgs/>,
-        <data:post.commentConfig/>);
-  </script>
-</b:includable>
-            <b:includable id='threadedComments' var='post'>
-  <section class='comments threaded' expr:data-embed='data:post.embedCommentForm' expr:data-num-comments='data:post.numberOfComments' id='comments'>
-    <a name='comments'/>
-
-    <b:include name='commentsTitle'/>
-
-    <div class='comments-content'>
-      <b:if cond='data:post.embedCommentForm'>
-        <b:include data='post' name='threadedCommentJs'/>
-      </b:if>
-      <div id='comment-holder'>
-         <data:post.commentHtml/>
-      </div>
-    </div>
-
-    <p class='comment-footer'>
-      <b:if cond='data:post.allowNewComments'>
-        <b:include data='post' name='threadedCommentForm'/>
-      <b:else/>
-        <data:post.noNewCommentsText/>
-      </b:if>
-      <b:if cond='data:post.showManageComments'>
-        <b:include data='post' name='manageComments'/>
-      </b:if>
-    </p>
-
-    <b:if cond='data:showCmtPopup'>
-      <div id='comment-popup'>
-        <iframe allowtransparency='allowtransparency' frameborder='0' id='comment-actions' name='comment-actions' scrolling='no'>
-        </iframe>
-      </div>
-    </b:if>
-  </section>
-</b:includable>
-            <b:includable id='tooltipCss'>
-  <!-- LINT.IfChange -->
-  <style>
-    .post-body a.b-tooltip-container {
-      position: relative;
-      display: inline-block;
-    }
-
-    .post-body a.b-tooltip-container .b-tooltip {
-      display: block !important;
-      position: absolute;
-      top: 100%;
-      left: 50%;
-      transform: translate(-20%, 1px);
-      visibility: hidden;
-      opacity: 0;
-      z-index: 1;
-      transition: opacity 0.2s ease-in-out;
-    }
-
-    .post-body a.b-tooltip-container .b-tooltip iframe {
-      width: 200px;
-      height: 198px;
-      max-width: none;
-      border: none;
-      border-radius: 20px;
-      box-shadow: 1px 1px 3px 1px rgba(0, 0, 0, 0.2);
-    }
-
-    @media (hover: hover) {
-      .post-body a.b-tooltip-container:hover .b-tooltip {
-        visibility: visible;
-        opacity: 1;
-      }
-    }
-  </style>
-  <!-- LINT.ThenChange(//depot/google3/java/com/google/blogger/b2/layouts/widgets/v2-style.css) -->
-</b:includable>
+            <b:includable id='aboutPostAuthor'/><b:includable id='addComments'/><b:includable id='commentDeleteIcon' var='comment'/><b:includable id='backlinkDeleteIcon' var='backlink'/><b:includable id='comments' var='post'/><b:includable id='comment_count_picker' var='post'/><b:includable id='comment_picker' var='post'/><b:includable id='feedLinks'/><b:includable id='feedLinksBody' var='links'/><b:includable id='homePageLink'/><b:includable id='iframeComments' var='post'/><b:includable id='inlineAd' var='post'/><b:includable id='manageComments' var='post'/><b:includable id='nextPageLink'/><b:includable id='nextprev'/><b:includable id='post' var='post'/><b:includable id='postBody' var='post'/><b:includable id='postBodySnippet' var='post'/><b:includable id='postCommentsAndAd' var='post'/><b:includable id='postCommentsLink' var='post'/><b:includable id='postFooter' var='post'/><b:includable id='postFooterAuthorProfile' var='post'/><b:includable id='postHeader' var='post'/><b:includable id='postMeta' var='post'/><b:includable id='postPagination'/><b:includable id='postTitle' var='post'/><b:includable id='previousPageLink'/><b:includable id='threadedCommentForm' var='post'/><b:includable id='threadedCommentJs' var='post'/><b:includable id='threadedComments' var='post'/>
           </b:widget>
         </b:section>
-
+        <!-- Onboarding Educational Content Center Section -->
         <div class='nara-panel educational-hub'>
             <h2 style='color:var(--gold); margin-top:0;'>📖 THE CRYPTOGRAPHIC SOVEREIGNTY MATRIX</h2>
             <p>Welcome to the core repository of decentralized knowledge. To participate in Real-World Asset (RWA) tokenization, users must understand the underlying systems that drive the global blockchain economy.</p>
 
-            
             <h3>🔸 1. Bitcoin (BTC): The Sovereign Genesis</h3>
-            <p>Launched on January 3, 2009, by an anonymous entity known as Satoshi Nakamoto, Bitcoin was engineered as the world&#39;s first peer-to-peer electronic cash system. It was created as a direct reaction to the 2008 global banking collapse to solve double-spending without centralized gatekeepers.</p>
+            <p>Launched on January 3, 2009, by an anonymous entity known as Satoshi Nakamoto, Bitcoin was engineered as the world's first peer-to-peer electronic cash system. It was created as a direct reaction to the 2008 global banking collapse to solve double-spending without centralized gatekeepers.</p>
             <p>Operating on a proof-of-work consensus algorithm with a hardcoded supply cap of exactly 21 million tokens, Bitcoin acts as an un-devaluable digital gold asset. Today, it stands as an institutional-grade macro-economic index layer backed by nation-states, spot ETFs, and independent storage miners globally.</p>
 
             <h3>🔸 2. Ethereum (ETH): The Smart Contract World Computer</h3>
-            <p>Conceived by Vitalik Buterin in 2013 and launched in 2015, Ethereum expanded blockchain technology beyond simple transaction logs into a decentralized global software layout engine. Ethereum introduced Smart Contracts&#8212;immutable, self-executing lines of code that run parameters exactly as written with zero possibility of down-time, censorship, or fraud.</p>
-            <p>Ethereum functions as a massive computing matrix. Ether (ETH) tokens serve as the native fuel (&quot;Gas&quot;) to compute actions, allowing users to build decentralized finance (DeFi) networks and real-world asset structures natively on top of the blockchain layer.</p>
+            <p>Conceived by Vitalik Buterin in 2013 and launched in 2015, Ethereum expanded blockchain technology beyond simple transaction logs into a decentralized global software layout engine. Ethereum introduced Smart Contracts—immutable, self-executing lines of code that run parameters exactly as written with zero possibility of down-time, censorship, or fraud.</p>
+            <p>Ethereum functions as a massive computing matrix. Ether (ETH) tokens serve as the native fuel ("Gas") to compute actions, allowing users to build decentralized finance (DeFi) networks and real-world asset structures natively on top of the blockchain layer.</p>
 
             <h3>🔸 3. Solana (SOL): High-Velocity Execution Lines</h3>
             <p>Engineered by Anatoly Yakovenko in 2017 and launched in 2020, Solana was designed to achieve ultra-high transaction throughput speeds without sacrificing decentralization. It utilizes an innovative consensus mechanism called Proof-of-History (PoH) alongside Proof-of-Stake (PoS).</p>
             <p>By creating a cryptographic timestamp that tracks when transactions occur, Solana can process up to 65,000 transactions per second with sub-second finality. This high-concurrency throughput pipeline makes it ideal for global tokenized commodity order matching books and high-frequency data streams.</p>
 
-            <h3>🔸 4. Polygon (MATIC/POL): The Scalable Ethereum Framework</h3>
-            <p>Launched in 2017 as Matic Network, Polygon is an advanced multi-chain scaling framework engineered to expand Ethereum&#39;s performance limits. It operates as a Sidechain and Layer-2 commit network running parallel to Ethereum&#39;s main ledger tracks.</p>
-            <p>Polygon bundles data transactions together off-chain and compresses them before committing final receipts back to Ethereum&#39;s security layer. This reduces network bloat, provides low gas costs, and allows developers to run enterprise-scale decentralized applications with total EVM cross-compatibility.</p>
+            <h3>🔸 4. Polygon (MATIC/POL): The Scalable Framework</h3>
+            <p>Launched in 2017 as Matic Network, Polygon is an advanced multi-chain scaling framework engineered to expand Ethereum's performance limits. It operates as a Sidechain and Layer-2 commit network running parallel to Ethereum's main ledger tracks.</p>
+            <p>Polygon bundles data transactions together off-chain and compresses them before committing final receipts back to Ethereum's security layer. This reduces network bloat, provides low gas costs, and allows developers to run enterprise-scale decentralized applications with total EVM cross-compatibility.</p>
 
             <h3>🔸 5. Stablecoins: Cryptographic Fiat Rails</h3>
-            <p>Stablecoins are digital tokens issued on blockchain networks that have their market value pegged 1:1 to a stable underlying asset&#8212;most commonly the United States Dollar (such as USDC or USDT). They act as a safe, highly stable liquidity haven within the volatile Web3 ecosystem.</p>
+            <p>Stablecoins are digital tokens issued on blockchain networks that have their market value pegged 1:1 to a stable underlying asset—most commonly the United States Dollar (such as USDC or USDT). They act as a safe, highly stable liquidity haven within the volatile Web3 ecosystem.</p>
             <p>By bringing dollar liquidity onto decentralized ledgers, stablecoins act as global settlement rails. They allow users to execute cross-border business settlements instantly, bypass traditional bank clearing cycles, and purchase tokenized assets like physical gold bullion directly on-chain.</p>
 
             <h3>🔸 6. Non-Fungible Tokens (NFTs): Cryptographic Asset Rights</h3>
@@ -586,31 +138,17 @@
             <p>While commonly associated with digital artwork profiles, the actual engineering utility of an NFT is the immutable tracking of real-world assets. They are utilized to store asset identifiers, recorded warranty deeds, property tax allocations, and land certificates natively on-chain.</p>
 
             <h3>🔸 7. Ripple (XRP): Global Cross-Border Ledger Finality</h3>
-            <p>Created in 2012 by Ripple Labs, XRP operates natively on the XRP Ledger (XRPL)&#8212;an open-source, decentralized cryptographic network powered by a consensus mesh of independent validation nodes. XRP was specifically engineered to replace obsolete banking settlement legacy infrastructure like SWIFT.</p>
+            <p>Created in 2012 by Ripple Labs, XRP operates natively on the XRP Ledger (XRPL)—an open-source, decentralized cryptographic network powered by a consensus mesh of independent validation nodes. XRP was specifically engineered to replace obsolete banking settlement legacy infrastructure like SWIFT.</p>
             <p>Transactions settle on the XRPL in under 3 to 5 seconds, consuming a fraction of a penny in network fees. Because of its instant settlement architecture, it functions as a highly scalable universal bridging asset, allowing global banking networks to move massive volumes of fiat currency across borders instantly with complete finality.</p>
 
-            <!-- Comprehensive, Professional Q&A Portal Section -->
-            <h3>🔹 Professional Systems Operations Q&amp;A</h3>
+            <h3>🔹 Professional Operations Portal Q&amp;A</h3>
             <div class='qa-block'>
-                <div class='qa-item'>
-                    <div class='qa-question'>Q: How does combining Real-World Assets (RWA) and blockchain help the average user?</div>
-                    <div class='qa-answer'>A: Historically, elite asset classes like physical gold vaults or institutional logistics data streams were locked behind high financial walls and opaque banking channels. By bringing RWA data onto a public blockchain ledger, today and tomorrow&#39;s users can track, verify, and settle asset weights and telemetry data in one single, un-alterable place. It provides direct fractional access with complete mathematical clarity and zero reliance on centralized third parties.</div>
-                </div>
-                <div class='qa-item'>
-                    <div class='qa-question'>Q: Why is the ecosystem deployed specifically on the Base Network?</div>
-                    <div class='qa-answer'>A: Base is a secure, builder-friendly Ethereum Layer-2 network incubated directly by Coinbase. Traditional Layer-1 networks suffer from high transaction costs (gas fees), often charging $5 to $50 per signature. Base drops these transaction costs to fractions of a single penny while inheriting Ethereum&#39;s complete underlying institutional security framework, making micro-transactions and fractional distributions completely scalable.</div>
-                </div>
+              <div class='qa-item'>
+                <div class='qa-question'>Q: How are physical assets bridged into the digital ledger safely?</div>
+                <div class='qa-answer'>A: Real-world assets are tokenized via audited legal trusts and registered land coordinate patents linked cryptographically to unique on-chain NFT identifiers and validated through independent network subgraphs.</div>
+              </div>
             </div>
         </div>
     </div>
-
-    <!-- Required Blogger Section Component -->
-    <b:section id='main' showaddelement='yes'/>
-
-    <script type='text/javascript'>
-        //<![CDATA[
-        // Sovereign script engine unlinked to protect brand integrity. All Web3 actions routed securely to official main DApp portal.
-        //]]>
-    </script>
 </body>
 </html>
