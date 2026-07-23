@@ -46,7 +46,7 @@ export async function publishCryptoMatrixToBlog(matrixData) {
           <p style="font-size:0.85rem; color:#555555 !important; margin-bottom:12px; font-weight:bold;">Verified Communication Signals:</p>
           <a href="https://farcaster.xyz/geminidapp" style="display:inline-block; border:2px solid #00c0ff; padding:10px 20px; color:#00c0ff !important; text-transform:uppercase; font-weight:bold; border-radius:4px; text-decoration:none; font-size:0.8rem; margin-right:10px; margin-bottom:10px;" target="_blank">🌐 Farcaster Profile</a>
           <a href="https://mstdn.social/@geminidapp" style="display:inline-block; border:2px solid #6366f1; padding:10px 20px; color:#6366f1 !important; text-transform:uppercase; font-weight:bold; border-radius:4px; text-decoration:none; font-size:0.8rem; margin-right:10px; margin-bottom:10px;" target="_blank">💬 Mastodon Feed</a>
-          <a href="https://web3-social-connect.web.app" style="display:inline-block; border:2px solid #b58a15; padding:10px 20px; color:#b58a15 !important; text-transform:uppercase; font-weight:bold; border-radius:4px; text-decoration:none; font-size:0.8rem; margin-bottom:10px;" target="_blank">👑 Official Web App</a>
+          <a href="https://web3-social-connect.web.app" style="display:inline-block; border:2px solid #b58a15; padding:10px 20px; color:#b58a15 !important; text-transform:uppercase; font-weight:bold; border-radius:4px; text-decoration:none; font-size:0.8rem;" target="_blank">👑 Official Web App</a>
         </div>
       `
     };
@@ -59,3 +59,4 @@ export async function publishCryptoMatrixToBlog(matrixData) {
     console.error("\n❌ CRITICAL API EXCEPTION:", error.message);
   }
 }
+
