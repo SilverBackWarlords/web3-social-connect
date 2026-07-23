@@ -15,62 +15,49 @@ export async function publishCryptoMatrixToBlog(matrixData) {
     return;
   }
 
-  if (!fs.existsSync(tokenPath)) {
-    console.error("❌ TOKEN FAULT: blogger_token.json not found on disk.");
-    return;
-  }
-
-  console.log("🔐 RETRIEVING LIVE REFRESH CODES FROM FILE VAULTS...");
-
   try {
-    // Initialize the authoritative Google OAuth2 client container wrapper
     const oAuth2Client = new google.auth.OAuth2(clientId, clientSecret, 'http://localhost:8080/');
-    const storedTokens = JSON.parse(fs.readFileSync(tokenPath, 'utf8'));
-    oAuth2Client.setCredentials(storedTokens);
-
-    // Force automatic background refresh if access token expired
-    const tokenInfo = await oAuth2Client.getAccessToken();
+    oAuth2Client.setCredentials(JSON.parse(fs.readFileSync(tokenPath, 'utf8')));
+    await oAuth2Client.getAccessToken();
     
     const blogger = google.blogger({ version: 'v3', auth: oAuth2Client });
     const timestamp = new Date().toLocaleDateString();
 
     const postPayload = {
-      title: `🔱 RCS Sovereign Liquidity Ledger Report - ${timestamp}`,
+      kind: "blogger#post",
+      title: `🔱 RCS Enterprise Node System Report - ${timestamp}`,
       content: `
-        <div style="background:#03060f;color:#f1f5f9;font-family:monospace;padding:20px;border:1px solid #d4af37;border-radius:8px;">
-          <h3 style="color:#d4af37;margin-top:0;">🏅 LIVE COMMODITIES & CRYPTO MATRIX</h3>
-          <p style="color:#8a99ad;font-size:0.85rem;">Broadcasted via RCS Enterprise Automated Data Lines</p>
-          <hr style="border:0;border-top:1px solid #2e3b4e;margin:15px 0;" />
-          <ul style="list-style:none;padding:0;line-height:1.8;">
-            <li>🥇 <strong>Gold Price:</strong> <span style="color:#39ff14;">${matrixData.goldPrice || "$2,360.32"}</span></li>
-            <li>🥈 <strong>Silver Price:</strong> <span style="color:#39ff14;">${matrixData.silverPrice || "$29.45"}</span></li>
-            <li>₿ <strong>Bitcoin (BTC):</strong> <span style="color:#00f0ff;">${matrixData.btcPrice || "$92,458.37"}</span></li>
-            <li>🖲️ <strong>Ripple (XRP):</strong> <span style="color:#00f0ff;">${matrixData.xrpPrice || "$0.6564"}</span></li>
-            <li>💎 <strong>Ethereum (ETH):</strong> <span style="color:#00f0ff;">${matrixData.ethPrice || "$3,120.50"}</span></li>
-            <li>☀️ <strong>Solana (SOL):</strong> <span style="color:#00f0ff;">${matrixData.solPrice || "$145.25"}</span></li>
+        <div style="font-family:'Share Tech Mono', monospace; line-height:1.7; color:#111111 !important; font-weight:bold;">
+          <p style="color:#00c0ff !important; font-size:1.15rem; margin-top:0; font-weight:900; letter-spacing:1px;">🛰️ SYSTEM STATUS: PROD_ACTIVE</p>
+          <p style="color:#222222 !important; font-size:1rem; font-weight:700;">
+            RCS Core Network telemetry metrics are tracking stably across all deployed vectors. 
+            On-chain integration pathways are synchronized with the Detroit 2026 Security Lattice infrastructure layers.
+          </p>
+          <br/>
+          
+          <h4 style="color:#b58a15 !important; margin:20px 0 10px 0; font-weight:900; letter-spacing:1px; text-transform:uppercase; font-size:1.1rem;">📦 Deployed Infrastructure Tiers</h4>
+          <ul style="list-style:none; padding-left:0; color:#222222 !important; font-size:1rem;">
+            <li style="margin-bottom:10px;">⚡ <strong>Sentinel Initialization Kit:</strong> Operational [RCS-BLUE-01]</li>
+            <li style="margin-bottom:10px;">💿 <strong>Sovereign Digital Blueprint:</strong> Framework Synced [RCS-FLEET-01]</li>
+            <li style="margin-bottom:10px;">👑 <strong>Detroit Fleet Command Node:</strong> Telemetry Link Active</li>
           </ul>
-          <hr style="border:0;border-top:1px solid #2e3b4e;margin:15px 0;" />
-          <p style="font-size:0.75rem;color:#94a3b8;margin:0;">Sovereign Node Verification Status: <strong>PROD_ACTIVE</strong></p>
+          <br/>
+        </div>
+
+        <div style="border-top:1px dashed #b58a15; margin-top:25px; padding-top:15px; font-family:'Share Tech Mono', monospace;">
+          <p style="font-size:0.85rem; color:#555555 !important; margin-bottom:12px; font-weight:bold;">Verified Communication Signals:</p>
+          <a href="https://farcaster.xyz/geminidapp" style="display:inline-block; border:2px solid #00c0ff; padding:10px 20px; color:#00c0ff !important; text-transform:uppercase; font-weight:bold; border-radius:4px; text-decoration:none; font-size:0.8rem; margin-right:10px; margin-bottom:10px;" target="_blank">🌐 Farcaster Profile</a>
+          <a href="https://mstdn.social/@geminidapp" style="display:inline-block; border:2px solid #6366f1; padding:10px 20px; color:#6366f1 !important; text-transform:uppercase; font-weight:bold; border-radius:4px; text-decoration:none; font-size:0.8rem; margin-right:10px; margin-bottom:10px;" target="_blank">💬 Mastodon Feed</a>
+          <a href="https://web3-social-connect.web.app" style="display:inline-block; border:2px solid #b58a15; padding:10px 20px; color:#b58a15 !important; text-transform:uppercase; font-weight:bold; border-radius:4px; text-decoration:none; font-size:0.8rem; margin-bottom:10px;" target="_blank">👑 Official Web App</a>
         </div>
       `
     };
 
-    console.log("📡 Broadcasting cryptographic payload straight to Blogger servers...");
-    const res = await blogger.posts.insert({
-      blogId: blogId,
-      requestBody: postPayload
-    });
-
-    if (res.data && res.data.url) {
-      console.log("\n████████████████████████████████████████████████");
-      console.log("✅ PREMIUM DATA REPORT PUBLISHED SUCCESSFULLY!");
-      console.log("🔗 Live URL:", res.data.url);
-      console.log("████████████████████████████████████████████████\n");
-    } else {
-      console.error("❌ SERVER ERROR: Broadcast processed but no URL string returned.");
-    }
+    console.log("📡 Transmitting verified system briefing straight to network timeline...");
+    const res = await blogger.posts.insert({ blogId, requestBody: postPayload, isDraft: false });
+    console.log(`\n✅ REAL-TIME SIGNAL BROADCAST DEPLOYED LIVE:\n🔗 ${res.data.url}`);
 
   } catch (error) {
-    console.error("\n❌ CRITICAL API EXCEPTION DURING DATA TRANSMISSION:", error.message || error);
+    console.error("\n❌ CRITICAL API EXCEPTION:", error.message);
   }
 }
