@@ -11,3 +11,5 @@ github-app-key.pem
 # Terminate corrupted terminal tracking cache artifacts
 *PL*X*
 web3-social-bot-key.json
+blogger_token.json
+testBlog.js

@@ -38,6 +38,7 @@
     "gatsby": "^5.16.1",
     "gatsby-plugin-google-gtag": "^5.16.0",
     "google-auth-library": "^10.9.0",
+    "googleapis": "^173.0.0",
     "jsonwebtoken": "^9.0.3",
     "megalodon": "^10.2.0",
     "mongodb": "^7.0.0",
