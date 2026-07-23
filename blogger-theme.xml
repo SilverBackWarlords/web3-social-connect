@@ -45,6 +45,7 @@
                 <a class='link-btn' href='https://web3-social-connect.web.app' style='background:linear-gradient(45deg, #d4af37, #a27b18); color:#03060f;' target='_blank'>Launch Official Minting Engine</a>
             </div>
         </div>
+
         <!-- Live Decentralized Social Feed Panel -->
         <div class='nara-panel'>
             <h3 style='color:var(--gold); margin-top:0;'>📡 DECENTRALIZED OPERATIONS LOGS</h3>
@@ -57,13 +58,11 @@
                 Unlike traditional networks, Mastodon runs on open peer-to-peer protocols, ensuring our enterprise logs stay immutable and completely immune to corporate censorship.
             </div>
         </div>
-
         <!-- Stripe Corporate Product Catalog Telemetry Overview -->
         <div class='nara-panel'>
             <h3 style='color:var(--gold); margin-top:0;'>📦 CORE ENTERPRISE NODE CAPABILITIES</h3>
             <p style='font-size:0.9rem; color:#94a3b8; line-height:1.5;'>Select an infrastructure tier below to deploy your checkout tunnel instantly via secure Stripe links:</p>
             <div class='tier-grid'>
-                <!-- Sentinel -->
                 <div class='tier-card'>
                     <div>
                         <h4>⚡ SENTINEL INITIALIZATION</h4>
@@ -72,7 +71,6 @@
                     </div>
                     <a class='stripe-btn' href='https://buy.stripe.com/00wfZgejLguuh1f2Wh8g006' target='_blank'>Checkout Sentinel ($25)</a>
                 </div>
-                <!-- Blueprint -->
                 <div class='tier-card'>
                     <div>
                         <h4>💿 SOVEREIGN DIGITAL BLUEPRINT</h4>
@@ -81,7 +79,6 @@
                     </div>
                     <a class='stripe-btn' href='https://buy.stripe.com/bJe8wOb7z0vwh1faoJ8g005' target='_blank'>Checkout Blueprint ($49)</a>
                 </div>
-                <!-- Command Node -->
                 <div class='tier-card'>
                     <div>
                         <h4>👑 DETROIT FLEET COMMAND NODE</h4>
@@ -92,6 +89,7 @@
                 </div>
             </div>
         </div>
+
         <!-- Master Automated Live Matrix Feeds Container -->
         <b:section id='main-matrix-feed' maxwidgets='1' showaddelement='yes'>
           <b:widget id='Blog1' locked='true' title='Blog Posts' type='Blog' version='2'>
