@@ -32,7 +32,7 @@ export async function publishCryptoMatrixToBlog(matrixData) {
           <p style="color:#222222 !important; font-size:1rem; font-weight:700;">${matrixData.bodyText}</p>
           <br/>
           
-          <h4 style="color:#b58a15 !important; margin:20px 0 10px 0; font-weight:900; letter-spacing:1px; text-transform:uppercase; font-size:1.1rem;">🏅 REAL-TIME ECOSYSTEM PRICING METRICS</h4>
+          <h4 style="color:#b58a15 !important; margin:20px 0 10px 0; font-weight:900; letter-spacing:1px; text-transform:uppercase; font-size:1.1rem;">📦 REAL-TIME ECOSYSTEM PRICING METRICS</h4>
           <ul style="list-style:none; padding-left:0; color:#222222 !important; font-size:1rem;">
             <li style="margin-bottom:10px;">🥇 <strong>Gold Reserve Index:</strong> ${matrixData.goldPrice}</li>
             <li style="margin-bottom:10px;">🥈 <strong>Physical Silver Rate:</strong> ${matrixData.silverPrice}</li>
@@ -59,4 +59,3 @@ export async function publishCryptoMatrixToBlog(matrixData) {
     console.error("\n❌ CRITICAL API EXCEPTION:", error.message);
   }
 }
-
