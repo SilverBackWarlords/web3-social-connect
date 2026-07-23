@@ -36,6 +36,14 @@ export const GoogleWalletButton: React.FC<GoogleWalletButtonProps> = ({
 
       // Automatically redirect client viewport window straight to official Google Wallet UI wrapper
       if (data.url) {
+        // Send custom event parameters straight to your GA4 console
+        if (typeof window !== "undefined" && (window as any).gtag) {
+          (window as any).gtag('event', 'wallet_mint', {
+            'tier': verificationTier,
+            'network': 'Base'
+          });
+        }
+
         window.location.href = data.url;
       }
     } catch (err: any) {
