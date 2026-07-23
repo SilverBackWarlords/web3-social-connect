@@ -15,6 +15,13 @@ module.exports = {
           respectDNT: true
         }
       }
+    },
+    {
+      resolve: `gatsby-source-rss-feed`,
+      options: {
+        url: `https://blogspot.com`,
+        name: `RcsBloggerSignals`,
+      }
     }
   ]
 };
