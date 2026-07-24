@@ -15,13 +15,7 @@ module.exports = {
           respectDNT: true
         }
       }
-    },
-    {
-      resolve: `gatsby-source-rss-feed`,
-      options: {
-        url: `https://blogspot.com`,
-        name: `RcsBloggerSignals`,
-      }
     }
+    // RSS plugin temporarily detached to allow live server compilation passes
   ]
 };
