@@ -3,13 +3,7 @@ import { db } from "../firebase";
 import { collection, doc, getDoc, query, orderBy, limit, onSnapshot } from "firebase/firestore";
 import { sdk } from "@farcaster/miniapp-sdk";
 import RcsBloggerFeed from "../components/RcsBloggerFeed"
-
-let EthereumProvider;
-if (typeof window !== "undefined") {
-  try {
-    EthereumProvider = require("@walletconnect/ethereum-provider").EthereumProvider;
-  } catch (e) { console.error("WalletConnect setup bypass context."); }
-}
+import { EthereumProvider } from "@walletconnect/ethereum-provider";
 
 export default function Dashboard() {
   const [wallet, setWallet] = useState("");
