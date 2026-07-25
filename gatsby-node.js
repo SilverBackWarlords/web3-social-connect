@@ -4,7 +4,6 @@ exports.sourceNodes = async ({ actions, createNodeId, createContentDigest }) => 
   const { createNode } = actions;
   console.log("🛰️ INITIALIZING DECENTRALIZED DATA CLEANER: APPLYING COMMUNITY LINK PATCH...");
 
-  // Correct Endpoint: Targets the Blogger JSON feed for the blog (replace hostname below if needed)
   const BLOG_URL = "https://geminidappcompanion.blogspot.com/feeds/posts/default?alt=json";
 
   try {
@@ -57,5 +56,21 @@ exports.sourceNodes = async ({ actions, createNodeId, createContentDigest }) => 
       },
     };
     createNode(fallbackNode);
+  }
+};
+
+// Webpack Override Rule: Forcefully nullifies brittle Web3 modules during HTML Server-Side generation loops
+exports.onCreateWebpackConfig = ({ stage, loaders, actions }) => {
+  if (stage === "build-html" || stage === "develop-html") {
+    actions.setWebpackConfig({
+      module: {
+        rules: [
+          {
+            test: /@walletconnect|@reown|@thirdweb-dev|ethers|viem|bufferutil|utf-8-validate/,
+            use: loaders.null(),
+          },
+        ],
+      },
+    });
   }
 };
