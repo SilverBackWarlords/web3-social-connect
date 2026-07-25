@@ -10,7 +10,7 @@ async function executeLiveDataBroadcast() {
   
   try {
     // Queries public data nodes for your digital assets and tokenized gold (pax-gold)
-    const url = 'https://coingecko.com';
+    const url = 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,pax-gold&vs_currencies=usd';
     const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
 
     if (res.ok) {

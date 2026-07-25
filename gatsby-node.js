@@ -4,34 +4,32 @@ exports.sourceNodes = async ({ actions, createNodeId, createContentDigest }) => 
   const { createNode } = actions;
   console.log("🛰️ INITIALIZING DECENTRALIZED DATA CLEANER: APPLYING COMMUNITY LINK PATCH...");
 
-  // Primary data pipeline endpoint targeting your public JSON feed tracking tracks
-  const BLOG_URL = "https://geminidappcompanion.blogspot.com";
+  // Correct Endpoint: Targets the Blogger JSON feed for the blog (replace hostname below if needed)
+  const BLOG_URL = "https://geminidappcompanion.blogspot.com/feeds/posts/default?alt=json";
 
   try {
     const res = await fetch(BLOG_URL);
     if (!res.ok) throw new Error(`HTTP Error Status: ${res.status}`);
     const json = await res.json();
 
-    const posts = json.feed.entry || [];
+    const posts = (json.feed && json.feed.entry) ? json.feed.entry : [];
     console.log(`✅ CAPTURED ${posts.length} DATA NODES NATIVELY. COMMENCING SANITIZATION TACTICS...`);
 
     posts.forEach((post) => {
       const rawContent = post.content ? post.content.$t : "";
       
-      // COMMUNITY FIX: Robustly parse the link array matrix to isolate the public alternate link [1]
       const publicLinkObject = Array.isArray(post.link)
-        ? post.link.find(l => l.rel === "alternate" && l.type === "text/html")
+        ? post.link.find(l => l.rel === "alternate" && (l.type === "text/html" || !l.type))
         : null;
       
-      // Extract the genuine public href link string, or fall back to your public blog homepage [1]
       const publicHref = publicLinkObject ? publicLinkObject.href : "https://geminidappcompanion.blogspot.com";
 
       const nodeData = {
         title: post.title ? post.title.$t : "🔱 RCS Sovereign Signal",
         content: rawContent,
-        link: publicHref, // Handed down cleanly to your frontend button layout
+        link: publicHref,
         pubDate: post.published ? post.published.$t : new Date().toISOString(),
-        id: createNodeId(`blogger-post-${post.id.$t}`),
+        id: createNodeId(`blogger-post-${(post.id && post.id.$t) ? post.id.$t : Math.random().toString(36).slice(2)}`),
         parent: null,
         children: [],
         internal: {
@@ -43,7 +41,7 @@ exports.sourceNodes = async ({ actions, createNodeId, createContentDigest }) => 
       createNode(nodeData);
     });
   } catch (err) {
-    console.warn("⚠️ Data feed synchronization latency detected. Creating fallback baseline matrix nodes.");
+    console.warn("⚠️ Data feed synchronization latency detected. Creating fallback baseline matrix nodes.", err);
     
     const fallbackNode = {
       title: "🔱 RCS Enterprise Node System Report - PROD_ACTIVE",
