@@ -16,6 +16,5 @@ module.exports = {
         }
       }
     }
-    // RSS plugin temporarily detached to allow live server compilation passes
   ]
 };

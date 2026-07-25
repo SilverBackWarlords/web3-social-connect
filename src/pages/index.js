@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { db } from "../firebase";
 import { collection, doc, getDoc, query, orderBy, limit, onSnapshot } from "firebase/firestore";
 import { sdk } from "@farcaster/miniapp-sdk";
+import RcsBloggerFeed from "../components/RcsBloggerFeed"
 
 let EthereumProvider;
 if (typeof window !== "undefined") {
@@ -190,6 +191,7 @@ const triggerNaraSearch = async () => {
           <button onClick={triggerNaraSearch} style={{ ...styles.btnPrimary, width: "100%", padding: "12px" }}>🔍 Search Sovereign Land Patents via Subgraph</button>
           <pre style={{ background: "rgba(0,0,0,0.4)", padding: "12px", borderLeft: "4px solid #d4af37", marginTop: "12px", fontSize: "0.75rem", whiteSpace: "pre-wrap", color: "#39ff14", fontFamily: "monospace" }}>{naraResult}</pre>
         </section>
+        <RcsBloggerFeed />
 
         <section style={styles.panel}>
           <h3 style={styles.subTitle}>💳 UPGRADE SOVEREIGN NODE CAPABILITIES (STRIPE PRODUCTION)</h3>
