@@ -2,12 +2,13 @@ require("dotenv").config();
 const { Telegraf } = require("telegraf");
 const admin = require("firebase-admin");
 const { exec } = require("child_process");
+const { triggerEmergencyEmailAlert } = require("./adminAlertEngine"); // <-- BRIDGE INTEGRATION MATRIX
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const AUTH_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 
 console.log("████████████████████████████████████████████████████████████");
-console.log("🛰️ INITIALIZING SECURE ENTERPRISE COMMAND BRIDGE ENGINE...");
+console.log("🛰️ INITIALIZING SECURE ENTERPRISE ALERT & COMMAND BRIDGE...");
 console.log("████████████████████████████████████████████████████████████\n");
 
 if (!BOT_TOKEN || !AUTH_CHAT_ID) {
@@ -15,7 +16,7 @@ if (!BOT_TOKEN || !AUTH_CHAT_ID) {
   process.exit(1);
 }
 
-// Initialize Institutional Firebase Admin CRM Ledger Logs Link
+// Initialize Institutional Firebase Admin Link
 if (!admin.apps.length) {
   admin.initializeApp({
     credential: admin.credential.applicationDefault()
@@ -30,6 +31,7 @@ bot.on("text", async (ctx) => {
   const currentChatId = ctx.chat.id.toString();
   const textPayload = ctx.message.text || "";
 
+  // SECURITY GATEKEEPER: Validates the incoming text matches your personal Telegram account ID exactly
   if (currentChatId !== AUTH_CHAT_ID.toString()) {
     console.warn(`🔒 ACCESS DENIED: Blocked unauthorized messaging request from channel ID: ${currentChatId}`);
     return;
@@ -40,12 +42,12 @@ bot.on("text", async (ctx) => {
   console.log(`📝 Text Payload String: "${textPayload.trim()}"`);
   console.log("------------------------------------------------------------");
 
+  // COMMAND VECTOR 1: MANUAL OR AUTOMATIC POST-UPDATE DISPATCHER
   if (textPayload.toLowerCase().startsWith("post-update ")) {
     const contentMessage = textPayload.replace(/post-update /i, "");
     ctx.reply("🔱 PROCESSING BLOGGER DEPLOYMENT PACKET...");
 
     try {
-      // 1. Log the text event natively into your secure Cloud Firestore CRM Activity Logs
       await db.collection("activity_logs").add({
         type: "TELEGRAM_SMARTPHONE_BROADCAST",
         senderPhone: "+12483828317",
@@ -54,7 +56,6 @@ bot.on("text", async (ctx) => {
       });
       console.log("📝 Smartphone transaction successfully logged to CRM Firestore.");
 
-      // 2. Programmatically execute the file natively as an ES Module string package
       exec(`node bloggerPublisher.js "${contentMessage}"`, (error, stdout, stderr) => {
         if (error) {
           console.error(`❌ Blogger Module Execution Crash: ${error.message}`);
@@ -71,10 +72,26 @@ bot.on("text", async (ctx) => {
     }
   } 
   
+  // COMMAND VECTOR 2: EMERGENCY INTERFACE ALERTS DISPATCHER (SMTP TRANSPORT BRIDGE)
+  else if (textPayload.toLowerCase().startsWith("trigger-alert ")) {
+    const diagnosticPayload = textPayload.replace(/trigger-alert /i, "");
+    ctx.reply("🛡️ ENGAGING CRITICAL SMTP ALERT ENGAGEMENT ROUTE...");
+    
+    try {
+      // Programmatically invoke your Nodemailer engine using your 16-digit Google App Password
+      await triggerEmergencyEmailAlert("MANUAL_MOBILE_COMMAND_OVERRIDE", diagnosticPayload);
+      ctx.reply("👑 SUCCESS: Cryptographic security alert email transmitted live to your admin inbox!");
+    } catch (emailErr) {
+      console.error("❌ Failed to stream emergency email metrics:", emailErr.message);
+      ctx.reply(`⚠️ Outbound alert transport failure: ${emailErr.message}`);
+    }
+  }
+
+  // COMMAND VECTOR 3: QUICK NATIVE SYSTEM STATUS INQUIRY CHECK
   else if (textPayload.toLowerCase() === "status") {
     ctx.reply("🛰 SYSTEM STATUS: PROD_ACTIVE\nAll full-stack infrastructure communication layers are fully synchronized and operational across your network lattice lines.");
   } else {
-    ctx.reply("📡 Telemetry Node Active.\n\n👉 Send: status (Check network armor logs)\n👉 Send: post-update [your content] (Deploy live web feeds)");
+    ctx.reply("📡 Telemetry Node Active.\n\n👉 Send: status (Network validation logs)\n👉 Send: post-update [content] (Deploy live web feeds)\n👉 Send: trigger-alert [content] (Fire emergency email briefs)");
   }
   console.log("████████████████████████████████████████████████████████████\n");
 });
