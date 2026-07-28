@@ -7,17 +7,11 @@ function BaseTelemetryCard() {
 
   useEffect(() => {
     async function queryBaseNetworkNode() {
-      // 🛰️ SWAPPED TO THE OFFICIAL INFRASTRUCTURE ROUTE FOR MAXIMUM STABILITY
-      const rpcEndpoint = "https://base.org";
-      const queryPayload = { jsonrpc: "2.0", method: "eth_blockNumber", params: [], id: 1 };
+      // 🛰️ ROUTED VIA YOUR PRODUCTION SECURE CLOUD ENDPOINT FOR ABSOLUTE BYPASS
+      const proxyUrl = "https://web.app";
 
       try {
-        const response = await fetch(rpcEndpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(queryPayload)
-        });
-
+        const response = await fetch(proxyUrl);
         if (response.ok) {
           const resultData = await response.json();
           if (resultData.result) {
