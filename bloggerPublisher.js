@@ -5,7 +5,7 @@ import { google } from 'googleapis';
 dotenv.config();
 
 export async function publishCryptoMatrixToBlog(matrixData) {
-  const blogId = process.env.BLOGGER_BLOG_ID;
+  const blogId = process.env.BLOGGER_BLOG_ID || "5334208007255152285";
   const clientId = process.env.BLOGGER_CLIENT_ID;
   const clientSecret = process.env.BLOGGER_CLIENT_SECRET;
   const tokenPath = './blogger_token.json';
@@ -58,4 +58,23 @@ export async function publishCryptoMatrixToBlog(matrixData) {
   } catch (error) {
     console.error("\n❌ CRITICAL API EXCEPTION:", error.message);
   }
+}
+
+// FIXED ENTRY HORIZON: Positioned safely at the floor of the file outside the main processing loops
+if (process.argv[2]) {
+  const smartphoneRawInput = process.argv[2];
+  
+  const mockPayload = {
+    title: `📡 Live Phone Command Broadcast - ${new Date().toLocaleDateString()}`,
+    bodyText: smartphoneRawInput,
+    goldPrice: "REALTIME_PAXG_INDEX",
+    silverPrice: "MARKET_SYNCED",
+    btcPrice: "LEDGER_LOCKED",
+    ethPrice: "GAS_TOKEN_ACTIVE",
+    solPrice: "CONCURRENCY_ONLINE"
+  };
+  
+  publishCryptoMatrixToBlog(mockPayload).catch(err => {
+    console.error("❌ Pipeline Bridge execution exception:", err.message);
+  });
 }
