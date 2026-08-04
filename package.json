@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node mcpDataBridge.js",
     "mcp-test": "node mcpDataBridge.js 'verify contract parameters'",
-    "build": "gatsby build"
+    "build": "gatsby build",
+    "engines": "{\"node\": \"20\"}"
   },
   "browserslist": {
     "production": [
@@ -89,6 +90,5 @@
     "ts-node": "^10.9.2",
     "typechain": "^8.3.2",
     "typescript": "^6.0.3"
-  },
-  "type": "module"
+  }
 }
