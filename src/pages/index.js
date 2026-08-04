@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import GoldVoucherMint from "../components/GoldVoucherMint";
 
 export default function Storefront() {
   const [wallet, setWallet] = useState("");
@@ -11,10 +12,9 @@ export default function Storefront() {
   const conn = async () => {
     if (typeof window === "undefined") return;
     
-    // Dynamic import to isolate modules completely from server-side rendering loops
     try {
       const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
-      const projectId = "238b7437112477a1f45a04849451fd1b";
+      const projectId = process.env.GATSBY_WALLETCONNECT_PROJECT_ID || "238b7437112477a1f45a04849451fd1b";
       
       const provider = await EthereumProvider.init({
         projectId: projectId,
@@ -30,7 +30,7 @@ export default function Storefront() {
       });
       await provider.connect();
       const accts = await provider.request({ method: "eth_accounts" });
-      if (accts && accts.length > 0) { handleWalletSetup(accts); }
+      if (accts && accts.length > 0) { handleWalletSetup(accts[0]); }
     } catch (err) { console.error("Handshake dismissed:", err); }
   };
 
@@ -80,6 +80,10 @@ export default function Storefront() {
       </header>
 
       <main style={styles.productGrid}>
+        {/* On-Chain $3 Gold Voucher Mint Component */}
+        <GoldVoucherMint />
+
+        {/* Existing Web3 & Stripe Offerings */}
         <div style={styles.productCard}>
           <h3 style={styles.productTitle}>⚡ SENTINEL INITIALIZATION CORE</h3>
           <div style={styles.productPrice}>$25.00 USD</div>
@@ -109,7 +113,6 @@ export default function Storefront() {
   );
 }
 
-// 🛰️ COINBASE BASE NETWORK CRYPTOGRAPHIC DOMAIN HANDSHAKE VERIFICATION HOOK
 export function Head() {
   return (
     <>
