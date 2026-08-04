@@ -2,8 +2,8 @@
 pragma solidity ^0.8.20;
 
 contract SovereignHandshake {
-    string public name = "Detroit-Africa Handshake Beacon";
-    string public symbol = "SVB";
+    string public constant name = "Detroit-Africa Handshake Beacon";
+    string public constant symbol = "SVB";
     address public immutable owner;
 
     mapping(address => bool) public isSupporter;

@@ -9,13 +9,13 @@ pragma solidity 0.8.20;
 contract SovereignGoldRWA {
     
     // --- 🔱 Core State Variables Mapping Structures ---
-    string public name = unicode"🔱 RCS Tokenized Sovereign Gold Bullion";
-    string public symbol = "RCS-GOLD";
-    address public masterAdministrator;
+    string public constant name = unicode"🔱 RCS Tokenized Sovereign Gold Bullion";
+    string public constant symbol = "RCS-GOLD";
+    address public immutable masterAdministrator;
     
     // Global Constants identifying custom tracking item categories
     uint256 public constant GOLD_BULLION_CERTIFICATE_ID = 1;
-    uint256 public standardMintPriceWei = 0.001 ether; // Aligns perfectly with your frontend parameter hex tokens "0x38d7ea4c68000"
+    uint256 public constant standardMintPriceWei = 0.001 ether; // Aligns perfectly with your frontend parameter hex tokens "0x38d7ea4c68000"
 
     // Multi-token balance matrix tracking user address shares natively on-chain
     mapping(uint256 => mapping(address => uint256)) private _balances;
