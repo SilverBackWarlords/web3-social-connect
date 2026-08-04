@@ -1,15 +1,49 @@
+# Environment Variables & Secrets (CRITICAL)
+.env
+.env.*
+!.env.example
+functions/.env
+
+# API Keys & Certificates
+*.pem
+*.json
+!package.json
+!tsconfig.json
+!firebase.json
+!components.json
+
+# Specific Private Key Files
+cdp_api_key.json
+coinbase_cloud_api_key.json
+google-merchant-key.json
+web3-social-bot-key.json
+blogger_token.json
+
+# Hardhat & Smart Contract Artifacts
+artifacts/
+cache/
+typechain/
+typechain-types/
+
+# Gatsby & Node Build Artifacts
 node_modules/
 public/
 .cache/
-.env
-package-lock.json
-functions/.env
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+cron_output.log
 
-# GitHub Enterprise App Master Security Key
-github-app-key.pem
+# Firebase & Deployment Cache
+.firebase/
+.firebaserc.local
 
-# Terminate corrupted terminal tracking cache artifacts
+# Data Imports & Analytics Dumps
+ga4_automated_user_import.csv
+social_rotation_state.txt
+blogger-theme.xml.save
+
+# Terminal & OS Cache Files
 *PL*X*
-web3-social-bot-key.json
-blogger_token.json
-testBlog.js
+.DS_Store
+Thumbs.db

@@ -1,8 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { db } from "../firebase";
-import { doc, getDoc } from "firebase/firestore";
-import { sdk } from "@farcaster/miniapp-sdk";
-import { EthereumProvider } from "@walletconnect/ethereum-provider";
 
 export default function Storefront() {
   const [wallet, setWallet] = useState("");
@@ -14,17 +10,15 @@ export default function Storefront() {
 
   const conn = async () => {
     if (typeof window === "undefined") return;
-    if (window.ethereum && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-      try {
-        const accts = await window.ethereum.request({ method: "eth_requestAccounts" });
-        if (accts && accts.length > 0) { handleWalletSetup(accts[0]); return; }
-      } catch (e) { console.error("Handshake denied."); }
-    }
+    
+    // Dynamic import to isolate modules completely from server-side rendering loops
     try {
+      const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
       const projectId = "238b7437112477a1f45a04849451fd1b";
+      
       const provider = await EthereumProvider.init({
         projectId: projectId,
-        chains: [1],
+        chains: [8453, 42220],
         showQrModal: true,
         qrModalOptions: { themeMode: "dark" },
         metadata: {
@@ -36,14 +30,18 @@ export default function Storefront() {
       });
       await provider.connect();
       const accts = await provider.request({ method: "eth_accounts" });
-      if (accts && accts.length > 0) { handleWalletSetup(accts[0]); }
-    } catch (err) { console.error("Modal dismissed."); }
+      if (accts && accts.length > 0) { handleWalletSetup(accts); }
+    } catch (err) { console.error("Handshake dismissed:", err); }
   };
 
   const handleWalletSetup = async (cleanAddr) => {
+    if (typeof window === "undefined") return;
     setWallet(cleanAddr); setConnected(true);
     localStorage.setItem("saved_node_wallet", cleanAddr);
+    
     try {
+      const { db } = await import("../firebase.js");
+      const { doc, getDoc } = await import("firebase/firestore");
       const uDoc = await getDoc(doc(db, "users", cleanAddr.toLowerCase()));
       if (uDoc.exists()) { setUserTier(uDoc.data().nodeStatus || "FREE"); }
     } catch(e) { setUserTier("FREE"); }
@@ -54,7 +52,6 @@ export default function Storefront() {
     setIsMobile(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 768);
     const saved = localStorage.getItem("saved_node_wallet");
     if (saved) { handleWalletSetup(saved); }
-    try { sdk.actions.ready(); } catch (e) {}
   }, []);
 
   const styles = {
@@ -83,7 +80,6 @@ export default function Storefront() {
       </header>
 
       <main style={styles.productGrid}>
-        {/* PRODUCT TIER 1 */}
         <div style={styles.productCard}>
           <h3 style={styles.productTitle}>⚡ SENTINEL INITIALIZATION CORE</h3>
           <div style={styles.productPrice}>$25.00 USD</div>
@@ -91,7 +87,6 @@ export default function Storefront() {
           <a href="https://buy.stripe.com/00wfZgejLguuh1f2Wh8g006" target="_blank" rel="noopener noreferrer" style={styles.checkoutBtn}>🛒 PURCHASE SENTINEL TIER</a>
         </div>
 
-        {/* PRODUCT TIER 2 */}
         <div style={styles.productCard}>
           <h3 style={styles.productTitle}>💿 SOVEREIGN DIGITAL BLUEPRINT</h3>
           <div style={styles.productPrice}>$49.00 USD</div>
@@ -99,7 +94,6 @@ export default function Storefront() {
           <a href="https://buy.stripe.com/bJe8wOb7z0vwh1faoJ8g005" target="_blank" rel="noopener noreferrer" style={styles.checkoutBtn}>🛒 PURCHASE BLUEPRINT TIER</a>
         </div>
 
-        {/* PRODUCT TIER 3 */}
         <div style={styles.productCard}>
           <h3 style={{ ...styles.productTitle, color: "#d4af37" }}>👑 DETROIT FLEET COMMAND PASS</h3>
           <div style={styles.productPrice}>$100.00 USD</div>
@@ -112,5 +106,15 @@ export default function Storefront() {
         RCS LLC SECURITY NETWORK CORE • ALL CHANNELS ENCRYPTED
       </footer>
     </div>
+  );
+}
+
+// 🛰️ COINBASE BASE NETWORK CRYPTOGRAPHIC DOMAIN HANDSHAKE VERIFICATION HOOK
+export function Head() {
+  return (
+    <>
+      <title>🔱 RCS DISTRIBUTION & RETAIL</title>
+      <meta name="base:app_id" content="6a6ac65f2c28265d67616cc3" />
+    </>
   );
 }
