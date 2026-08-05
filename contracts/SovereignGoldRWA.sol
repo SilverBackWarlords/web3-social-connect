@@ -15,11 +15,10 @@ contract SovereignGoldRWA {
     
     // Global Constants identifying custom tracking item categories
     uint256 public constant GOLD_BULLION_CERTIFICATE_ID = 1;
-    uint256 public constant standardMintPriceWei = 0.001 ether; // Aligns perfectly with your frontend parameter hex tokens "0x38d7ea4c68000"
+    uint256 public constant standardMintPriceWei = 0.001 ether; // 0.001 ETH per standard unit
 
     // Multi-token balance matrix tracking user address shares natively on-chain
     mapping(uint256 => mapping(address => uint256)) private _balances;
-    mapping(address => mapping(address => bool)) private _operatorApprovals;
 
     // --- 📡 Official Compliance Event Logs Signals ---
     event TransferSingle(address indexed operator, address indexed from, address indexed to, uint256 id, uint256 value);
@@ -27,7 +26,7 @@ contract SovereignGoldRWA {
     event CapitalWithdrawn(address indexed adminReceiver, uint256 amountWithdrawnWei);
 
     modifier onlyAdmin() {
-        require(msg.sender == masterAdministrator, unicode"❌ Access Revoked: Sender is not the authorized master administrator.");
+        require(msg.sender == masterAdministrator, unicode"❌ Access Revoked: Sender is not authorized.");
         _;
     }
 
@@ -42,12 +41,12 @@ contract SovereignGoldRWA {
     function buyGoldAsset() external payable {
         require(msg.value >= standardMintPriceWei, unicode"❌ Capital Deficit: Sent ETH value does not satisfy standard baseline asset prices.");
         
-        uint256 totalGramsToAllocate = (msg.value * 1000) / standardMintPriceWei; // Maps exact proportional fractions accurately
+        uint256 totalGramsToAllocate = (msg.value * 1000) / standardMintPriceWei;
 
-        // Execute ERC-1155 internal tracking state updates programmatically
+        // Execute internal tracking state updates programmatically
         _balances[GOLD_BULLION_CERTIFICATE_ID][msg.sender] += totalGramsToAllocate;
 
-        // Emit compliance tracking signals straight to your Graph Subgraph indexer pipelines
+        // Emit compliance tracking signals
         emit TransferSingle(msg.sender, address(0), msg.sender, GOLD_BULLION_CERTIFICATE_ID, totalGramsToAllocate);
         emit GoldVoucherMinted(msg.sender, totalGramsToAllocate, msg.value);
     }
@@ -62,7 +61,6 @@ contract SovereignGoldRWA {
 
     /**
      * @notice Admin Financial Release Channel
-     * @dev Unbottles accumulated asset income straight to your verified corporate bank or corporate treasury node address
      */
     function withdrawTreasuryLiquidity() external onlyAdmin {
         uint256 currentBalance = address(this).balance;
@@ -74,6 +72,5 @@ contract SovereignGoldRWA {
         emit CapitalWithdrawn(masterAdministrator, currentBalance);
     }
 
-    // Fallback transaction intercept receivers
     receive() external payable {}
 }
