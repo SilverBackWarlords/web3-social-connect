@@ -5,6 +5,7 @@
   "main": "mcpDataBridge.js",
   "scripts": {
     "start": "node mcpDataBridge.js",
+    "server": "node server.js",
     "mcp-test": "node mcpDataBridge.js 'verify contract parameters'",
     "build": "gatsby build",
     "engines": "{\"node\": \"20\"}"
