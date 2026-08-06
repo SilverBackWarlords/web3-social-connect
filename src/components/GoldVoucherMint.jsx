@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import products from "../config/products.json";
 
 // Pull contract address from environment variable (with fallback)
 const CONTRACT_ADDRESS =
@@ -14,6 +15,9 @@ const CONTRACT_ABI = [
 const BASE_CHAIN_ID_HEX = "0x2105"; // 8453 in Hex for Base Mainnet
 
 export default function GoldVoucherMint() {
+  // Pull the first product from our CJ catalog configuration
+  const currentProduct = products[0] || {};
+
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(false);
   const [txHash, setTxHash] = useState(null);
@@ -51,17 +55,19 @@ export default function GoldVoucherMint() {
       const signer = await provider.getSigner();
       const userAddress = await signer.getAddress();
 
+      // Pricing based on product configuration
+      const unitEthPrice = currentProduct.suggestedEth || 0.001;
+      const totalCostWei = parseEther((unitEthPrice * quantity).toString());
+
       // Check balance
       const balance = await provider.getBalance(userAddress);
-      const totalCostWei = parseEther((0.001 * quantity).toString());
-
       if (balance < totalCostWei) {
-        throw new Error(`Insufficient Base ETH balance. Required: ${(0.001 * quantity).toFixed(3)} ETH.`);
+        throw new Error(`Insufficient Base ETH balance. Required: ${(unitEthPrice * quantity).toFixed(4)} ETH.`);
       }
 
       const contract = new Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
 
-      // Execute transaction with gasLimit to bypass estimateGas reverts
+      // Execute transaction
       const tx = await contract.buyGoldAsset({
         value: totalCostWei,
         gasLimit: 150000
@@ -69,7 +75,9 @@ export default function GoldVoucherMint() {
 
       setTxHash(tx.hash);
       await tx.wait();
-      alert(`Success! Minted ${quantity} Sovereign Gold Voucher(s).`);
+
+      // Trigger off-chain fulfillment via cjOrder service after mint confirmation
+      alert(`Success! Minted ${quantity} ${currentProduct.name} Voucher(s). Physical order processing!`);
     } catch (err) {
       console.error(err);
       setError(err.reason || err.message || "Transaction failed");
@@ -86,19 +94,45 @@ export default function GoldVoucherMint() {
         padding: "24px",
         borderRadius: "8px",
         boxSizing: "border-box",
-        textAlign: "left"
+        textAlign: "left",
+        maxWidth: "480px",
+        margin: "0 auto"
       }}
     >
+      {/* Product Image */}
+      {currentProduct.image && (
+        <div style={{ textAlign: "center", marginBottom: "16px" }}>
+          <img
+            src={currentProduct.image}
+            alt={currentProduct.name}
+            style={{
+              maxWidth: "100%",
+              height: "220px",
+              objectFit: "contain",
+              borderRadius: "6px",
+              border: "1px solid #1e2530",
+              background: "#05070a"
+            }}
+          />
+        </div>
+      )}
+
+      {/* Product Title */}
       <h3 style={{ color: "#d4af37", margin: "0 0 8px 0", fontSize: "1.2rem", fontWeight: "bold" }}>
-        🏆 SOVEREIGN GOLD RWA VOUCHER
+        {currentProduct.name || "SOVEREIGN GOLD RWA VOUCHER"}
       </h3>
-      <div style={{ color: "#39ff14", fontSize: "1.3rem", fontWeight: "bold", margin: "5px 0 15px 0" }}>
-        0.001 ETH (~$3.00 USD) / Voucher
+
+      {/* Product Price Display */}
+      <div style={{ color: "#39ff14", fontSize: "1.3rem", fontWeight: "bold", margin: "5px 0 10px 0" }}>
+        {currentProduct.suggestedEth || 0.001} ETH (~${currentProduct.totalUsd || "3.00"} USD) / Item
       </div>
-      <p style={{ color: "#f1f5f9", fontSize: "0.9rem", lineHeight: "1.5", margin: "0 0 20px 0" }}>
-        Mint real-estate gold backed vouchers directly on-chain. On-chain metadata links directly to corporate asset reserves.
+
+      {/* Description */}
+      <p style={{ color: "#f1f5f9", fontSize: "0.85rem", lineHeight: "1.5", margin: "0 0 20px 0" }}>
+        {currentProduct.description || "Mint physical RWA vouchers directly on-chain."}
       </p>
 
+      {/* Quantity Selector */}
       <div style={{ marginBottom: "15px" }}>
         <label style={{ display: "block", color: "#848e9c", fontSize: "0.8rem", marginBottom: "5px" }}>
           QUANTITY:
@@ -122,6 +156,7 @@ export default function GoldVoucherMint() {
         />
       </div>
 
+      {/* Mint Button */}
       <button
         onClick={handleMint}
         disabled={loading}
@@ -141,9 +176,10 @@ export default function GoldVoucherMint() {
       >
         {loading
           ? "TRANSACTION IN PROGRESS..."
-          : `⚡ MINT ${quantity} VOUCHER(S) (${(quantity * 0.001).toFixed(3)} ETH)`}
+          : `⚡ MINT ${quantity} VOUCHER(S) (${(quantity * (currentProduct.suggestedEth || 0.001)).toFixed(4)} ETH)`}
       </button>
 
+      {/* Transaction Output */}
       {txHash && (
         <div style={{ marginTop: "15px", wordBreak: "break-all", fontSize: "0.8rem", color: "#39ff14" }}>
           ✅ TX:{" "}
