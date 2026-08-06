@@ -48,3 +48,11 @@ blogger-theme.xml.save
 .DS_Store
 Thumbs.db
 .env
+
+# Sensitive Keys and Credentials
+*.pem
+*.key
+*_key.json
+*_token.json
+.env*
+!gatsby-config.js

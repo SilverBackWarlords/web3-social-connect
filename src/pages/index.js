@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import GoldVoucherMint from "../components/GoldVoucherMint";
+import SovereignAncestryCard from "../components/SovereignAncestryCard"; // 👈 Add import
 
 export default function Storefront() {
   const [wallet, setWallet] = useState("");
@@ -82,6 +83,9 @@ export default function Storefront() {
       <main style={styles.productGrid}>
         {/* On-Chain $3 Gold Voucher Mint Component */}
         <GoldVoucherMint />
+
+        {/* Sovereign Ancestry & EAS Attestation Layer */}
+        <SovereignAncestryCard wallet={wallet} connected={connected} />
 
         {/* Existing Web3 & Stripe Offerings */}
         <div style={styles.productCard}>
