@@ -122,7 +122,12 @@ export default function SovereignAncestryCard({ wallet, connected }) {
         National Archives. Mint immutable proof on Base via Ethereum Attestation Service (EAS) using x402 micro-queries.
       </p>
 
+      <label htmlFor="naraSearchInput" style={{ display: "block", color: "#a3a3a3", fontSize: "0.8rem", marginBottom: "6px" }}>
+        NARA SEARCH RECORD:
+      </label>
       <input
+        id="naraSearchInput"
+        name="searchTerm"
         type="text"
         placeholder="Enter Surname, Tribal Allotment, or Patent ID..."
         value={searchTerm}

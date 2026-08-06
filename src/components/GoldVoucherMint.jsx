@@ -134,10 +134,12 @@ export default function GoldVoucherMint() {
 
       {/* Quantity Selector */}
       <div style={{ marginBottom: "15px" }}>
-        <label style={{ display: "block", color: "#848e9c", fontSize: "0.8rem", marginBottom: "5px" }}>
+        <label htmlFor="voucherQuantity" style={{ display: "block", color: "#848e9c", fontSize: "0.8rem", marginBottom: "5px" }}>
           QUANTITY:
         </label>
         <input
+          id="voucherQuantity"
+          name="quantity"
           type="number"
           min="1"
           max="100"
