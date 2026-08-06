@@ -1,4 +1,5 @@
 require('dotenv').config();
+require('@pm2/io').init();
 const { ethers } = require('ethers');
 const admin = require('firebase-admin');
 const { createDropshipOrder } = require('./cjOrder');
