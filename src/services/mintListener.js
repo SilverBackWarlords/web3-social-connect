@@ -1,5 +1,12 @@
 require('dotenv').config();
-require('@pm2/io').init();
+
+// Enable PM2 Plus APM telemetry with transaction tracing and HTTP tracking
+const io = require('@pm2/io');
+io.init({
+  transactions: true,
+  http: true
+});
+
 const { ethers } = require('ethers');
 const admin = require('firebase-admin');
 const { createDropshipOrder } = require('./cjOrder');
@@ -146,6 +153,11 @@ function startMintListener() {
   // Poll every 6 seconds (Base block time is ~2 seconds)
   setInterval(pollMintEvents, 6000);
   pollMintEvents();
+
+  // PM2 UI Heartbeat Log (Outputs to PM2 Dashboard every 30 seconds)
+  setInterval(() => {
+    console.log(`[${new Date().toISOString()}] 💓 PM2 Heartbeat: Listener active on Base Mainnet | Target: ${CONTRACT_ADDRESS}`);
+  }, 30000);
 
   console.log("🎧 Event listener active (Block Polling Mode). Listening for GoldVoucherMinted events...\n");
   return { provider, contract };
