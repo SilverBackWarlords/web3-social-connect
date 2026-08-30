@@ -17,7 +17,7 @@
         "source": "/api/**",
         "run": {
           "serviceId": "web3-social-connect",
-          "region": "us-central1"
+          "region": "africa-south1"
         }
       },
       {

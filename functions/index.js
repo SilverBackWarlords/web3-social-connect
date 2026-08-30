@@ -1,1 +1,8 @@
-const { onSchedule } = require("firebase-functions/v2/scheduler"); const fetch = require("node-fetch"); const CAMPAIGNS = ["🔱 MASSIVE PRODUCTION SUCCESS: The RCS Sovereign Asset Bridge is LIVE! Execute instant cross-border gold settlements natively on Base and Celo networks: web3-social-connect.web.app", "⛓️ MULTI-CHAIN UNLOCKED: Experience institutional liquidity with our integrated 1inch Robinhood (Chain 4663) and Celo pipelines: web3-social-connect.web.app", "📜 RWA NOTARIZATION LIVE: Our modern EAS Cryptographic Land Notary Explorer is fully operational on the Base Mainnet network layer! Mint your immutable legal deeds completely hands-free: web3-social-connect.web.app"]; exports.scheduledSocialBroadcast = onSchedule({ schedule: "0 8,12,14,20 * * *", timeZone: "UTC", memory: "256MiB" }, async (event) => { const idx = Math.floor(Math.random() * CAMPAIGNS.length); const msg = CAMPAIGNS[idx]; console.log(`📡 [CLOUD-CRON] Index: ${idx}`); try { const res = await fetch("https://api.neynar.com/v2/farcaster/cast", { method: "POST", headers: { "api_key": process.env.NEYNAR_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ signer_uuid: process.env.FARCASTER_SIGNER_UUID, text: msg }) }); console.log("👑 CLOUD-CRON SUCCESS: Handshake verified."); } catch (err) { console.error("❌ Cloud crash:", err.message); } });
+const { onRequest } = require("firebase-functions/v2/https");
+const { setGlobalOptions } = require("firebase-functions/v2");
+const app = require("../server");
+
+// Explicitly define regional alignment for Cloud Run
+setGlobalOptions({ region: "africa-south1" });
+
+exports.api = onRequest(app);

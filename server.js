@@ -458,17 +458,13 @@ app.get('/api/nara', async (req, res) => {
 });
 
 /**
- * Start Express Server
+ * Express Boot / Export Wrapper
+ * Listens on port 3001 locally, but exports directly for Cloud Functions in production
  */
-app.listen(PORT, () => {
-  console.log(`🚀 [MCP-SERVER] Express server running on port ${PORT}`);
-  console.log(`📡 Endpoints available:`);
-  console.log(`   - GET  http://localhost:${PORT}/mcp/config`);
-  console.log(`   - POST http://localhost:${PORT}/mcp/query`);
-  console.log(`   - GET  http://localhost:${PORT}/mcp/settlement`);
-  console.log(`   - GET  http://localhost:${PORT}/mcp/revenue`);
-  console.log(`   - GET  http://localhost:${PORT}/mcp/simulate?txCount=500&avgSize=1200`);
-  console.log(`   - GET  http://localhost:${PORT}/api/nara?q=BIA`);
-});
+if (process.env.NODE_ENV !== 'production' && !process.env.FUNCTION_TARGET) {
+  app.listen(PORT, () => {
+    console.log(`🚀 [MCP-SERVER] Express server running locally on port ${PORT}`);
+  });
+}
 
 module.exports = app;
