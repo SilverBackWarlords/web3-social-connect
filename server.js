@@ -204,7 +204,8 @@ app.get('/', (req, res) => {
       query: "GET|POST /mcp/query",
       settlement: "GET /mcp/settlement",
       revenue: "GET /mcp/revenue",
-      simulate: "GET|POST /mcp/simulate"
+      simulate: "GET|POST /mcp/simulate",
+      nara: "GET /api/nara?q=BIA"
     }
   });
 });
@@ -427,6 +428,36 @@ app.get('/mcp/simulate', handleSimulate);
 app.post('/mcp/simulate', handleSimulate);
 
 /**
+ * 6. NARA Archives API v2 Proxy Endpoint
+ * Relays browser queries to catalog.archives.gov server-to-server to bypass CORS.
+ */
+app.get('/api/nara', async (req, res) => {
+  try {
+    const searchTerm = req.query.q || 'BIA';
+    const naraUrl = `https://catalog.archives.gov/api/v2/records/search?q=${encodeURIComponent(searchTerm)}`;
+
+    const response = await axios.get(naraUrl, {
+      headers: {
+        'User-Agent': 'Web3SocialConnect/1.0',
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'x-api-key': 'mX8KADCImia1mfuo44ci296ycjq4sEen5gHDsQIN'
+      },
+      timeout: 8000
+    });
+
+    return res.json(response.data);
+  } catch (err) {
+    console.error(`⚠️ NARA Proxy Error: ${err.message}`);
+    return res.status(err.response?.status || 500).json({
+      error: 'NARA Gateway Error',
+      message: err.message,
+      details: err.response?.data || null
+    });
+  }
+});
+
+/**
  * Start Express Server
  */
 app.listen(PORT, () => {
@@ -437,6 +468,7 @@ app.listen(PORT, () => {
   console.log(`   - GET  http://localhost:${PORT}/mcp/settlement`);
   console.log(`   - GET  http://localhost:${PORT}/mcp/revenue`);
   console.log(`   - GET  http://localhost:${PORT}/mcp/simulate?txCount=500&avgSize=1200`);
+  console.log(`   - GET  http://localhost:${PORT}/api/nara?q=BIA`);
 });
 
 module.exports = app;
