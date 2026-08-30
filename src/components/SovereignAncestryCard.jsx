@@ -7,7 +7,7 @@ export default function SovereignAncestryCard({ wallet, connected }) {
   const [attestationUid, setAttestationUid] = useState(null);
   const [error, setError] = useState(null);
 
-  // 1. Basic NARA Archive Search
+  // 1. Direct Public NARA Archive Search
   const handleNaraSearch = async () => {
     if (!searchTerm.trim()) return;
     setLoading(true);
@@ -15,11 +15,21 @@ export default function SovereignAncestryCard({ wallet, connected }) {
     setResults(null);
 
     try {
-      // Endpoint routing to your MCP server or Next/Firebase function
-      const res = await fetch(`/api/nara-query?q=${encodeURIComponent(searchTerm)}`);
+      // Queries NARA API v2 directly from the client side
+      const res = await fetch(`https://catalog.archives.gov/api/v2/records/search?q=${encodeURIComponent(searchTerm)}`);
+      
+      const contentType = res.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        const text = await res.text();
+        throw new Error(`NARA API returned non-JSON response (${res.status}): ${text.substring(0, 80)}...`);
+      }
+
       if (!res.ok) throw new Error("Failed to query NARA archives");
       const data = await res.json();
-      setResults(data.records || []);
+      
+      // Parse records array from NARA catalog response shape
+      const records = data.opaResponse?.results?.result || [];
+      setResults(records);
     } catch (err) {
       setError(err.message || "Archival query failed");
     } finally {
@@ -36,7 +46,6 @@ export default function SovereignAncestryCard({ wallet, connected }) {
 
     setLoading(true);
     try {
-      // Step A: Trigger x402 payment header / attestation API endpoint
       const res = await fetch('/api/eas-attest', {
         method: 'POST',
         headers: {
@@ -146,12 +155,16 @@ export default function SovereignAncestryCard({ wallet, connected }) {
           <div style={{ fontSize: "0.8rem", color: "#39ff14", marginBottom: "10px" }}>
             ✓ FOUND {results.length} MATCHING ARCHIVAL RECORDS
           </div>
-          {results.slice(0, 2).map((rec, i) => (
+          {results.slice(0, 5).map((rec, i) => (
             <div key={i} style={{ background: "#05070a", padding: "10px", borderRadius: "4px", marginBottom: "8px" }}>
-              <div style={{ fontSize: "0.85rem", color: "#00f0ff", fontWeight: "bold" }}>{rec.title || "Archival Record"}</div>
-              <div style={{ fontSize: "0.75rem", color: "#848e9c" }}>ID: {rec.naId || "NARA-RG75"}</div>
+              <div style={{ fontSize: "0.85rem", color: "#00f0ff", fontWeight: "bold" }}>
+                {rec.title || rec.description?.item?.title || "Archival Record"}
+              </div>
+              <div style={{ fontSize: "0.75rem", color: "#848e9c" }}>
+                ID: {rec.naId || rec.naid || "NARA-RG75"}
+              </div>
               <button
-                onClick={() => handleMintAttestation(rec.naId)}
+                onClick={() => handleMintAttestation(rec.naId || rec.naid)}
                 style={{
                   marginTop: "8px",
                   background: "transparent",
