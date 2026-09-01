@@ -29,6 +29,7 @@
     "@ethereum-attestation-service/eas-sdk": "^2.9.1",
     "@farcaster/miniapp-sdk": "^0.2.0",
     "@graphprotocol/graph-ts": "^0.38.2",
+    "@paypal/react-paypal-js": "^10.4.0",
     "@pinata/sdk": "^2.1.0",
     "@pm2/io": "^6.1.0",
     "@thirdweb-dev/react": "^4.9.4",

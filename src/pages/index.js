@@ -1,127 +1,97 @@
-import React, { useState, useEffect } from "react";
-import GoldVoucherMint from "../components/GoldVoucherMint";
-import SovereignAncestryCard from "../components/SovereignAncestryCard"; // 👈 Add import
+import React, { useState } from "react";
+import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
 
-export default function Storefront() {
-  const [wallet, setWallet] = useState("");
-  const [connected, setConnected] = useState(false);
-  const [userTier, setUserTier] = useState("FREE");
-  const [isMobile, setIsMobile] = useState(false);
+export default function HomePage() {
+  const [activeTab, setActiveTab] = useState("store"); // 'store' or 'web3'
+  const [selectedProduct, setSelectedProduct] = useState({
+    name: "Binaural Bluetooth Headset (Black)",
+    price: "13.84",
+    sku: "EARBUD-BINAURAL-01",
+  });
 
-  const corporateDuns = "064164611";
-
-  const conn = async () => {
-    if (typeof window === "undefined") return;
-    
-    try {
-      const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
-      const projectId = process.env.GATSBY_WALLETCONNECT_PROJECT_ID || "238b7437112477a1f45a04849451fd1b";
-      
-      const provider = await EthereumProvider.init({
-        projectId: projectId,
-        chains: [8453, 42220],
-        showQrModal: true,
-        qrModalOptions: { themeMode: "dark" },
-        metadata: {
-          name: "RCS Real-World Asset Portal",
-          description: "Web3 Social Connect Gateway",
-          url: "https://web3-social-connect.web.app",
-          icons: ["https://web3-social-connect.web.app/favicon.ico"]
-        }
-      });
-      await provider.connect();
-      const accts = await provider.request({ method: "eth_accounts" });
-      if (accts && accts.length > 0) { handleWalletSetup(accts[0]); }
-    } catch (err) { console.error("Handshake dismissed:", err); }
-  };
-
-  const handleWalletSetup = async (cleanAddr) => {
-    if (typeof window === "undefined") return;
-    setWallet(cleanAddr); setConnected(true);
-    localStorage.setItem("saved_node_wallet", cleanAddr);
-    
-    try {
-      const { db } = await import("../firebase.js");
-      const { doc, getDoc } = await import("firebase/firestore");
-      const uDoc = await getDoc(doc(db, "users", cleanAddr.toLowerCase()));
-      if (uDoc.exists()) { setUserTier(uDoc.data().nodeStatus || "FREE"); }
-    } catch(e) { setUserTier("FREE"); }
-  };
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    setIsMobile(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 768);
-    const saved = localStorage.getItem("saved_node_wallet");
-    if (saved) { handleWalletSetup(saved); }
-  }, []);
-
-  const styles = {
-    container: { background: "#05070a", color: "#ffffff", minHeight: "100vh", fontFamily: "monospace", padding: "40px 20px", width: "100%", maxWidth: "600px", margin: "0 auto", boxSizing: "border-box" },
-    header: { textAlign: "center", borderBottom: "2px solid #d4af37", paddingBottom: "30px", marginBottom: "40px" },
-    goldTitle: { color: "#d4af37", margin: "0 0 10px 0", fontSize: "1.75rem", letterSpacing: "1px", fontWeight: "bold" },
-    btnPrimary: { background: "linear-gradient(45deg, #d4af37, #f3e5ab)", color: "#03060f", border: "none", padding: "14px 28px", fontWeight: "bold", cursor: "pointer", borderRadius: "4px", fontSize: "1rem", width: "100%", marginTop: "15px" },
-    productGrid: { display: "flex", flexDirection: "column", gap: "24px", marginTop: "30px" },
-    productCard: { background: "#0e121a", border: "1px solid #1e2530", padding: "24px", borderRadius: "8px", boxSizing: "border-box", textAlign: "left" },
-    productTitle: { color: "#00f0ff", margin: "0 0 8px 0", fontSize: "1.2rem", fontWeight: "bold" },
-    productPrice: { color: "#39ff14", fontSize: "1.3rem", fontWeight: "bold", margin: "5px 0 15px 0" },
-    productDesc: { color: "#f1f5f9", fontSize: "0.9rem", lineHeight: "1.5", margin: "0 0 20px 0" },
-    checkoutBtn: { display: "block", width: "100%", padding: "12px", background: "rgba(255,255,255,0.03)", border: "1px solid #00f0ff", color: "#00f0ff", fontWeight: "bold", cursor: "pointer", borderRadius: "4px", textAlign: "center", textDecoration: "none", fontSize: "0.95rem" }
-  };
+  // Product Catalog (Easily expandable via CJ Dropshipping API later)
+  const catalog = [
+    { id: 1, name: "Binaural Bluetooth Headset (Black)", price: "13.84", category: "Audio" },
+    { id: 2, name: "Sentinel Access Node", price: "25.00", category: "Access Pass" },
+    { id: 3, name: "Sovereign Digital Blueprint", price: "49.00", category: "Architecture" },
+    { id: 4, name: "Fleet Command Pass", price: "100.00", category: "Clearance" },
+  ];
 
   return (
-    <div style={styles.container}>
-      <header style={styles.header}>
-        <h1 style={styles.goldTitle}>🔱 RCS DISTRIBUTION & RETAIL</h1>
-        <p style={{ color: "#848e9c", margin: "5px 0", fontSize: "0.85rem" }}>DUNS: {corporateDuns}</p>
-        {connected ? (
-          <p style={{ color: "#03a66d", fontSize: "0.85rem", margin: "10px 0 0 0" }}>● LINKED NODE: {wallet.substring(0,6)}...{wallet.substring(wallet.length-4)} (Tier: {userTier})</p>
-        ) : (
-          <button onClick={conn} style={styles.btnPrimary}>🔌 LINK SOVEREIGN ID TO ENTER STORE</button>
+    <PayPalScriptProvider options={{ "client-id": process.env.GATSBY_PAYPAL_CLIENT_ID || "test" }}>
+      <main style={{ maxWidth: "800px", margin: "0 auto", padding: "20px", fontFamily: "monospace", color: "#e0e0e0", backgroundColor: "#0d0d0d" }}>
+        
+        {/* Navigation Tabs */}
+        <div style={{ display: "flex", gap: "10px", marginBottom: "20px" }}>
+          <button 
+            onClick={() => setActiveTab("store")}
+            style={{ flex: 1, padding: "12px", background: activeTab === "store" ? "#00f0ff" : "#1a1a1a", color: activeTab === "store" ? "#000" : "#fff", border: "none", cursor: "pointer", fontWeight: "bold" }}>
+            🎧 HARDWARE & GEAR STORE
+          </button>
+          <button 
+            onClick={() => setActiveTab("web3")}
+            style={{ flex: 1, padding: "12px", background: activeTab === "web3" ? "#00f0ff" : "#1a1a1a", color: activeTab === "web3" ? "#000" : "#fff", border: "none", cursor: "pointer", fontWeight: "bold" }}>
+            📜 SOVEREIGN WEB3 PORTAL
+          </button>
+        </div>
+
+        {/* Tab 1: E-Commerce Storefront */}
+        {activeTab === "store" && (
+          <section>
+            <h2>Product Catalog</h2>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px", marginBottom: "20px" }}>
+              {catalog.map((item) => (
+                <div key={item.id} style={{ border: "1px solid #333", padding: "15px", background: "#141414" }}>
+                  <h3>{item.name}</h3>
+                  <p style={{ color: "#00f0ff", fontSize: "1.2rem" }}>${item.price} USD</p>
+                  <button 
+                    onClick={() => setSelectedProduct(item)}
+                    style={{ padding: "8px 12px", background: "#333", color: "#fff", border: "1px solid #00f0ff", cursor: "pointer" }}>
+                    Select Item
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {/* Dynamic Universal Checkout Card */}
+            <div style={{ border: "2px solid #00f0ff", padding: "20px", background: "#1a1a1a" }}>
+              <h3>Checkout Summary</h3>
+              <p>Item: <strong>{selectedProduct.name}</strong></p>
+              <p>Total: <strong>${selectedProduct.price} USD</strong></p>
+              
+              <PayPalButtons
+                style={{ layout: "vertical" }}
+                createOrder={(data, actions) => {
+                  return actions.order.create({
+                    purchase_units: [{
+                      description: selectedProduct.name,
+                      amount: { value: selectedProduct.price }
+                    }]
+                  });
+                }}
+                onApprove={(data, actions) => {
+                  return actions.order.capture().then((details) => {
+                    alert(`Transaction completed by ${details.payer.name.given_name}`);
+                  });
+                }}
+              />
+            </div>
+          </section>
         )}
-      </header>
 
-      <main style={styles.productGrid}>
-        {/* On-Chain $3 Gold Voucher Mint Component */}
-        <GoldVoucherMint />
+        {/* Tab 2: Web3 Portal & NARA Search */}
+        {activeTab === "web3" && (
+          <section style={{ border: "1px solid #333", padding: "20px", background: "#141414" }}>
+            <h2>NARA Ancestral & Land Attestations</h2>
+            <p>Search archives and mint on-chain proofs via Ethereum Attestation Service (EAS).</p>
+            <input type="text" placeholder="Enter Surname or Patent ID..." style={{ width: "100%", padding: "10px", marginBottom: "10px" }} />
+            <button style={{ padding: "10px 20px", background: "#00f0ff", color: "#000", border: "none", cursor: "pointer", fontWeight: "bold" }}>
+              SEARCH ARCHIVES
+            </button>
+          </section>
+        )}
 
-        {/* Sovereign Ancestry & EAS Attestation Layer */}
-        <SovereignAncestryCard wallet={wallet} connected={connected} />
-
-        {/* Existing Web3 & Stripe Offerings */}
-        <div style={styles.productCard}>
-          <h3 style={styles.productTitle}>⚡ SENTINEL INITIALIZATION CORE</h3>
-          <div style={styles.productPrice}>$25.00 USD</div>
-          <p style={styles.productDesc}>Deploy your foundational system access nodes. Includes baseline network connection arrays and complete operational configuration manifests.</p>
-          <a href="https://buy.stripe.com/00wfZgejLguuh1f2Wh8g006" target="_blank" rel="noopener noreferrer" style={styles.checkoutBtn}>🛒 PURCHASE SENTINEL TIER</a>
-        </div>
-
-        <div style={styles.productCard}>
-          <h3 style={styles.productTitle}>💿 SOVEREIGN DIGITAL BLUEPRINT</h3>
-          <div style={styles.productPrice}>$49.00 USD</div>
-          <p style={styles.productDesc}>Unlock complete operational architecture layouts. Granted instant document clearances for real-world asset distribution matrices.</p>
-          <a href="https://buy.stripe.com/bJe8wOb7z0vwh1faoJ8g005" target="_blank" rel="noopener noreferrer" style={styles.checkoutBtn}>🛒 PURCHASE BLUEPRINT TIER</a>
-        </div>
-
-        <div style={styles.productCard}>
-          <h3 style={{ ...styles.productTitle, color: "#d4af37" }}>👑 DETROIT FLEET COMMAND PASS</h3>
-          <div style={styles.productPrice}>$100.00 USD</div>
-          <p style={styles.productDesc}>Maximum tier enterprise sovereignty alignment. Maximizes tokenization loops, activates automated data streams, and unlocks complete asset vaults.</p>
-          <a href="https://buy.stripe.com/bJe00idfHdiieT740l8g004" target="_blank" rel="noopener noreferrer" style={{ ...styles.checkoutBtn, border: "1px solid #d4af37", color: "#d4af37", background: "rgba(212,175,55,0.05)" }}>🛒 MINT COMMAND CLEARANCE</a>
-        </div>
       </main>
-
-      <footer style={{ textAlign: "center", marginTop: "60px", color: "#484f59", fontSize: "0.75rem", letterSpacing: "0.5px" }}>
-        RCS LLC SECURITY NETWORK CORE • ALL CHANNELS ENCRYPTED
-      </footer>
-    </div>
-  );
-}
-
-export function Head() {
-  return (
-    <>
-      <title>🔱 RCS DISTRIBUTION & RETAIL</title>
-      <meta name="base:app_id" content="6a6ac65f2c28265d67616cc3" />
-    </>
+    </PayPalScriptProvider>
   );
 }
