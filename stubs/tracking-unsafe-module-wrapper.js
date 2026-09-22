@@ -1,0 +1,1 @@
+export default (mod) => mod; export const trackUnsafeModuleUse = () => {}; module.exports = (mod) => mod; module.exports.trackUnsafeModuleUse = () => {};

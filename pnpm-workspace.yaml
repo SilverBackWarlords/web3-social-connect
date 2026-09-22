@@ -1,0 +1,23 @@
+allowBuilds:
+  '@firebase/util': true
+  '@parcel/watcher': true
+  '@reown/appkit': true
+  '@stripe/cli': true
+  bufferutil: true
+  core-js: true
+  core-js-pure: true
+  cpu-features: true
+  es5-ext: false
+  gatsby: false
+  gatsby-cli: false
+  keccak: false
+  lmdb: false
+  msgpackr-extract: false
+  protobufjs: false
+  re2: false
+  secp256k1: false
+  sharp: false
+  ssh2: false
+  utf-8-validate: false
+overrides:
+  babel-eslint: "-"
