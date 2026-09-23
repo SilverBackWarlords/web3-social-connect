@@ -10,34 +10,146 @@ import {
   BigInt,
 } from "@graphprotocol/graph-ts";
 
-export class Transfer extends ethereum.Event {
-  get params(): Transfer__Params {
-    return new Transfer__Params(this);
+export class HandshakeClaimed extends ethereum.Event {
+  get params(): HandshakeClaimed__Params {
+    return new HandshakeClaimed__Params(this);
   }
 }
 
-export class Transfer__Params {
-  _event: Transfer;
+export class HandshakeClaimed__Params {
+  _event: HandshakeClaimed;
 
-  constructor(event: Transfer) {
+  constructor(event: HandshakeClaimed) {
     this._event = event;
   }
 
-  get from(): Address {
+  get supporter(): Address {
     return this._event.parameters[0].value.toAddress();
   }
 
-  get to(): Address {
-    return this._event.parameters[1].value.toAddress();
-  }
-
-  get value(): BigInt {
-    return this._event.parameters[2].value.toBigInt();
+  get timestamp(): BigInt {
+    return this._event.parameters[1].value.toBigInt();
   }
 }
 
 export class SovereignIndex extends ethereum.SmartContract {
   static bind(address: Address): SovereignIndex {
     return new SovereignIndex("SovereignIndex", address);
+  }
+
+  isSupporter(param0: Address): boolean {
+    let result = super.call("isSupporter", "isSupporter(address):(bool)", [
+      ethereum.Value.fromAddress(param0),
+    ]);
+
+    return result[0].toBoolean();
+  }
+
+  try_isSupporter(param0: Address): ethereum.CallResult<boolean> {
+    let result = super.tryCall("isSupporter", "isSupporter(address):(bool)", [
+      ethereum.Value.fromAddress(param0),
+    ]);
+    if (result.reverted) {
+      return new ethereum.CallResult();
+    }
+    let value = result.value;
+    return ethereum.CallResult.fromValue(value[0].toBoolean());
+  }
+
+  name(): string {
+    let result = super.call("name", "name():(string)", []);
+
+    return result[0].toString();
+  }
+
+  try_name(): ethereum.CallResult<string> {
+    let result = super.tryCall("name", "name():(string)", []);
+    if (result.reverted) {
+      return new ethereum.CallResult();
+    }
+    let value = result.value;
+    return ethereum.CallResult.fromValue(value[0].toString());
+  }
+
+  owner(): Address {
+    let result = super.call("owner", "owner():(address)", []);
+
+    return result[0].toAddress();
+  }
+
+  try_owner(): ethereum.CallResult<Address> {
+    let result = super.tryCall("owner", "owner():(address)", []);
+    if (result.reverted) {
+      return new ethereum.CallResult();
+    }
+    let value = result.value;
+    return ethereum.CallResult.fromValue(value[0].toAddress());
+  }
+
+  symbol(): string {
+    let result = super.call("symbol", "symbol():(string)", []);
+
+    return result[0].toString();
+  }
+
+  try_symbol(): ethereum.CallResult<string> {
+    let result = super.tryCall("symbol", "symbol():(string)", []);
+    if (result.reverted) {
+      return new ethereum.CallResult();
+    }
+    let value = result.value;
+    return ethereum.CallResult.fromValue(value[0].toString());
+  }
+}
+
+export class ConstructorCall extends ethereum.Call {
+  get inputs(): ConstructorCall__Inputs {
+    return new ConstructorCall__Inputs(this);
+  }
+
+  get outputs(): ConstructorCall__Outputs {
+    return new ConstructorCall__Outputs(this);
+  }
+}
+
+export class ConstructorCall__Inputs {
+  _call: ConstructorCall;
+
+  constructor(call: ConstructorCall) {
+    this._call = call;
+  }
+}
+
+export class ConstructorCall__Outputs {
+  _call: ConstructorCall;
+
+  constructor(call: ConstructorCall) {
+    this._call = call;
+  }
+}
+
+export class ClaimHandshakeCall extends ethereum.Call {
+  get inputs(): ClaimHandshakeCall__Inputs {
+    return new ClaimHandshakeCall__Inputs(this);
+  }
+
+  get outputs(): ClaimHandshakeCall__Outputs {
+    return new ClaimHandshakeCall__Outputs(this);
+  }
+}
+
+export class ClaimHandshakeCall__Inputs {
+  _call: ClaimHandshakeCall;
+
+  constructor(call: ClaimHandshakeCall) {
+    this._call = call;
+  }
+}
+
+export class ClaimHandshakeCall__Outputs {
+  _call: ClaimHandshakeCall;
+
+  constructor(call: ClaimHandshakeCall) {
+    this._call = call;
   }
 }

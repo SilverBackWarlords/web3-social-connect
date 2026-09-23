@@ -4,7 +4,7 @@ schema:
 dataSources:
   - kind: ethereum
     name: SovereignIndex
-    network: base-sepolia
+    network: base
     source:
       address: "0x53AE41B0E48A33eDf13e01b7136025f744c973e3"
       abi: SovereignIndex
@@ -14,11 +14,11 @@ dataSources:
       apiVersion: 0.0.6
       language: wasm/assemblyscript
       entities:
-        - AttestationApproved
+        - HandshakeClaimed
       abis:
         - name: SovereignIndex
           file: ./abis/SovereignIndex.json
       eventHandlers:
-        - event: Transfer(indexed address,indexed address,uint256)
-          handler: handleTransfer
+        - event: HandshakeClaimed(indexed address,uint256)
+          handler: handleHandshakeClaimed
       file: ./src/mapping.ts

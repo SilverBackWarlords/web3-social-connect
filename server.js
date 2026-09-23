@@ -12,22 +12,35 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-// 💳 Initialize Stripe (Safe initialization with fallback to prevent startup crashes)
+// 🔵 Base Mainnet Token Registry (Single Global Declaration)
+const BASE_TOKEN_ADDRESSES = {
+  ETH: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  WETH: "0x4200000000000000000000000000000000000006",
+  USDC: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  DAI: "0x50c5725949A6F0c72E6C4a641F24049A917DB0Cb"
+};
+
+// 🛰️ 2026 Model Context Protocol (MCP) Standard Server Parameters
+const SCHEMA_PATH = path.join(__dirname, 'sovereign-rwa-index', 'build', 'schema.graphql');
+const SETTLEMENT_YAML_PATH = path.join(__dirname, 'prime_settlement.yaml');
+const CONTRACT_ADDRESS = "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A";
+const CORPORATE_DUNS = "064164611";
+
+// 💳 Initialize Stripe (Safe initialization with fallback)
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY || 'sk_test_placeholder_missing_key';
 if (!process.env.STRIPE_SECRET_KEY) {
   console.warn("⚠️ [STRIPE] STRIPE_SECRET_KEY is missing from environment variables. Using placeholder.");
 }
 const stripe = new Stripe(stripeSecretKey);
 
-// Map frontend product identifiers to your .env price IDs
+// Map frontend product identifiers to .env price IDs
 const PRICE_MAP = {
-  'fleet-node': process.env.STRIPE_FLEET_NODE_PRICE_ID,                  // $100.00
+  'fleet-node': process.env.STRIPE_FLEET_NODE_PRICE_ID,               // $100.00
   'digital-blueprint': process.env.STRIPE_DIGITAL_BLUEPRINT_PRICE_ID, // $49.00
-  'sentinel-init': process.env.STRIPE_SENTINEL_INIT_PRICE_ID             // $25.00
+  'sentinel-init': process.env.STRIPE_SENTINEL_INIT_PRICE_ID          // $25.00
 };
 
-// ⚠️ IMPORTANT: Webhook handler must be defined BEFORE global body parsers 
-// to ensure it receives the raw unparsed request buffer for signature verification.
+// ⚠️ IMPORTANT: Webhook handler MUST be defined BEFORE global body parsers
 app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
   const sig = req.headers['stripe-signature'];
   let event;
@@ -43,22 +56,20 @@ app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async
     return res.status(400).send(`Webhook Error: ${err.message}`);
   }
 
-  // Handle successful payments
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object;
     console.log(`✅ Payment successful for Session ID: ${session.id}`);
-    // TODO: Add your fulfillment logic here (e.g., granting digital access, logging fulfillment)
   }
 
   res.json({ received: true });
 });
 
-// Global Body Parsers (MUST be declared BEFORE standard API POST routes like checkout)
+// Global Body Parsers
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.text({ type: ['application/graphql', 'text/plain'] }));
 
-// 💳 Stripe Checkout Session Endpoint (Placed safely below global body parsers)
+// 💳 Stripe Checkout Session Endpoint
 app.post('/api/create-checkout-session', async (req, res) => {
   try {
     const { productKey } = req.body;
@@ -82,36 +93,119 @@ app.post('/api/create-checkout-session', async (req, res) => {
   }
 });
 
-// 🛰️ 2026 Model Context Protocol (MCP) Standard Server Framework Configuration
-const SCHEMA_PATH = path.join(__dirname, 'sovereign-rwa-index', 'build', 'schema.graphql');
-const SETTLEMENT_YAML_PATH = path.join(__dirname, 'prime_settlement.yaml');
-const CONTRACT_ADDRESS = "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A";
-const CORPORATE_DUNS = "064164611";
+// 🔍 Etherscan V2 & Base RPC Onchain Endpoint
+app.post('/api/etherscan/query', async (req, res) => {
+  const { chainId = 1, module = 'account', action = 'balance', address, contractaddress, extraParams = {} } = req.body;
+  const apiKey = process.env.ETHERSCAN_API_KEY;
 
-// Common Token addresses on Base Mainnet (Chain ID 8453)
-const BASE_TOKEN_ADDRESSES = {
-  ETH: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-  WETH: "0x4200000000000000000000000000000000000006",
-  USDC: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-  DAI: "0x50c5725949A6F0c72E6C4a641F24049A917DB0Cb"
-};
+  if (!address) {
+    return res.status(400).json({ error: "Missing required parameter: address" });
+  }
+
+  // 🔵 Base Mainnet (Chain ID 8453) - Native RPC Handling
+  if (Number(chainId) === 8453) {
+    // 1. Native ETH Balance
+    if (module === 'account' && action === 'balance') {
+      try {
+        const rpcRes = await axios.post('https://mainnet.base.org', {
+          jsonrpc: "2.0",
+          method: "eth_getBalance",
+          params: [address, "latest"],
+          id: 1
+        });
+
+        const rawHex = rpcRes.data?.result || "0x0";
+        const weiBalance = BigInt(rawHex).toString();
+        const ethFormatted = (Number(BigInt(rawHex)) / 1e18).toFixed(6);
+
+        return res.json({
+          status: "1",
+          message: "OK (via Native Base RPC)",
+          result: weiBalance,
+          eth: ethFormatted
+        });
+      } catch (err) {
+        return res.status(500).json({ error: "Base RPC Query Failed", details: err.message });
+      }
+    }
+
+    // 2. Native ERC-20 Token Balance (USDC / Custom)
+    if (module === 'account' && action === 'tokenbalance') {
+      const targetContract = contractaddress || (extraParams?.symbol ? BASE_TOKEN_ADDRESSES[extraParams.symbol.toUpperCase()] : BASE_TOKEN_ADDRESSES.USDC);
+
+      if (!targetContract) {
+        return res.status(400).json({ error: "Missing contractaddress or supported token symbol" });
+      }
+
+      try {
+        const cleanAddr = address.toLowerCase().replace('0x', '').padStart(64, '0');
+        const dataHex = `0x70a08231${cleanAddr}`;
+
+        const rpcRes = await axios.post('https://mainnet.base.org', {
+          jsonrpc: "2.0",
+          method: "eth_call",
+          params: [{ to: targetContract, data: dataHex }, "latest"],
+          id: 1
+        });
+
+        const rawHex = rpcRes.data?.result || "0x0";
+        const rawUnits = BigInt(rawHex === "0x" ? "0x0" : rawHex).toString();
+        const formattedUnits = (Number(rawUnits) / 1e6).toFixed(2);
+
+        return res.json({
+          status: "1",
+          message: "OK (via Native Base ERC-20 RPC)",
+          contractAddress: targetContract,
+          result: rawUnits,
+          formatted: formattedUnits
+        });
+      } catch (err) {
+        return res.status(500).json({ error: "Base ERC-20 RPC Query Failed", details: err.message });
+      }
+    }
+
+    return res.status(400).json({ 
+      error: "Unsupported Base action", 
+      message: "Base mainnet queries are handled via Native RPC. Supported actions: 'balance', 'tokenbalance'." 
+    });
+  }
+
+  // 🟡 Ethereum Mainnet (Chain ID 1) - Etherscan V2 Gateway
+  if (!apiKey) {
+    return res.status(500).json({ error: "ETHERSCAN_API_KEY missing from environment" });
+  }
+
+  try {
+    const queryParams = new URLSearchParams({
+      chainid: String(chainId),
+      module,
+      action,
+      address,
+      ...(contractaddress ? { contractaddress } : {}),
+      apikey: apiKey,
+      ...extraParams
+    });
+
+    const response = await axios.get(`https://api.etherscan.io/v2/api?${queryParams.toString()}`);
+    return res.json(response.data);
+  } catch (err) {
+    return res.status(500).json({ error: "Etherscan V2 API Query Failed", details: err.message });
+  }
+});
 
 /**
- * Unified Payment Verification Middleware
- * Accepts x402 headers (X-Payment-Proof), EIP-712 Base64 signatures (payment-signature), or Bearer Tokens
+ * Unified Payment Verification Middleware (x402 / EIP-712 / Bearer)
  */
 const verifyPaymentOrProof = (req, res, next) => {
   const paymentProof = req.headers['x-payment-proof'] || req.headers['x-402-proof'];
   const paymentSig = req.headers['payment-signature'];
   const authHeader = req.headers['authorization'];
 
-  // 1. Static / Dev Proof Bypass
   if (paymentProof === 'valid_dev_proof' || (paymentProof && String(paymentProof).trim().length > 0)) {
     req.paymentVerified = true;
     return next();
   }
 
-  // 2. Base64 EIP-712 / EIP-3009 Payment Signature Check
   if (paymentSig) {
     try {
       const decoded = JSON.parse(Buffer.from(paymentSig, 'base64').toString('utf8'));
@@ -125,13 +219,11 @@ const verifyPaymentOrProof = (req, res, next) => {
     }
   }
 
-  // 3. Fallback Authorization Header Check
   if (authHeader && String(authHeader).trim().length > 0) {
     req.paymentVerified = true;
     return next();
   }
 
-  // 4. Payment Required Response (x402 Protocol)
   res.setHeader('WWW-Authenticate', `x402 asset="USDC", price="0.10", network="base-mainnet", chainId=8453, recipient="${CONTRACT_ADDRESS}"`);
   res.setHeader('X-Payment-Required', 'true');
 
@@ -278,7 +370,7 @@ const mcpServerConfig = {
 
 function processMcpQuery(command = "") {
   const query = command.toLowerCase();
-  
+
   if (query.includes("schema") || query.includes("subgraph")) {
     if (fs.existsSync(SCHEMA_PATH)) {
       const schema = fs.readFileSync(SCHEMA_PATH, 'utf8');
@@ -293,7 +385,7 @@ function processMcpQuery(command = "") {
       error: "⚠️ Context Alert: Subgraph schema file not found on disk tracks."
     };
   }
-  
+
   if (query.includes("contract") || query.includes("gold")) {
     return {
       type: "contract",
@@ -303,7 +395,7 @@ function processMcpQuery(command = "") {
       message: `🔱 BASE MAINNET LEDGER COORDINATES:\nTarget Smart Contract Address: ${CONTRACT_ADDRESS}\nVerified Corporate DUNS Layer: ${CORPORATE_DUNS}\nStatus: Active EVM Multi-Token Node.`
     };
   }
-  
+
   return {
     type: "info",
     availableTools: ["query schema", "verify contract parameters"],
@@ -324,6 +416,7 @@ app.get('/', (req, res) => {
       settlement: "GET|POST /mcp/settlement",
       revenue: "GET /mcp/revenue",
       simulate: "GET|POST /mcp/simulate",
+      etherscanQuery: "POST /api/etherscan/query",
       nara: "GET /api/nara?q=BIA",
       cjProducts: "GET /api/cj/products?keyword=gadgets",
       verifyWallet: "POST /api/web3/verify-wallet",
@@ -354,7 +447,6 @@ const handleQuery = async (req, res) => {
   const command = queryObj.command || queryObj.q || bodyObj.command || bodyObj.q || "";
   const combinedText = (gqlQuery + " " + command).toLowerCase();
 
-  // Enforce payment verification for schema/subgraph/attestation queries
   if (combinedText.includes("schema") || combinedText.includes("subgraph") || combinedText.includes("attestation")) {
     const paymentProof = req.headers['x-payment-proof'] || req.headers['x-402-proof'] || req.headers['payment-signature'] || req.headers['authorization'];
     if (!paymentProof || String(paymentProof).trim().length === 0) {
@@ -497,7 +589,7 @@ const handleSimulate = (req, res) => {
   const totalFees = totalVolume * 0.0030;
   const realEstateReserve = totalFees * 0.70;
 
-  res.json({
+  return res.json({
     simulator: "UNLOCKED ADVANCED FEE ACCUMULATION SIMULATOR",
     inputs: { simulatedSwapsPerDay: txCount, avgSize: avgSize },
     projections: {
@@ -509,10 +601,14 @@ const handleSimulate = (req, res) => {
         projectedYearlyLandBuyingPower: realEstateReserve * 365
       }
     },
-status: "Calculus matches prime_settlement.yaml baseline triggers."
-          }); // ✅ Fixed with a closing parenthesis and semicolon
-        };
+    status: "Calculus matches prime_settlement.yaml baseline triggers."
+  });
+};
 
+app.get('/mcp/simulate', handleSimulate);
+app.post('/mcp/simulate', handleSimulate);
+
+// 8. Integration Proxies
 app.get('/api/nara', async (req, res) => {
   try {
     const searchTerm = req.query.q || 'BIA';
@@ -538,7 +634,6 @@ app.get('/api/nara', async (req, res) => {
   }
 });
 
-// 📦 CJ Dropshipping Inventory & Product Proxy
 app.get('/api/cj/products', async (req, res) => {
   const keyword = req.query.keyword || req.query.q || 'gadgets';
   const page = req.query.page || 1;
@@ -558,7 +653,6 @@ app.get('/api/cj/products', async (req, res) => {
     return res.json(response.data);
   } catch (err) {
     console.error(`⚠️ CJ Dropshipping Gateway Error: ${err.message}`);
-    // Graceful mock fallback using the keyword safely
     return res.json({
       code: 200,
       result: true,
@@ -574,7 +668,6 @@ app.get('/api/cj/products', async (req, res) => {
   }
 });
 
-// ⛓️ Web3 Wallet Verification & Base Mainnet Lookup Proxy
 app.post('/api/web3/verify-wallet', async (req, res) => {
   try {
     const { address, signature, message } = req.body;
@@ -593,9 +686,6 @@ app.post('/api/web3/verify-wallet', async (req, res) => {
     return res.status(500).json({ error: err.message });
   }
 });
-
-app.get('/mcp/simulate', handleSimulate);
-app.post('/mcp/simulate', handleSimulate);
 
 // Boot Server
 if (process.env.NODE_ENV !== 'production' && !process.env.FUNCTION_TARGET) {

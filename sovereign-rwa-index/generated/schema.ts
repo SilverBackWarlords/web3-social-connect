@@ -12,7 +12,7 @@ import {
   Int8,
 } from "@graphprotocol/graph-ts";
 
-export class AttestationApproved extends Entity {
+export class HandshakeClaimed extends Entity {
   constructor(id: string) {
     super();
     this.set("id", Value.fromString(id));
@@ -20,25 +20,25 @@ export class AttestationApproved extends Entity {
 
   save(): void {
     let id = this.get("id");
-    assert(id != null, "Cannot save AttestationApproved entity without an ID");
+    assert(id != null, "Cannot save HandshakeClaimed entity without an ID");
     if (id) {
       assert(
         id.kind == ValueKind.STRING,
-        `Entities of type AttestationApproved must have an ID of type String but the id '${id.displayData()}' is of type ${id.displayKind()}`,
+        `Entities of type HandshakeClaimed must have an ID of type String but the id '${id.displayData()}' is of type ${id.displayKind()}`,
       );
-      store.set("AttestationApproved", id.toString(), this);
+      store.set("HandshakeClaimed", id.toString(), this);
     }
   }
 
-  static loadInBlock(id: string): AttestationApproved | null {
-    return changetype<AttestationApproved | null>(
-      store.get_in_block("AttestationApproved", id),
+  static loadInBlock(id: string): HandshakeClaimed | null {
+    return changetype<HandshakeClaimed | null>(
+      store.get_in_block("HandshakeClaimed", id),
     );
   }
 
-  static load(id: string): AttestationApproved | null {
-    return changetype<AttestationApproved | null>(
-      store.get("AttestationApproved", id),
+  static load(id: string): HandshakeClaimed | null {
+    return changetype<HandshakeClaimed | null>(
+      store.get("HandshakeClaimed", id),
     );
   }
 
@@ -55,8 +55,8 @@ export class AttestationApproved extends Entity {
     this.set("id", Value.fromString(value));
   }
 
-  get recipient(): Bytes {
-    let value = this.get("recipient");
+  get supporter(): Bytes {
+    let value = this.get("supporter");
     if (!value || value.kind == ValueKind.NULL) {
       throw new Error("Cannot return null for a required field.");
     } else {
@@ -64,25 +64,69 @@ export class AttestationApproved extends Entity {
     }
   }
 
-  set recipient(value: Bytes) {
-    this.set("recipient", Value.fromBytes(value));
+  set supporter(value: Bytes) {
+    this.set("supporter", Value.fromBytes(value));
   }
 
-  get signer(): Bytes {
-    let value = this.get("signer");
+  get eventTimestamp(): BigInt {
+    let value = this.get("eventTimestamp");
     if (!value || value.kind == ValueKind.NULL) {
       throw new Error("Cannot return null for a required field.");
     } else {
-      return value.toBytes();
+      return value.toBigInt();
     }
   }
 
-  set signer(value: Bytes) {
-    this.set("signer", Value.fromBytes(value));
+  set eventTimestamp(value: BigInt) {
+    this.set("eventTimestamp", Value.fromBigInt(value));
   }
 
-  get metadataJSON(): string {
-    let value = this.get("metadataJSON");
+  get blockTimestamp(): BigInt {
+    let value = this.get("blockTimestamp");
+    if (!value || value.kind == ValueKind.NULL) {
+      throw new Error("Cannot return null for a required field.");
+    } else {
+      return value.toBigInt();
+    }
+  }
+
+  set blockTimestamp(value: BigInt) {
+    this.set("blockTimestamp", Value.fromBigInt(value));
+  }
+}
+
+export class OneInchSwapExecuted extends Entity {
+  constructor(id: string) {
+    super();
+    this.set("id", Value.fromString(id));
+  }
+
+  save(): void {
+    let id = this.get("id");
+    assert(id != null, "Cannot save OneInchSwapExecuted entity without an ID");
+    if (id) {
+      assert(
+        id.kind == ValueKind.STRING,
+        `Entities of type OneInchSwapExecuted must have an ID of type String but the id '${id.displayData()}' is of type ${id.displayKind()}`,
+      );
+      store.set("OneInchSwapExecuted", id.toString(), this);
+    }
+  }
+
+  static loadInBlock(id: string): OneInchSwapExecuted | null {
+    return changetype<OneInchSwapExecuted | null>(
+      store.get_in_block("OneInchSwapExecuted", id),
+    );
+  }
+
+  static load(id: string): OneInchSwapExecuted | null {
+    return changetype<OneInchSwapExecuted | null>(
+      store.get("OneInchSwapExecuted", id),
+    );
+  }
+
+  get id(): string {
+    let value = this.get("id");
     if (!value || value.kind == ValueKind.NULL) {
       throw new Error("Cannot return null for a required field.");
     } else {
@@ -90,12 +134,51 @@ export class AttestationApproved extends Entity {
     }
   }
 
-  set metadataJSON(value: string) {
-    this.set("metadataJSON", Value.fromString(value));
+  set id(value: string) {
+    this.set("id", Value.fromString(value));
   }
 
-  get amountUSD(): BigDecimal {
-    let value = this.get("amountUSD");
+  get userAddress(): Bytes {
+    let value = this.get("userAddress");
+    if (!value || value.kind == ValueKind.NULL) {
+      throw new Error("Cannot return null for a required field.");
+    } else {
+      return value.toBytes();
+    }
+  }
+
+  set userAddress(value: Bytes) {
+    this.set("userAddress", Value.fromBytes(value));
+  }
+
+  get fromToken(): Bytes {
+    let value = this.get("fromToken");
+    if (!value || value.kind == ValueKind.NULL) {
+      throw new Error("Cannot return null for a required field.");
+    } else {
+      return value.toBytes();
+    }
+  }
+
+  set fromToken(value: Bytes) {
+    this.set("fromToken", Value.fromBytes(value));
+  }
+
+  get toToken(): Bytes {
+    let value = this.get("toToken");
+    if (!value || value.kind == ValueKind.NULL) {
+      throw new Error("Cannot return null for a required field.");
+    } else {
+      return value.toBytes();
+    }
+  }
+
+  set toToken(value: Bytes) {
+    this.set("toToken", Value.fromBytes(value));
+  }
+
+  get amountIn(): BigDecimal {
+    let value = this.get("amountIn");
     if (!value || value.kind == ValueKind.NULL) {
       throw new Error("Cannot return null for a required field.");
     } else {
@@ -103,8 +186,34 @@ export class AttestationApproved extends Entity {
     }
   }
 
-  set amountUSD(value: BigDecimal) {
-    this.set("amountUSD", Value.fromBigDecimal(value));
+  set amountIn(value: BigDecimal) {
+    this.set("amountIn", Value.fromBigDecimal(value));
+  }
+
+  get amountOut(): BigDecimal {
+    let value = this.get("amountOut");
+    if (!value || value.kind == ValueKind.NULL) {
+      throw new Error("Cannot return null for a required field.");
+    } else {
+      return value.toBigDecimal();
+    }
+  }
+
+  set amountOut(value: BigDecimal) {
+    this.set("amountOut", Value.fromBigDecimal(value));
+  }
+
+  get txHash(): Bytes {
+    let value = this.get("txHash");
+    if (!value || value.kind == ValueKind.NULL) {
+      throw new Error("Cannot return null for a required field.");
+    } else {
+      return value.toBytes();
+    }
+  }
+
+  set txHash(value: Bytes) {
+    this.set("txHash", Value.fromBytes(value));
   }
 
   get timestamp(): BigInt {

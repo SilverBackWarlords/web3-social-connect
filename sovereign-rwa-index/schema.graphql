@@ -1,6 +1,11 @@
-type AttestationApproved @entity(immutable: true) { id: ID! recipient: Bytes! signer: Bytes! metadataJSON: String! amountUSD: BigDecimal! timestamp: BigInt! }
+type HandshakeClaimed @entity(immutable: true) {
+  id: ID!
+  supporter: Bytes!
+  eventTimestamp: BigInt!
+  blockTimestamp: BigInt!
+}
 
-type OneInchSwapExecuted @entity {
+type OneInchSwapExecuted @entity(immutable: true) {
   id: ID!
   userAddress: Bytes!
   fromToken: Bytes!
