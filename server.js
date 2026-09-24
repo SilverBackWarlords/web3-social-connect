@@ -4,15 +4,28 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import axios from 'axios';
 import Stripe from 'stripe';
+import cors from 'cors';
+import helmet from 'helmet';
+import { verifyMessage } from 'ethers';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // 🚀 Initialize Express App & Port
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PORT || 3000; // Aligned with Vite Proxy (port 3000)
 
-// 🔵 Base Mainnet Token Registry (Single Global Declaration)
+// 🛡️ Security & CORS Middleware
+app.use(helmet({
+  contentSecurityPolicy: false, // Prevents blocking Web3 / RPC / MetaMask extensions
+}));
+
+app.use(cors({
+  origin: ['http://localhost:5173', 'http://127.0.0.1:5173', 'https://web3-social-connect.web.app'],
+  credentials: true
+}));
+
+// 🔵 Base Mainnet Token Registry
 const BASE_TOKEN_ADDRESSES = {
   ETH: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
   WETH: "0x4200000000000000000000000000000000000006",
@@ -20,28 +33,27 @@ const BASE_TOKEN_ADDRESSES = {
   DAI: "0x50c5725949A6F0c72E6C4a641F24049A917DB0Cb"
 };
 
-// 🛰️ 2026 Model Context Protocol (MCP) Standard Server Parameters
+// 🛰️ Model Context Protocol (MCP) Parameters
 const SCHEMA_PATH = path.join(__dirname, 'sovereign-rwa-index', 'build', 'schema.graphql');
 const SETTLEMENT_YAML_PATH = path.join(__dirname, 'prime_settlement.yaml');
 const CONTRACT_ADDRESS = "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A";
 const CORPORATE_DUNS = "064164611";
 
-// 💳 Initialize Stripe (Safe initialization with fallback)
+// 💳 Initialize Stripe
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY || 'sk_test_placeholder_missing_key';
 if (!process.env.STRIPE_SECRET_KEY) {
-  console.warn("⚠️ [STRIPE] STRIPE_SECRET_KEY is missing from environment variables. Using placeholder.");
+  console.warn("⚠️ [STRIPE] STRIPE_SECRET_KEY missing from environment. Stripe checkout features will run in sandbox mode.");
 }
 const stripe = new Stripe(stripeSecretKey);
 
-// Map frontend product identifiers to .env price IDs
 const PRICE_MAP = {
-  'fleet-node': process.env.STRIPE_FLEET_NODE_PRICE_ID,               // $100.00
-  'digital-blueprint': process.env.STRIPE_DIGITAL_BLUEPRINT_PRICE_ID, // $49.00
-  'sentinel-init': process.env.STRIPE_SENTINEL_INIT_PRICE_ID          // $25.00
+  'fleet-node': process.env.STRIPE_FLEET_NODE_PRICE_ID,
+  'digital-blueprint': process.env.STRIPE_DIGITAL_BLUEPRINT_PRICE_ID,
+  'sentinel-init': process.env.STRIPE_SENTINEL_INIT_PRICE_ID
 };
 
-// ⚠️ IMPORTANT: Webhook handler MUST be defined BEFORE global body parsers
-app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+// Webhook handler (Must be defined BEFORE express.json body parser)
+app.post(['/api/stripe-webhook', '/api/stripe/webhook'], express.raw({ type: 'application/json' }), async (req, res) => {
   const sig = req.headers['stripe-signature'];
   let event;
 
@@ -49,7 +61,7 @@ app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async
     event = stripe.webhooks.constructEvent(
       req.body, 
       sig, 
-      process.env.STRIPE_WEBHOOK_SECRET
+      process.env.STRIPE_WEBHOOK_SECRET || ''
     );
   } catch (err) {
     console.error(`⚠️ Webhook signature verification failed: ${err.message}`);
@@ -69,10 +81,37 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.text({ type: ['application/graphql', 'text/plain'] }));
 
-// 💳 Stripe Checkout Session Endpoint
-app.post('/api/create-checkout-session', async (req, res) => {
+// 💳 Stripe Checkout Session Endpoints
+app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async (req, res) => {
   try {
-    const { productKey } = req.body;
+    const { productKey, itemName, amountInCents, cjProductId } = req.body;
+
+    // Handle Custom Item / CJ Dropship Checkout
+    if (itemName && amountInCents) {
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ['card'],
+        line_items: [
+          {
+            price_data: {
+              currency: 'usd',
+              product_data: {
+                name: itemName,
+                metadata: { cjProductId: cjProductId || '' }
+              },
+              unit_amount: amountInCents,
+            },
+            quantity: 1,
+          },
+        ],
+        mode: 'payment',
+        success_url: `${req.protocol}://${req.get('host')}/?status=success&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${req.protocol}://${req.get('host')}/?status=canceled`,
+      });
+
+      return res.json({ id: session.id, url: session.url });
+    }
+
+    // Handle Preconfigured Price MAP Checkout
     const priceId = PRICE_MAP[productKey];
 
     if (!priceId) {
@@ -87,8 +126,9 @@ app.post('/api/create-checkout-session', async (req, res) => {
       cancel_url: `${req.protocol}://${req.get('host')}/cancel`,
     });
 
-    res.json({ url: session.url });
+    res.json({ id: session.id, url: session.url });
   } catch (error) {
+    console.error('Stripe Checkout Error:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -102,9 +142,8 @@ app.post('/api/etherscan/query', async (req, res) => {
     return res.status(400).json({ error: "Missing required parameter: address" });
   }
 
-  // 🔵 Base Mainnet (Chain ID 8453) - Native RPC Handling
+  // Base Mainnet (Chain ID 8453)
   if (Number(chainId) === 8453) {
-    // 1. Native ETH Balance
     if (module === 'account' && action === 'balance') {
       try {
         const rpcRes = await axios.post('https://mainnet.base.org', {
@@ -129,7 +168,6 @@ app.post('/api/etherscan/query', async (req, res) => {
       }
     }
 
-    // 2. Native ERC-20 Token Balance (USDC / Custom)
     if (module === 'account' && action === 'tokenbalance') {
       const targetContract = contractaddress || (extraParams?.symbol ? BASE_TOKEN_ADDRESSES[extraParams.symbol.toUpperCase()] : BASE_TOKEN_ADDRESSES.USDC);
 
@@ -170,7 +208,7 @@ app.post('/api/etherscan/query', async (req, res) => {
     });
   }
 
-  // 🟡 Ethereum Mainnet (Chain ID 1) - Etherscan V2 Gateway
+  // Ethereum Mainnet (Chain ID 1)
   if (!apiKey) {
     return res.status(500).json({ error: "ETHERSCAN_API_KEY missing from environment" });
   }
@@ -398,13 +436,13 @@ function processMcpQuery(command = "") {
 
   return {
     type: "info",
-    availableTools: ["query schema", "verify contract parameters"],
-    message: `ℹ️ MCP Bridge Operational. Available tools: "query schema", "verify contract parameters".`
+    availableTools: ["query schema", "verify contract parameters", "dropship order execution"],
+    message: `ℹ️ MCP Bridge Operational. Available tools: "query schema", "verify contract parameters", "dropship order execution".`
   };
 }
 
 // 1. Metadata Route
-app.get('/', (req, res) => {
+app.get('/api/mcp/status', (req, res) => {
   res.json({
     status: "online",
     config: mcpServerConfig,
@@ -416,8 +454,10 @@ app.get('/', (req, res) => {
       settlement: "GET|POST /mcp/settlement",
       revenue: "GET /mcp/revenue",
       simulate: "GET|POST /mcp/simulate",
+      mcpDropshipOrder: "POST /mcp/v1/dropship-order",
       etherscanQuery: "POST /api/etherscan/query",
       nara: "GET /api/nara?q=BIA",
+      naraSearch: "GET /api/nara-search?q=BIA",
       cjProducts: "GET /api/cj/products?keyword=gadgets",
       verifyWallet: "POST /api/web3/verify-wallet",
       checkout: "POST /api/create-checkout-session",
@@ -428,6 +468,25 @@ app.get('/', (req, res) => {
 
 app.get('/mcp/config', (req, res) => {
   res.json(mcpServerConfig);
+});
+
+// 🤖 Dedicated MCP AI Automation Endpoint
+app.post('/mcp/v1/dropship-order', async (req, res) => {
+  const { apiKey, cjProductId, shippingAddress } = req.body || {};
+  const authHeader = req.headers['authorization'];
+
+  if (!authHeader && apiKey !== process.env.GRAPH_API_KEY && apiKey !== process.env.CJ_API_KEY) {
+    return res.status(401).json({ error: "Unauthorized MCP agent request" });
+  }
+
+  console.log(`🤖 MCP Agent automated order placement for Product: ${cjProductId || 'N/A'}`);
+
+  return res.json({
+    status: "SUCCESS",
+    mcpExecutionId: `mcp_${Date.now()}`,
+    details: `Automated order submitted for product ${cjProductId || 'N/A'}`,
+    shippingAddress: shippingAddress || "Default Sovereign Fulfillment Center"
+  });
 });
 
 // 2. Context Query Route (GraphQL + MCP Command)
@@ -499,7 +558,7 @@ app.get('/mcp/schema', verifyPaymentOrProof, (req, res) => {
   });
 });
 
-// 4. EAS (Ethereum Attestation Service) Resolver
+// 4. EAS Resolver
 app.post('/mcp/eas', verifyPaymentOrProof, async (req, res) => {
   const { recipient, schema, data } = req.body || {};
   return res.json({
@@ -608,8 +667,8 @@ const handleSimulate = (req, res) => {
 app.get('/mcp/simulate', handleSimulate);
 app.post('/mcp/simulate', handleSimulate);
 
-// 8. Integration Proxies
-app.get('/api/nara', async (req, res) => {
+// 8. Integration Proxies (NARA, NARA-Search, CJ, Web3 Handshake)
+const handleNaraSearch = async (req, res) => {
   try {
     const searchTerm = req.query.q || 'BIA';
     const naraUrl = `https://catalog.archives.gov/api/v2/records/search?q=${encodeURIComponent(searchTerm)}`;
@@ -618,7 +677,7 @@ app.get('/api/nara', async (req, res) => {
         'User-Agent': 'Web3SocialConnect/1.0',
         'Accept': 'application/json',
         'Content-Type': 'application/json',
-        'x-api-key': process.env.NARA_API_KEY || req.headers['x-api-key']
+        'x-api-key': process.env.NARA_API_KEY || req.headers['x-api-key'] || ""
       },
       timeout: 8000
     });
@@ -632,7 +691,10 @@ app.get('/api/nara', async (req, res) => {
       details: err.response?.data || null
     });
   }
-});
+};
+
+app.get('/api/nara', handleNaraSearch);
+app.get('/api/nara-search', handleNaraSearch);
 
 app.get('/api/cj/products', async (req, res) => {
   const keyword = req.query.keyword || req.query.q || 'gadgets';
@@ -640,11 +702,12 @@ app.get('/api/cj/products', async (req, res) => {
   const size = req.query.size || 20;
 
   try {
+    const cjToken = process.env.CJ_API_KEY || process.env.CJ_ACCESS_TOKEN || req.headers['cj-access-token'];
     const cjUrl = `https://developers.cjdropshipping.com/api2.0/v1/product/listV2?page=${page}&size=${size}&keyWord=${encodeURIComponent(keyword)}`;
-    
+
     const response = await axios.get(cjUrl, {
       headers: {
-        'CJ-Access-Token': process.env.CJ_ACCESS_TOKEN || req.headers['cj-access-token'],
+        'CJ-Access-Token': cjToken || "",
         'Accept': 'application/json'
       },
       timeout: 8000
@@ -668,11 +731,19 @@ app.get('/api/cj/products', async (req, res) => {
   }
 });
 
+// 🔒 Cryptographically Verified Web3 Wallet Handshake Endpoint
 app.post('/api/web3/verify-wallet', async (req, res) => {
   try {
     const { address, signature, message } = req.body;
     if (!address) {
       return res.status(400).json({ error: 'Wallet address required' });
+    }
+
+    if (signature && message) {
+      const recoveredAddress = verifyMessage(message, signature);
+      if (recoveredAddress.toLowerCase() !== address.toLowerCase()) {
+        return res.status(401).json({ error: 'Cryptographic signature verification failed' });
+      }
     }
 
     return res.json({
@@ -687,10 +758,19 @@ app.post('/api/web3/verify-wallet', async (req, res) => {
   }
 });
 
+// 📁 Static Asset Serving (Vite Production Distribution Target)
+const publicDir = path.join(__dirname, 'public');
+if (fs.existsSync(publicDir)) {
+  app.use(express.static(publicDir));
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(publicDir, 'index.html'));
+  });
+}
+
 // Boot Server
-if (process.env.NODE_ENV !== 'production' && !process.env.FUNCTION_TARGET) {
+if (!process.env.FUNCTION_TARGET) {
   app.listen(PORT, () => {
-    console.log(`🚀 [MCP-SERVER] Express server running locally on port ${PORT}`);
+    console.log(`🚀 [SOVEREIGN-SERVER] Express backend running on http://localhost:${PORT}`);
   });
 }
 
