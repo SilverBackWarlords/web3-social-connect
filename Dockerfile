@@ -1,8 +1,19 @@
-FROM nginx:alpine
+FROM node:20-alpine AS builder
 
-# Copy pre-built production files directly into Nginx
-COPY public /usr/share/nginx/html
+WORKDIR /app
+ENV NODE_OPTIONS="--max-old-space-size=1024"
 
-EXPOSE 80
+# Copy package manifests only
+COPY package*.json ./
 
-CMD ["nginx", "-g", "daemon off;"]
+# Clean production install skipping heavy dev/optional native binaries
+RUN npm install express stripe cors helmet axios ethers --production --no-optional --ignore-scripts --legacy-peer-deps && npm cache clean --force
+
+# Copy pre-built production assets
+COPY server.js ./
+COPY public/ ./public/
+COPY dist/ ./dist/
+
+EXPOSE 3000
+
+CMD ["node", "server.js"]

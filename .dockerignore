@@ -1,6 +1,4 @@
 node_modules
 .git
-.next
-dist
-build
-.npm
+.pm2
+*.log
