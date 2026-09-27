@@ -1,1 +1,0 @@
-import{f as _,a5 as c}from"./index-D7jLV_1Y.js";async function f(e,a,t){const n=e.getProvider(),r=(await _(async()=>{const{default:o}=await import("./index-D7jLV_1Y.js").then(l=>l.et);return{default:o}},[])).default,s=new c(n,a,r,{},e.storage),d=await e.getSignerAddress(),i=e.address;return(await s.read("allowance",[d,i])).gte(t)}export{f as h};

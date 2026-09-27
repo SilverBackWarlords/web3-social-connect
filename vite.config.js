@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import path from 'path';
 
 export default defineConfig({
   plugins: [react()],
@@ -12,9 +13,26 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      '/mcp': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+        secure: false,
+      },
+    },
+  },
+  resolve: {
+    alias: {
+      process: 'process/browser',
+      stream: 'stream-browserify',
+      util: 'util',
+      https: 'https-browserify',
+      http: 'stream-http',
+      url: 'url',
+      buffer: 'buffer',
     },
   },
   build: {
     outDir: 'dist',
+    emptyOutDir: true,
   },
 });

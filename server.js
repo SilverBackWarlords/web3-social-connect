@@ -19,6 +19,9 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 3000; // Aligned with Vite Proxy Target (Port 3000)
 
+// 🌐 Configurable Base Mainnet RPC Endpoint
+const BASE_RPC_URL = process.env.BASE_RPC_URL || 'https://mainnet.base.org';
+
 // 🛡️ Security & CORS Middleware
 app.use(helmet({
   contentSecurityPolicy: false, // Prevents blocking Web3 / RPC / MetaMask extensions
@@ -89,9 +92,13 @@ app.use(express.text({ type: ['application/graphql', 'text/plain'] }));
 app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async (req, res) => {
   try {
     const { productKey, itemName, amountInCents, cjProductId } = req.body;
+    console.log("💳 [STRIPE] Received checkout request:", { productKey, itemName, amountInCents, cjProductId });
 
-    // Handle Custom Item / CJ Dropship Checkout
-    if (itemName && amountInCents) {
+    // 1. Custom Item / CJ Dropship / Gold Bar Checkout
+    if (itemName || amountInCents || (!productKey && !PRICE_MAP[productKey])) {
+      const title = itemName || 'Sovereign Gold Authenticated Bar (1g)';
+      const priceCents = amountInCents || 7500; // Default $75.00 USD
+
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
         line_items: [
@@ -99,10 +106,10 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async 
             price_data: {
               currency: 'usd',
               product_data: {
-                name: itemName,
-                metadata: { cjProductId: cjProductId || '' }
+                name: title,
+                metadata: { cjProductId: cjProductId || 'none' }
               },
-              unit_amount: amountInCents,
+              unit_amount: Number(priceCents),
             },
             quantity: 1,
           },
@@ -112,14 +119,14 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async 
         cancel_url: `${req.protocol}://${req.get('host')}/?status=canceled`,
       });
 
+      console.log(`✅ [STRIPE] Session Created: ${session.id}`);
       return res.json({ id: session.id, url: session.url });
     }
 
-    // Handle Preconfigured Price MAP Checkout
+    // 2. Preconfigured Price ID Checkout
     const priceId = PRICE_MAP[productKey];
-
     if (!priceId) {
-      return res.status(400).json({ error: 'Invalid product selection or missing price mapping.' });
+      return res.status(400).json({ error: `Invalid product selection or missing price mapping for key: ${productKey}` });
     }
 
     const session = await stripe.checkout.sessions.create({
@@ -130,10 +137,10 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async 
       cancel_url: `${req.protocol}://${req.get('host')}/cancel`,
     });
 
-    res.json({ id: session.id, url: session.url });
+    return res.json({ id: session.id, url: session.url });
   } catch (error) {
-    console.error('Stripe Checkout Error:', error);
-    res.status(500).json({ error: error.message });
+    console.error('❌ [STRIPE ERROR]:', error.message);
+    return res.status(500).json({ error: error.message });
   }
 });
 
@@ -150,7 +157,7 @@ app.post('/api/etherscan/query', async (req, res) => {
   if (Number(chainId) === 8453) {
     if (module === 'account' && action === 'balance') {
       try {
-        const rpcRes = await axios.post('https://mainnet.base.org', {
+        const rpcRes = await axios.post(BASE_RPC_URL, {
           jsonrpc: "2.0",
           method: "eth_getBalance",
           params: [address, "latest"],
@@ -183,7 +190,7 @@ app.post('/api/etherscan/query', async (req, res) => {
         const cleanAddr = address.toLowerCase().replace('0x', '').padStart(64, '0');
         const dataHex = `0x70a08231${cleanAddr}`;
 
-        const rpcRes = await axios.post('https://mainnet.base.org', {
+        const rpcRes = await axios.post(BASE_RPC_URL, {
           jsonrpc: "2.0",
           method: "eth_call",
           params: [{ to: targetContract, data: dataHex }, "latest"],
@@ -675,10 +682,8 @@ app.post('/mcp/simulate', handleSimulate);
 const handleNaraSearch = async (req, res) => {
   const searchTerm = req.query.q || 'BIA';
 
-  // Force application/json response header
   res.setHeader('Content-Type', 'application/json');
 
-  // Fallback payload when upstream returns SPA redirect or invalid structure
   const fallbackPayload = {
     status: "SUCCESS_FALLBACK",
     source: "RCS-NARA-Gateway-Cache",
@@ -717,11 +722,8 @@ const handleNaraSearch = async (req, res) => {
     });
 
     const rawData = response.data;
-
-    // Convert rawData to string for inspection regardless of type
     const stringified = typeof rawData === 'string' ? rawData : JSON.stringify(rawData);
 
-    // Explicitly reject strings starting with HTML or doctype tags
     const isHtml = stringified.trim().toLowerCase().startsWith('<!doctype') || 
                    stringified.trim().toLowerCase().startsWith('<html');
 
@@ -807,8 +809,8 @@ const publicDir = path.join(__dirname, 'public');
 if (fs.existsSync(publicDir)) {
   app.use(express.static(publicDir));
 
-  // ✅ Use strict v8 wildcard syntax: /{*path}
-  app.get('/{*path}', (req, res) => {
+  // ✅ Universal Express wildcard matching for SPA routing
+  app.get('*', (req, res) => {
     res.sendFile(path.join(publicDir, 'index.html'));
   });
 }
