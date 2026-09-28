@@ -12,6 +12,9 @@ module.exports = {
       exp_backoff_restart_delay: 1000,
       max_memory_restart: "300M",
       time: true,
+      out_file: "./logs/mcp-bridge-out.log",
+      error_file: "./logs/mcp-bridge-error.log",
+      merge_logs: true,
       env: {
         NODE_ENV: "development",
         PORT: 3001,
@@ -30,6 +33,9 @@ module.exports = {
       exp_backoff_restart_delay: 1000,
       max_memory_restart: "500M",
       time: true,
+      out_file: "./logs/web-server-out.log",
+      error_file: "./logs/web-server-error.log",
+      merge_logs: true,
       env: {
         NODE_ENV: "development",
         PORT: 3000,

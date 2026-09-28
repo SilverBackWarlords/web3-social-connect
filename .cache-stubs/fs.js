@@ -1,1 +1,0 @@
-export default {}; export const readFile = () => {}; export const readFileSync = () => {}; export const existsSync = () => false; export const writeFileSync = () => {};

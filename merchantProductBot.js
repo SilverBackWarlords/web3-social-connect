@@ -2,107 +2,99 @@ import { google } from 'googleapis';
 import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
+import { sendEvent } from './sendGaEvent.js';
 
 dotenv.config();
 
-// CONFIGURATION MATRIX: Maps your precise corporate variables
-const MERCHANT_ID = process.env.MERCHANT_CENTER_ID || '5829560910'; // HARDCODED VERIFIED MERCH DATA TARGET
+const MERCHANT_ID = process.env.MERCHANT_CENTER_ID || '5829560910';
+const DATA_SOURCE_ID = process.env.MERCHANT_DATASOURCE_ID || 'default';
 const KEY_FILE_PATH = path.resolve('google-merchant-key.json');
 
-// MASTER PRODUCT INVENTORY ARRAY - Linked Natively to Live Stripe Checkout Infrastructure
 const PRODUCTS_MATRIX = [
   {
     id: 'prod_URyhR0Tysc2Uxd',
     title: '🔌 Sentinel Initialization Infrastructure Pass',
     description: 'Establish foundational entry-level telemetry linkage and access restricted ancestry lookups across the decentralized lattice.',
     price: '25.00',
-    checkoutUrl: 'https://buy.stripe.com/00wfZgejLguuh1f2Wh8g006' // YOUR REAL $25 LIVE STRIPE LINK
+    checkoutUrl: 'https://buy.stripe.com/00wfZgejLguuh1f2Wh8g006'
   },
   {
     id: 'prod_URymDp0cxRI4eY',
     title: '📜 Sovereign Digital Blueprint Matrix Pass',
     description: 'Deploy advanced real-world asset (RWA) data query logging, intermediate trading modules, and decentralized subgraph access metrics.',
     price: '49.00',
-    checkoutUrl: 'https://buy.stripe.com/bJe8wOb7z0vwh1faoJ8g005' // YOUR REAL $49 LIVE STRIPE LINK
+    checkoutUrl: 'https://buy.stripe.com/bJe8wOb7z0vwh1faoJ8g005'
   },
   {
     id: 'prod_URyth0oYQqOU1v',
     title: '🦍 Detroit Fleet Command Node Infrastructure Pass',
     description: 'Unlock elite multi-chain algorithmic execution nodes, high-frequency automated trade routing, and complete NARA API integration access pathways.',
     price: '100.00',
-    checkoutUrl: 'https://buy.stripe.com/bJe00idfHdiieT740l8g004' // YOUR REAL $100 LIVE STRIPE LINK
+    checkoutUrl: 'https://buy.stripe.com/bJe00idfHdiieT740l8g004'
   }
 ];
 
-async function injectFullCatalog() {
+async function syncLiveCatalog() {
   console.log("████████████████████████████████████████████████████████████");
-  console.log(`📡 INITIALIZING ENTERPRISE MERCHANDISE SYNC ENGINE NODE...`);
+  console.log("📡 INITIALIZING LIVE GOOGLE MERCHANT API v1 SYNC...");
   console.log(`🏢 Target Merchant ID: ${MERCHANT_ID}`);
   console.log("████████████████████████████████████████████████████████████\n");
 
+  if (!fs.existsSync(KEY_FILE_PATH)) {
+    console.error(`❌ CRITICAL ERROR: Key file missing at ${KEY_FILE_PATH}`);
+    return;
+  }
+
   try {
-    if (!fs.existsSync(KEY_FILE_PATH)) {
-      throw new Error(`Missing service account key file at: ${KEY_FILE_PATH}`);
-    }
-
-    // FIXED AUTHENTICATION: Pass properties cleanly inside a single configuration object block.
-    // This resolves the "No key or keyFile set" library crash permanently.
-    const jwtClient = new google.auth.JWT({
+    const auth = new google.auth.GoogleAuth({
       keyFile: KEY_FILE_PATH,
-      scopes: ['https://www.googleapis.com/auth/content'] // <-- EXACT EXPLICIT REVENUE PRIVILEGE SCOPE URL
+      scopes: ['https://www.googleapis.com/auth/content']
     });
 
-    // Formally request the authorization block before running product loops
     console.log("🔓 Authorizing cryptographic JWT credentials loop...");
-    await jwtClient.authorize(); // <-- required: obtain access token / sign headers
+    const authClient = await auth.getClient();
 
-    const shoppingClient = google.content({
-      version: 'v2.1',
-      auth: jwtClient,
-    });
-
-    // Iterate through your product inventory cleanly
     for (const item of PRODUCTS_MATRIX) {
-      const targetPayload = {
-        offerId: item.id, // Direct cross-network link: maps Stripe Product IDs as Google Offer IDs
-        title: item.title,
-        description: item.description,
-        link: item.checkoutUrl, // SECURED DIRECT PURCHASE CONVERSION HIGHWAY
-        imageLink: 'https://web3-social-connect.web.app/favicon.ico', // PRISTINE COMPLIANT FAVICON PATH
-        contentLanguage: 'en',
-        targetCountry: 'US',
-        feedLabel: 'US',
-        channel: 'online',
-        availability: 'in stock',
-        condition: 'new',
-        price: {
-          value: item.price,
-          currency: 'USD'
+      console.log(`🚀 Transmitting live v1 payload for Stripe Item ID: ${item.id} (${item.title})...`);
+
+      const dataSourcePath = `accounts/${MERCHANT_ID}/dataSources/${DATA_SOURCE_ID}`;
+      const url = `https://merchantapi.googleapis.com/products/v1/accounts/${MERCHANT_ID}/productInputs:insert?dataSource=${encodeURIComponent(dataSourcePath)}`;
+
+      const res = await authClient.request({
+        url: url,
+        method: 'POST',
+        data: {
+          offerId: item.id,
+          contentLanguage: 'en',
+          feedLabel: 'US',
+          productAttributes: {
+            title: item.title,
+            description: item.description,
+            link: item.checkoutUrl,
+            imageLink: 'https://web3-social-connect.web.app/favicon.ico',
+            availability: 'IN_STOCK', // Updated to official v1 enum string
+            condition: 'NEW',          // Also using uppercase enum standard for safety
+            price: {
+              amountMicros: Math.round(parseFloat(item.price) * 1000000).toString(),
+              currencyCode: 'USD'
+            }
+          }
         }
-      };
-
-      console.log(`🚀 Transmitting cryptographic payload for Stripe Item ID: ${item.id}...`);
-
-      const res = await shoppingClient.products.insert({
-        merchantId: MERCHANT_ID,
-        requestBody: targetPayload,
       });
 
-      if (res.status === 200) {
-        console.log(`   └─ 👑 SUCCESS: ${res.data.title} is now LIVE on Google Shopping!`);
-      } else {
-        console.warn(`   └─ ⚠️ Handshake accepted with warning status code: ${res.status}`);
-      }
+      console.log(`   └─ 👑 SUCCESS: ${item.title} synced live to Google Merchant Center v1!`);
     }
 
-    console.log("\n🏁 PIPELINE WORKER CYCLE COMPLETE: ALL THREE TIERS FULLY SYNCHRONIZED.\n");
+    await sendEvent('merchant_live_sync_success', { total_items: PRODUCTS_MATRIX.length });
+    console.log("\n🏁 LIVE SYNC COMPLETE: ALL 3 TIERS LOCKED TO GOOGLE SHOPPING v1.\n");
 
   } catch (err) {
-    console.error("\n❌ CRITICAL CONTENT API HANDSHAKE EXCEPTION:", err);
-  } finally {
-    console.log("████████████████████████████████████████████████████████████");
+    console.error("❌ LIVE SYNC EXCEPTION:", err.message);
+    if (err.response && err.response.data) {
+      console.error("Details:", JSON.stringify(err.response.data, null, 2));
+    }
+    await sendEvent('merchant_live_sync_error', { error: err.message });
   }
 }
 
-injectFullCatalog();
-
+syncLiveCatalog();

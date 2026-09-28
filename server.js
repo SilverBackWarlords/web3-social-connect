@@ -17,14 +17,14 @@ const __dirname = path.dirname(__filename);
 
 // 🚀 Initialize Express App & Port
 const app = express();
-const PORT = process.env.PORT || 3000; // Aligned with Vite Proxy Target (Port 3000)
+const PORT = process.env.PORT || 3000;
 
 // 🌐 Configurable Base Mainnet RPC Endpoint
 const BASE_RPC_URL = process.env.BASE_RPC_URL || 'https://mainnet.base.org';
 
 // 🛡️ Security & CORS Middleware
 app.use(helmet({
-  contentSecurityPolicy: false, // Prevents blocking Web3 / RPC / MetaMask extensions
+  contentSecurityPolicy: false,
 }));
 
 app.use(cors({
@@ -94,10 +94,9 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async 
     const { productKey, itemName, amountInCents, cjProductId } = req.body;
     console.log("💳 [STRIPE] Received checkout request:", { productKey, itemName, amountInCents, cjProductId });
 
-    // 1. Custom Item / CJ Dropship / Gold Bar Checkout
     if (itemName || amountInCents || (!productKey && !PRICE_MAP[productKey])) {
       const title = itemName || 'Sovereign Gold Authenticated Bar (1g)';
-      const priceCents = amountInCents || 7500; // Default $75.00 USD
+      const priceCents = amountInCents || 7500;
 
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
@@ -123,7 +122,6 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async 
       return res.json({ id: session.id, url: session.url });
     }
 
-    // 2. Preconfigured Price ID Checkout
     const priceId = PRICE_MAP[productKey];
     if (!priceId) {
       return res.status(400).json({ error: `Invalid product selection or missing price mapping for key: ${productKey}` });
@@ -153,7 +151,6 @@ app.post('/api/etherscan/query', async (req, res) => {
     return res.status(400).json({ error: "Missing required parameter: address" });
   }
 
-  // Base Mainnet (Chain ID 8453)
   if (Number(chainId) === 8453) {
     if (module === 'account' && action === 'balance') {
       try {
@@ -219,7 +216,6 @@ app.post('/api/etherscan/query', async (req, res) => {
     });
   }
 
-  // Ethereum Mainnet (Chain ID 1)
   if (!apiKey) {
     return res.status(500).json({ error: "ETHERSCAN_API_KEY missing from environment" });
   }
@@ -809,8 +805,8 @@ const publicDir = path.join(__dirname, 'public');
 if (fs.existsSync(publicDir)) {
   app.use(express.static(publicDir));
 
-  // ✅ Universal Express wildcard matching for SPA routing
-  app.get('*', (req, res) => {
+  // ✅ Universal Express regex wildcard matching for SPA routing (Firebase Cloud Functions v2 compatible)
+  app.get(/.*/, (req, res) => {
     res.sendFile(path.join(publicDir, 'index.html'));
   });
 }
