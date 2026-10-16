@@ -17,6 +17,10 @@
     ],
     "rewrites": [
       {
+        "source": "/@(terms|privacy|refund).html",
+        "destination": "/$1.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }
@@ -34,7 +38,7 @@
     ]
   },
   "functions": {
-    "source": "functions",
+    "source": ".",
     "codebase": "default",
     "port": 5001,
     "host": "127.0.0.1"

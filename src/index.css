@@ -50,3 +50,21 @@ body {
 .search-container button:hover {
   background-color: #e6b88a;
 }
+/* Ensure root container scales fluidly on mobile */
+html, body, #root {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+/* Fix modal overlays and main containers on small screens */
+.modal-overlay, [class*="modal"], [class*="dialog"] {
+  max-width: 95vw !important;
+  margin: 0 auto;
+}
+
+/* Force text and buttons to scale smoothly within mobile padding */
+button, input, select, textarea {
+  max-width: 100%;
+}

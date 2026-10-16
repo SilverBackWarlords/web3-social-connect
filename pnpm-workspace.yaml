@@ -8,6 +8,7 @@ allowBuilds:
   core-js-pure: true
   cpu-features: true
   es5-ext: false
+  esbuild: false
   gatsby: false
   gatsby-cli: false
   keccak: false

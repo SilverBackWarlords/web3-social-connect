@@ -5,20 +5,25 @@ service cloud.firestore {
     
     // 🛡️ Collection 1: Protect Individual User Node Profiles
     match /users/{userId} {
-      // Users can only view or check their own private nodeStatus matching their wallet string address
-      allow read: if request.auth != null && request.auth.uid.toLowerCase() == userId.toLowerCase();
+      // Direct exact match comparison on authenticated UID
+      allow read: if request.auth != null && request.auth.uid == userId;
       
-      // Deny all frontend public write/delete permissions. Upgrades can only be injected by your Cloud Functions
+      // Deny direct frontend write/delete operations
       allow write, delete: if false;
     }
     
-    // 🛡️ Collection 2: Protect Stripe Revenue and ACH Inflow Logs
+    // 🛡️ Collection 2: Protect Stripe Revenue & Financial Activity Logs
     match /activity_logs/{logId} {
-      // Complete public lockout on reading ledger streams to protect real-world asset metrics
+      // Absolute lockout from browser client reads
       allow read: if false;
       
-      // Prevent direct public writing from client browsers to prevent counterfeit log spoofing
+      // Block direct client browser writes
       allow write, delete: if false;
+    }
+
+    // Default catch-all lockdown
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
