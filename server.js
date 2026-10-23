@@ -840,7 +840,7 @@ const handleNaraSearch = async (req, res) => {
         }
       ]
     },
-    note: "Upstream NARA catalog returned HTML SPA redirect. Serving structured cached payload."
+    note: "Upstream NARA catalog timed out or returned redirect. Serving structured cached payload."
   };
 
   try {
@@ -853,19 +853,13 @@ const handleNaraSearch = async (req, res) => {
       timeout: 4000
     });
 
-    const rawData = response.data;
-    const stringified = typeof rawData === 'string' ? rawData : JSON.stringify(rawData);
-    const isHtml = stringified.trim().toLowerCase().startsWith('<!doctype') || stringified.trim().toLowerCase().startsWith('<html');
-
-    if (isHtml || typeof rawData !== 'object' || rawData === null) {
-      console.warn(`⚠️ [NARA-GATEWAY] Upstream returned HTML SPA string. Serving structured fallback.`);
-      return res.status(200).json(fallbackPayload);
+    if (response.data && typeof response.data === 'object') {
+      return res.json(response.data);
     }
-
-    return res.status(200).json(rawData);
+    return res.json(fallbackPayload);
   } catch (err) {
-    console.warn(`⚠️ [NARA-GATEWAY] Upstream request failed (${err.message}). Serving structured fallback.`);
-    return res.status(200).json(fallbackPayload);
+    console.error(`⚠️ NARA Upstream Gateway Warning (${err.message}). Serving fallback payload.`);
+    return res.json(fallbackPayload);
   }
 };
 
