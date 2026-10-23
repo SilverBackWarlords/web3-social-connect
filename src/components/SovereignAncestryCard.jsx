@@ -6,6 +6,8 @@ export default function SovereignAncestryCard() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
+  const API_BASE = import.meta.env.VITE_BACKEND_URL || "https://web3-social-connect.onrender.com";
+
   const handleSearch = async (e) => {
     e.preventDefault();
     if (!query.trim()) return;
@@ -13,7 +15,7 @@ export default function SovereignAncestryCard() {
     setError(null);
 
     try {
-      const response = await fetch(`/api/nara/search?query=${encodeURIComponent(query)}`);
+      const response = await fetch(`${API_BASE}/api/nara/search?query=${encodeURIComponent(query)}&q=${encodeURIComponent(query)}`);
       if (!response.ok) {
         throw new Error(`Server returned status ${response.status}`);
       }
@@ -26,6 +28,9 @@ export default function SovereignAncestryCard() {
       setLoading(false);
     }
   };
+
+  // Extract records array regardless of whether backend returns top-level or nested format
+  const records = result?.records || result?.data?.records || [];
 
   return (
     <div style={{
@@ -63,7 +68,7 @@ export default function SovereignAncestryCard() {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search Knowledge Base / Records..."
+          placeholder="Search Knowledge Base / Records (e.g. King, BIA, Allotment)..."
           style={{
             width: "100%",
             background: "#131b2e",
@@ -81,24 +86,24 @@ export default function SovereignAncestryCard() {
           disabled={loading}
           style={{
             width: "100%",
-            background: "#eab308",
+            background: loading ? "#a16207" : "#eab308",
             color: "#000",
             border: "none",
             borderRadius: "6px",
             padding: "10px 16px",
             fontWeight: "bold",
-            cursor: "pointer",
-            transition: "opacity 0.2s",
+            cursor: loading ? "not-allowed" : "pointer",
+            transition: "all 0.2s ease-in-out",
             boxSizing: "border-box"
           }}
         >
-          {loading ? "Searching..." : "Search"}
+          {loading ? "Accessing National Archives..." : "Search Knowledge Base"}
         </button>
       </form>
 
       {error && (
-        <div style={{ color: "#ef4444", fontSize: "0.85rem", background: "#7f1d1d33", padding: "8px", borderRadius: "4px" }}>
-          {error}
+        <div style={{ color: "#ef4444", fontSize: "0.85rem", background: "#7f1d1d33", border: "1px solid #991b1b", padding: "10px", borderRadius: "6px" }}>
+          ⚠️ {error}
         </div>
       )}
 
@@ -109,7 +114,7 @@ export default function SovereignAncestryCard() {
           border: "1px solid #1e293b",
           borderRadius: "8px",
           padding: "12px",
-          maxHeight: "340px",
+          maxHeight: "360px",
           overflowY: "auto",
           display: "flex",
           flexDirection: "column",
@@ -117,46 +122,54 @@ export default function SovereignAncestryCard() {
           width: "100%",
           boxSizing: "border-box"
         }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.75rem", color: "#38bdf8" }}>
-            <span>SOURCE: {result.source || "RCS-Gateway"}</span>
-            <span>STATUS: {result.status}</span>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.75rem", color: "#38bdf8", fontWeight: "600" }}>
+            <span>SOURCE: {result.source || "RCS Institutional Records Index"}</span>
+            <span>STATUS: {result.status || "200 OK"}</span>
           </div>
 
-          {result.data?.records?.map((record, index) => (
-            <div key={index} style={{
-              background: "#0f172a",
-              border: "1px solid #334155",
-              borderRadius: "6px",
-              padding: "10px",
-              display: "flex",
-              flexDirection: "column",
-              gap: "6px"
-            }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                <span style={{ color: "#39ff14", fontSize: "0.8rem", fontWeight: "bold" }}>
-                  [{record.recordGroup}] {record.level}
-                </span>
-                <span style={{ color: "#64748b", fontSize: "0.7rem" }}>NAID: {record.naId}</span>
+          {records.length > 0 ? (
+            records.map((record, index) => (
+              <div key={index} style={{
+                background: "#0f172a",
+                border: "1px solid #334155",
+                borderRadius: "6px",
+                padding: "12px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "6px"
+              }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                  <span style={{ color: "#39ff14", fontSize: "0.8rem", fontWeight: "bold" }}>
+                    [{record.recordGroup || "ARCHIVAL INDEX"}] {record.level || "Record"}
+                  </span>
+                  <span style={{ color: "#64748b", fontSize: "0.7rem", fontFamily: "monospace" }}>
+                    NAID: {record.naId || "N/A"}
+                  </span>
+                </div>
+                <h4 style={{ color: "#f8fafc", margin: 0, fontSize: "0.9rem" }}>{record.title}</h4>
+                <p style={{ color: "#94a3b8", margin: 0, fontSize: "0.8rem", lineHeight: "1.4" }}>
+                  {record.description}
+                </p>
+                {record.url && (
+                  <a
+                    href={record.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: "#00f0ff", fontSize: "0.75rem", textDecoration: "none", marginTop: "4px", fontWeight: "500" }}
+                  >
+                    🔗 View on National Archives Catalog &rarr;
+                  </a>
+                )}
               </div>
-              <h4 style={{ color: "#f8fafc", margin: 0, fontSize: "0.9rem" }}>{record.title}</h4>
-              <p style={{ color: "#94a3b8", margin: 0, fontSize: "0.8rem", lineHeight: "1.3" }}>
-                {record.description}
-              </p>
-              {record.url && (
-                <a
-                  href={record.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: "#00f0ff", fontSize: "0.75rem", textDecoration: "none", marginTop: "4px" }}
-                >
-                  🔗 View on National Archives Catalog &rarr;
-                </a>
-              )}
-            </div>
-          ))}
+            ))
+          ) : (
+            <p style={{ color: "#94a3b8", fontSize: "0.8rem", textAlign: "center", margin: "12px 0" }}>
+              No archival records found matching "{result.query || query}".
+            </p>
+          )}
 
           {result.note && (
-            <p style={{ color: "#f59e0b", fontSize: "0.75rem", margin: 0, fontStyle: "italic" }}>
+            <p style={{ color: "#f59e0b", fontSize: "0.75rem", margin: 0, fontStyle: "italic", borderTop: "1px solid #1e293b", paddingTop: "8px" }}>
               Note: {result.note}
             </p>
           )}
