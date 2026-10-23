@@ -764,13 +764,14 @@ app.get(['/mcp/revenue', '/mcp/balance'], verifyPaymentOrProof, (req, res) => {
     activeSettlementSpreadBps: 30,
     activeSettlementSpreadPct: "0.30%",
     sweepRouting: {
-      realEstateReservePct: 70,
-      status: "Liquidation triggers armed. 70% automated sweep routing active."
+      operationalLiquidityPct: 70,
+      realEstateReservePct: 30,
+      status: "Liquidation triggers armed. 70% Operational / 30% Real Estate automated sweep routing active."
     },
     projectedRealEstateFundBalances: [
-      { monthlyTradeVolume: 5000000, monthlyCashToReserve: 10500 },
-      { monthlyTradeVolume: 50000000, monthlyCashToReserve: 105000 },
-      { monthlyTradeVolume: 250000000, monthlyCashToReserve: 525000 }
+      { monthlyTradeVolume: 5000000, monthlyCashToReserve: 4500 },
+      { monthlyTradeVolume: 50000000, monthlyCashToReserve: 45000 },
+      { monthlyTradeVolume: 250000000, monthlyCashToReserve: 225000 }
     ]
   });
 });
