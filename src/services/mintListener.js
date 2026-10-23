@@ -13,7 +13,7 @@ const { createDropshipOrder } = require('./cjOrder');
 const products = require('../config/products.json');
 
 // Contract and network configurations
-const CONTRACT_ADDRESS = process.env.GOLD_CONTRACT_ADDRESS || "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A";
+const CONTRACT_ADDRESS = process.env.GOLD_CONTRACT_ADDRESS || process.env.VITE_GOLD_CONTRACT_ADDRESS || "0x370495330547A1DdA7AbaB280fc0d858Cda65E54";
 const BASE_RPC_URL = process.env.BASE_RPC_URL || "https://mainnet.base.org";
 const DEFAULT_VID = process.env.CJ_DEFAULT_VID || products[0]?.vid || "97F0B837-F974-4ACF-AB92-79F22F229873";
 

@@ -65,7 +65,7 @@ const BASE_TOKEN_ADDRESSES = {
 // 🛰️ Model Context Protocol (MCP) Parameters
 const SCHEMA_PATH = path.join(__dirname, 'sovereign-rwa-index', 'build', 'schema.graphql');
 const SETTLEMENT_YAML_PATH = path.join(__dirname, 'prime_settlement.yaml');
-const CONTRACT_ADDRESS = "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A";
+const CONTRACT_ADDRESS = process.env.CONTRACT_ADDRESS || process.env.VITE_GOLD_CONTRACT_ADDRESS || "0x370495330547A1DdA7AbaB280fc0d858Cda65E54";
 const CORPORATE_DUNS = "064164611";
 
 // 💳 Initialize Stripe with Bulletproof Suffix Shield

@@ -7,7 +7,7 @@ clearing_house:
   auth_method: "GOOGLE_SECRET_MANAGER_RSA"
 tracking_ledger:
   network: "base-mainnet"
-  contract_address: "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A"
+  contract_address: "0x370495330547A1DdA7AbaB280fc0d858Cda65E54"
   primary_entity: "AttestationApproved"
 revenue_capture:
   routing_engine: "1inch-swap-aggregator"
