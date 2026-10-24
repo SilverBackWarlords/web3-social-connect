@@ -1,32 +1,30 @@
-# Environment Variables & Secrets (CRITICAL)
+# =========================
+# Environment & Secrets (CRITICAL)
+# =========================
 .env
 .env.*
 !.env.example
 functions/.env
 
-# API Keys & Certificates
+# =========================
+# API Keys, Tokens & Certificates
+# =========================
 *.pem
-*.json
-!package.json
-!tsconfig.json
-!firebase.json
-!components.json
-
-# Specific Private Key Files
+*.key
+*_key.json
+*_token.json
 cdp_api_key.json
 coinbase_cloud_api_key.json
 google-merchant-key.json
+github-app-key.pem
 web3-social-bot-key.json
 blogger_token.json
 
-# Hardhat & Smart Contract Artifacts
-artifacts/
-cache/
-typechain/
-typechain-types/
-
-# Gatsby & Node Build Artifacts
+# =========================
+# Node, Build & Output Artifacts
+# =========================
 node_modules/
+dist/
 public/
 .cache/
 npm-debug.log*
@@ -34,25 +32,29 @@ yarn-debug.log*
 yarn-error.log*
 cron_output.log
 
-# Firebase & Deployment Cache
+# =========================
+# Hardhat & Smart Contracts
+# =========================
+artifacts/
+cache/
+typechain/
+typechain-types/
+
+# =========================
+# Firebase & Deployments
+# =========================
 .firebase/
 .firebaserc.local
 
-# Data Imports & Analytics Dumps
+# =========================
+# Data Dumps & Local State
+# =========================
 ga4_automated_user_import.csv
 social_rotation_state.txt
 blogger-theme.xml.save
 
-# Terminal & OS Cache Files
-*PL*X*
+# =========================
+# OS & Editor Cache Files
+# =========================
 .DS_Store
 Thumbs.db
-.env
-
-# Sensitive Keys and Credentials
-*.pem
-*.key
-*_key.json
-*_token.json
-.env*
-!gatsby-config.js

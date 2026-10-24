@@ -97,10 +97,10 @@ app.use(cors({
 
 // 🔵 Base Mainnet Token Registry
 const BASE_TOKEN_ADDRESSES = {
-  ETH: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-  WETH: "0x4200000000000000000000000000000000000006",
-  USDC: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-  DAI: "0x50c5725949A6F0c72E6C4a641F24049A917DB0Cb"
+  ETH: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
+  NATIVE: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
+  WETH: '0x4200000000000000000000000000000000000006',
+  USDC: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
 };
 
 // 🛰️ Model Context Protocol (MCP) Parameters
@@ -368,16 +368,14 @@ async function executeSwapTransaction(resolvedFrom, resolvedAmount, toToken = 'U
   return txResponse.hash;
 }
 
-// Express Endpoints for Swaps & Settlements
 app.post(['/api/1inch/execute-swap', '/api/1inch/settle', '/api/mcp/settlement', '/api/mcp/trade-to-stable'], async (req, res) => {
   try {
-    const { fromToken = 'WETH', amount = '0.01', toToken = 'USDC', tokenAddress, amountInWei } = req.body;
+    const { fromToken = 'ETH', amount = '0.001', toToken = 'USDC', tokenAddress, amountInWei } = req.body;
     
     const resolvedFrom = tokenAddress || fromToken;
     const resolvedAmount = amountInWei ? (Number(amountInWei) / 1e18).toString() : amount;
     const apiKey = process.env.ONEINCH_API_KEY || process.env.ONE_INCH_API_KEY;
 
-    // Simulated fallback if API key is missing
     if (!apiKey) {
       return res.json({
         status: "success",
@@ -407,6 +405,7 @@ app.post(['/api/1inch/execute-swap', '/api/1inch/settle', '/api/mcp/settlement',
       });
     }
 
+    // Execute swap using native ETH or token
     const txHash = await executeSwapTransaction(resolvedFrom, resolvedAmount, toToken);
 
     return res.json({
@@ -457,11 +456,11 @@ app.get('/mcp/config', (req, res) => {
 });
 
 // ==========================================
-// 🤖 Autonomous Balance Monitor & Active Rebalancer (Every 15 Minutes)
+// 🤖 Autonomous Balance Monitor & Active Rebalancer
 // ==========================================
 const RUN_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
 
-setInterval(async () => {
+async function runAutonomousRebalancer() {
   console.log('⏰ [AUTONOMOUS-BOT] Running automated portfolio balance check on Base...');
   
   if (!operationalWallet) {
@@ -478,13 +477,11 @@ setInterval(async () => {
 
     const GAS_RESERVE = 0.0015;
     
-    // Check if surplus exceeds reserve + buffer
     if (ethBalance > GAS_RESERVE + 0.001) {
       const swapAmount = (ethBalance - GAS_RESERVE).toFixed(4);
-      console.log(`🚀 [AUTO-SWAP] Surplus detected! Executing automated swap of ${swapAmount} WETH -> USDC...`);
+      console.log(`🚀 [AUTO-SWAP] Surplus detected! Executing automated swap of ${swapAmount} ETH -> USDC...`);
       
-      // Execute live on-chain swap automatically
-      const txHash = await executeSwapTransaction('WETH', swapAmount, 'USDC');
+      const txHash = await executeSwapTransaction('ETH', swapAmount, 'USDC');
       console.log(`✅ [AUTO-SWAP SUCCESS] Transaction Hash: ${txHash}`);
 
     } else {
@@ -493,7 +490,13 @@ setInterval(async () => {
   } catch (err) {
     console.error('❌ [AUTONOMOUS-BOT ERROR]:', err.message);
   }
-}, RUN_INTERVAL_MS);
+}
+
+// 🚀 Fire immediately upon server startup
+runAutonomousRebalancer();
+
+// ⏰ Then continue running every 15 minutes
+setInterval(runAutonomousRebalancer, RUN_INTERVAL_MS);
 
 // Start Server under PM2 / Node
 app.listen(PORT, '0.0.0.0', () => {
