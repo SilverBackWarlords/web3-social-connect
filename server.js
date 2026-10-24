@@ -314,6 +314,22 @@ app.post(['/api/1inch/execute-swap', '/api/1inch/settle', '/api/mcp/settlement',
       return res.status(500).json({ error: "Operational wallet not initialized. Check EVM_PRIVATE_KEY in .env" });
     }
 
+    // ==========================================
+    // 🛡️ GAS GUARD SAFETY CHECK
+    // ==========================================
+    const nativeBalance = await operationalWallet.provider.getBalance(operationalWallet.address);
+    // Ethers v5 BigNumber or BigInt handling: check if less than 0.0005 ETH
+    const minRequiredGas = BigInt("500000000000000"); // 0.0005 ETH in wei
+
+    if (nativeBalance.lt ? nativeBalance.lt(minRequiredGas) : nativeBalance < minRequiredGas) {
+      console.warn(`⚠️ [SWAP ABORTED] Native gas balance too low.`);
+      return res.status(400).json({
+        error: "ABORTED_LOW_GAS",
+        message: `Native Base ETH balance is too low for safe execution. Minimum required: 0.0005 ETH.`
+      });
+    }
+    // ==========================================
+
     const swapUrl = `https://api.1inch.dev/swap/v6.0/8453/swap`;
     const response = await axios.get(swapUrl, {
       headers: {
