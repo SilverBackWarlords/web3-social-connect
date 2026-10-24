@@ -15,6 +15,38 @@ const __dirname = path.dirname(__filename);
 // Explicitly load root .env
 dotenv.config({ path: path.join(__dirname, '.env') });
 
+// 📊 GA4 Server-Side Telemetry Helper
+import fetch from 'node-fetch'; // ( or use native fetch if Node 18+ )
+
+async function sendGaServerEvent(eventName, eventParams = {}) {
+  const measurementId = 'G-H1CE1JM74N';
+  const apiSecret = process.env.GA4_API_SECRET; // Optional: configure in .env if using Measurement Protocol API secrets
+  
+  if (!apiSecret) {
+    // If no secret is set, skip or log locally to prevent unauthenticated errors
+    return;
+  }
+
+  try {
+    const url = `https://www.google-analytics.com/mp/collect?measurement_id=${measurementId}&api_secret=${apiSecret}`;
+    
+    await fetch(url, {
+      method: 'POST',
+      body: JSON.stringify({
+        client_id: 'backend_daemon_bot',
+        events: [
+          {
+            name: eventName,
+            params: eventParams
+          }
+        ]
+      })
+    });
+  } catch (err) {
+    console.error('⚠️ GA4 Telemetry Dispatch Error:', err.message);
+  }
+}
+
 // 🔐 Safe Ethers v5 & v6 ESM Dual-Compatibility Resolvers
 const verifyMessage = ethers.verifyMessage || ethers.utils?.verifyMessage;
 const isAddress = ethers.isAddress || ethers.utils?.isAddress;
@@ -280,23 +312,72 @@ app.post('/api/etherscan/query', async (req, res) => {
   }
 });
 
-// 💱 1inch DEX Swap & Autonomous Rebalancing Route
+// ==========================================
+// 💱 1inch DEX Swap & Autonomous Rebalancing Core
+// ==========================================
+
+/**
+ * Reusable core swap execution function for both API routes and background automation
+ */
+async function executeSwapTransaction(resolvedFrom, resolvedAmount, toToken = 'USDC') {
+  const apiKey = process.env.ONEINCH_API_KEY || process.env.ONE_INCH_API_KEY;
+  if (!apiKey) {
+    throw new Error("ONEINCH_API_KEY not configured in environment.");
+  }
+  if (!operationalWallet) {
+    throw new Error("Operational wallet not initialized.");
+  }
+
+  const srcTokenAddress = BASE_TOKEN_ADDRESSES?.[resolvedFrom.toUpperCase()] || resolvedFrom;
+  const dstTokenAddress = BASE_TOKEN_ADDRESSES?.[toToken.toUpperCase()] || toToken;
+  const is18Dec = String(srcTokenAddress).toLowerCase() !== String(BASE_TOKEN_ADDRESSES?.USDC || '').toLowerCase();
+  const rawAmountUnits = BigInt(Math.floor(parseFloat(resolvedAmount) * Math.pow(10, is18Dec ? 18 : 6))).toString();
+
+  const swapUrl = `https://api.1inch.dev/swap/v6.0/8453/swap`;
+  const response = await axios.get(swapUrl, {
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      Accept: 'application/json'
+    },
+    params: {
+      src: srcTokenAddress,
+      dst: dstTokenAddress,
+      amount: rawAmountUnits,
+      from: operationalWallet.address,
+      slippage: 1
+    },
+    timeout: 8000
+  });
+
+  const txData = response.data.tx;
+  if (!txData || !txData.data) {
+    throw new Error("Invalid response structure from 1inch swap API");
+  }
+
+  const txRequest = {
+    to: txData.to,
+    data: txData.data,
+    value: txData.value ? BigInt(txData.value) : 0n,
+    gasLimit: txData.gas ? BigInt(txData.gas) * 120n / 100n : 250000n
+  };
+
+  console.log(`🚀 [SWAP] Broadcasting 1inch swap transaction for ${resolvedAmount} ${resolvedFrom} -> ${toToken}...`);
+  const txResponse = await operationalWallet.sendTransaction(txRequest);
+  console.log(`✅ [SWAP] Transaction broadcasted! Hash: ${txResponse.hash}`);
+
+  return txResponse.hash;
+}
+
+// Express Endpoints for Swaps & Settlements
 app.post(['/api/1inch/execute-swap', '/api/1inch/settle', '/api/mcp/settlement', '/api/mcp/trade-to-stable'], async (req, res) => {
   try {
     const { fromToken = 'WETH', amount = '0.01', toToken = 'USDC', tokenAddress, amountInWei } = req.body;
     
-    // Support parameter aliases from MCP bot payloads
     const resolvedFrom = tokenAddress || fromToken;
     const resolvedAmount = amountInWei ? (Number(amountInWei) / 1e18).toString() : amount;
-
     const apiKey = process.env.ONEINCH_API_KEY || process.env.ONE_INCH_API_KEY;
 
-    const srcTokenAddress = BASE_TOKEN_ADDRESSES?.[resolvedFrom.toUpperCase()] || resolvedFrom;
-    const dstTokenAddress = BASE_TOKEN_ADDRESSES?.[toToken.toUpperCase()] || toToken;
-    const is18Dec = String(srcTokenAddress).toLowerCase() !== String(BASE_TOKEN_ADDRESSES?.USDC || '').toLowerCase();
-    const rawAmountUnits = BigInt(Math.floor(parseFloat(resolvedAmount) * Math.pow(10, is18Dec ? 18 : 6))).toString();
-
-    // If no 1inch API key is provided, return simulated quote/swap payload for local testing
+    // Simulated fallback if API key is missing
     if (!apiKey) {
       return res.json({
         status: "success",
@@ -314,11 +395,8 @@ app.post(['/api/1inch/execute-swap', '/api/1inch/settle', '/api/mcp/settlement',
       return res.status(500).json({ error: "Operational wallet not initialized. Check EVM_PRIVATE_KEY in .env" });
     }
 
-    // ==========================================
-    // 🛡️ GAS GUARD SAFETY CHECK
-    // ==========================================
+    // 🛡️ Gas Guard Safety Check
     const nativeBalance = await operationalWallet.provider.getBalance(operationalWallet.address);
-    // Ethers v5 BigNumber or BigInt handling: check if less than 0.0005 ETH
     const minRequiredGas = BigInt("500000000000000"); // 0.0005 ETH in wei
 
     if (nativeBalance.lt ? nativeBalance.lt(minRequiredGas) : nativeBalance < minRequiredGas) {
@@ -328,43 +406,12 @@ app.post(['/api/1inch/execute-swap', '/api/1inch/settle', '/api/mcp/settlement',
         message: `Native Base ETH balance is too low for safe execution. Minimum required: 0.0005 ETH.`
       });
     }
-    // ==========================================
 
-    const swapUrl = `https://api.1inch.dev/swap/v6.0/8453/swap`;
-    const response = await axios.get(swapUrl, {
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        Accept: 'application/json'
-      },
-      params: {
-        src: srcTokenAddress,
-        dst: dstTokenAddress,
-        amount: rawAmountUnits,
-        from: operationalWallet.address,
-        slippage: 1
-      },
-      timeout: 8000
-    });
-
-    const txData = response.data.tx;
-    if (!txData || !txData.data) {
-      return res.status(500).json({ error: "Invalid response structure from 1inch swap API", details: response.data });
-    }
-
-    const txRequest = {
-      to: txData.to,
-      data: txData.data,
-      value: txData.value ? BigInt(txData.value) : 0n,
-      gasLimit: txData.gas ? BigInt(txData.gas) * 120n / 100n : 250000n
-    };
-
-    console.log(`🚀 [SWAP] Broadcasting 1inch swap transaction from operational wallet...`);
-    const txResponse = await operationalWallet.sendTransaction(txRequest);
-    console.log(`✅ [SWAP] Transaction broadcasted! Hash: ${txResponse.hash}`);
+    const txHash = await executeSwapTransaction(resolvedFrom, resolvedAmount, toToken);
 
     return res.json({
       status: "SUCCESS",
-      txHash: txResponse.hash,
+      txHash,
       signer: operationalWallet.address,
       network: "Base Mainnet (8453)",
       fromToken: resolvedFrom,
@@ -377,7 +424,9 @@ app.post(['/api/1inch/execute-swap', '/api/1inch/settle', '/api/mcp/settlement',
   }
 });
 
-// 🛰️ Model Context Protocol (MCP) Configuration & Status
+// ==========================================
+// 🛰️ Model Context Protocol (MCP) Status
+// ==========================================
 const mcpServerConfig = {
   name: "RCS-Sovereign-MCP-Bridge",
   version: "2026.1.0",
@@ -407,7 +456,9 @@ app.get('/mcp/config', (req, res) => {
   res.json(mcpServerConfig);
 });
 
-// 🤖 Autonomous Balance Monitor & Safety Rebalancer (Runs every 15 minutes natively)
+// ==========================================
+// 🤖 Autonomous Balance Monitor & Active Rebalancer (Every 15 Minutes)
+// ==========================================
 const RUN_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
 
 setInterval(async () => {
@@ -419,21 +470,22 @@ setInterval(async () => {
   }
 
   try {
-    const rawBalance = await provider.getBalance(operationalWallet.address);
+    const rawBalance = await operationalWallet.provider.getBalance(operationalWallet.address);
     const formatEther = ethers.formatEther || ethers.utils?.formatEther;
     const ethBalance = parseFloat(formatEther(rawBalance));
 
     console.log(`📊 Wallet ETH Balance: ${ethBalance.toFixed(6)} ETH`);
 
     const GAS_RESERVE = 0.0015;
+    
+    // Check if surplus exceeds reserve + buffer
     if (ethBalance > GAS_RESERVE + 0.001) {
       const swapAmount = (ethBalance - GAS_RESERVE).toFixed(4);
-      console.log(`🚀 [AUTO-SWAP] Surplus detected! Manual trigger recommended or call 1inch route for ${swapAmount} ETH -> USDC.`);
+      console.log(`🚀 [AUTO-SWAP] Surplus detected! Executing automated swap of ${swapAmount} WETH -> USDC...`);
       
-      // Since your 1inch execution logic is wrapped in your Express route, 
-      // you can let your manual/API routes handle the trade payload securely, 
-      // or implement a direct fetch to your own local endpoint:
-      // await axios.post(`http://localhost:${PORT}/api/1inch/execute-swap`, { fromToken: 'WETH', amount: swapAmount, toToken: 'USDC' });
+      // Execute live on-chain swap automatically
+      const txHash = await executeSwapTransaction('WETH', swapAmount, 'USDC');
+      console.log(`✅ [AUTO-SWAP SUCCESS] Transaction Hash: ${txHash}`);
 
     } else {
       console.log('ℹ️ ETH balance within safe operational threshold. No rebalance needed.');
