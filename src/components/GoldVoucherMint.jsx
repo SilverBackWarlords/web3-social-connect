@@ -3,8 +3,8 @@ import products from "../config/products.json";
 
 // Pull contract address from environment variable (with fallback)
 const CONTRACT_ADDRESS =
-  process.env.GATSBY_GOLD_CONTRACT_ADDRESS ||
-  "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A";
+  process.env.VITE_GOLD_CONTRACT_ADDRESS ||
+  "0x370495330547A1DdA7AbaB280fc0d858Cda65E54";
 
 const CONTRACT_ABI = [
   "function buyGoldAsset() external payable",

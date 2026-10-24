@@ -44,13 +44,22 @@ if (process.env.EVM_PRIVATE_KEY) {
   console.warn("⚠️ [SIGNER] EVM_PRIVATE_KEY not found in environment. On-chain execution features will be disabled.");
 }
 
-// 🛡️ Security & CORS Middleware
+// 🛡️ Security & Dynamic CORS Configuration
+const defaultOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'https://web3-social-connect.web.app',
+  'https://web3-social-connect.onrender.com'
+];
+const customOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').filter(Boolean);
+const allowedOrigins = [...new Set([...defaultOrigins, ...customOrigins])];
+
 app.use(helmet({
   contentSecurityPolicy: false,
 }));
 
 app.use(cors({
-  origin: ['http://localhost:5173', 'http://127.0.0.1:5173', 'https://web3-social-connect.web.app'],
+  origin: allowedOrigins,
   credentials: true
 }));
 
@@ -92,7 +101,7 @@ const PRICE_MAP = {
   'fleet-node': process.env.STRIPE_FLEET_NODE_PRICE_ID || 'price_1TT4vNA8WGEzwz9iFalhZDk6'
 };
 
-// Webhook handler (Must be defined BEFORE express.json body parser)
+// 🛑 Stripe Webhook handler (Must be defined BEFORE express.json body parser)
 app.post(['/api/stripe-webhook', '/api/stripe/webhook'], express.raw({ type: 'application/json' }), async (req, res) => {
   const sig = req.headers['stripe-signature'];
   let event;
@@ -151,6 +160,9 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.text({ type: ['application/graphql', 'text/plain'] }));
 
+// Health Check Route
+app.get('/health', (_req, res) => res.json({ status: "ok", timestamp: Date.now() }));
+
 // 💳 Stripe Checkout Session Endpoints
 app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async (req, res) => {
   try {
@@ -161,7 +173,6 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async 
       ? 'https://web3-social-connect.web.app'
       : `${req.protocol}://${req.get('host')}`;
 
-    // Handle Ad-Hoc Items (e.g. Sovereign Gold Bar)
     if (itemName || amountInCents) {
       const title = itemName || 'Sovereign Gold Authenticated Bar (1g)';
       const priceCents = amountInCents || 7500;
@@ -191,7 +202,6 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async 
       return res.json({ id: session.id, url: session.url });
     }
 
-    // Handle Catalog Products via Price ID mapping
     const normalizedKey = productKey ? String(productKey).toLowerCase().trim() : '';
     const priceId = PRICE_MAP[normalizedKey] || PRICE_MAP[productKey];
 
@@ -546,6 +556,7 @@ app.post(['/api/1inch/execute-swap', '/api/1inch/settle', '/api/mcp/settlement']
   }
 });
 
+// 🛰️ Model Context Protocol (MCP) Configuration & Logic
 const mcpServerConfig = {
   name: "RCS-Sovereign-MCP-Bridge",
   version: "2026.1.0",
@@ -601,7 +612,7 @@ app.get('/api/mcp/status', (req, res) => {
       schema: "GET /mcp/schema",
       eas: "POST /mcp/eas",
       settlement: "GET|POST /mcp/settlement",
-      revenue: "GET /mcp/revenue",
+      revenue: "GET|POST /mcp/revenue",
       simulate: "GET|POST /mcp/simulate",
       mcpDropshipOrder: "POST /mcp/v1/dropship-order",
       etherscanQuery: "POST /api/etherscan/query",
@@ -926,6 +937,7 @@ app.post('/api/web3/verify-wallet', async (req, res) => {
   }
 });
 
+// Static File Serving & Catch-All Frontend Routing
 const distDir = path.join(__dirname, 'dist');
 if (fs.existsSync(distDir)) {
   app.use(express.static(distDir));
