@@ -428,10 +428,13 @@ setInterval(async () => {
     const GAS_RESERVE = 0.0015;
     if (ethBalance > GAS_RESERVE + 0.001) {
       const swapAmount = (ethBalance - GAS_RESERVE).toFixed(4);
-      console.log(`🚀 [AUTO-SWAP] Executing direct swap of ${swapAmount} WETH -> USDC...`);
+      console.log(`🚀 [AUTO-SWAP] Surplus detected! Manual trigger recommended or call 1inch route for ${swapAmount} ETH -> USDC.`);
+      
+      // Since your 1inch execution logic is wrapped in your Express route, 
+      // you can let your manual/API routes handle the trade payload securely, 
+      // or implement a direct fetch to your own local endpoint:
+      // await axios.post(`http://localhost:${PORT}/api/1inch/execute-swap`, { fromToken: 'WETH', amount: swapAmount, toToken: 'USDC' });
 
-      const swapResult = await execute1inchFeeSwap('WETH', swapAmount, 'USDC');
-      console.log('✅ [AUTO-SWAP COMPLETE]:', swapResult);
     } else {
       console.log('ℹ️ ETH balance within safe operational threshold. No rebalance needed.');
     }
