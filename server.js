@@ -391,6 +391,39 @@ app.get('/mcp/config', (req, res) => {
   res.json(mcpServerConfig);
 });
 
+// 🤖 Autonomous Balance Monitor & Safety Rebalancer (Runs every 15 minutes natively)
+const RUN_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
+
+setInterval(async () => {
+  console.log('⏰ [AUTONOMOUS-BOT] Running automated portfolio balance check on Base...');
+  
+  if (!operationalWallet) {
+    console.warn('⚠️ Operational wallet missing. Skipping automated execution.');
+    return;
+  }
+
+  try {
+    const rawBalance = await provider.getBalance(operationalWallet.address);
+    const formatEther = ethers.formatEther || ethers.utils?.formatEther;
+    const ethBalance = parseFloat(formatEther(rawBalance));
+
+    console.log(`📊 Wallet ETH Balance: ${ethBalance.toFixed(6)} ETH`);
+
+    const GAS_RESERVE = 0.0015;
+    if (ethBalance > GAS_RESERVE + 0.001) {
+      const swapAmount = (ethBalance - GAS_RESERVE).toFixed(4);
+      console.log(`🚀 [AUTO-SWAP] Executing direct swap of ${swapAmount} WETH -> USDC...`);
+
+      const swapResult = await execute1inchFeeSwap('WETH', swapAmount, 'USDC');
+      console.log('✅ [AUTO-SWAP COMPLETE]:', swapResult);
+    } else {
+      console.log('ℹ️ ETH balance within safe operational threshold. No rebalance needed.');
+    }
+  } catch (err) {
+    console.error('❌ [AUTONOMOUS-BOT ERROR]:', err.message);
+  }
+}, RUN_INTERVAL_MS);
+
 // Start Server under PM2 / Node
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Sovereign MCP Bridge & Backend active on port ${PORT} (Base L2 Connected)`);
