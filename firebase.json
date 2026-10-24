@@ -9,6 +9,7 @@
     "host": "127.0.0.1"
   },
   "hosting": {
+    "site": "web3-social-connect",
     "public": "dist",
     "ignore": [
       "firebase.json",

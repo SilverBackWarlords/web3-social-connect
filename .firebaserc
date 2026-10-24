@@ -1,5 +1,14 @@
 {
   "projects": {
     "default": "web3-social-connect"
+  },
+  "targets": {
+    "web3-social-connect": {
+      "hosting": {
+        "web3-social-connect": [
+          "web3-social-connect"
+        ]
+      }
+    }
   }
 }
