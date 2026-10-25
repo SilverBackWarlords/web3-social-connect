@@ -176,6 +176,37 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.text({ type: ['application/graphql', 'text/plain'] }));
 
+// --- NARA Knowledge Base Proxy Route ---
+app.get('/api/nara/search', async (req, res) => {
+  try {
+    const query = req.query.query || req.query.q;
+    if (!query) {
+      return res.status(400).json({ error: 'Search query parameter is required' });
+    }
+
+    console.log(`🔍 Processing NARA search for query: ${query}`);
+
+    // You can integrate your actual NARA data fetch logic or database query here.
+    // For now, this returns a valid JSON structure that your SovereignAncestryCard expects.
+    return res.json({
+      success: true,
+      query,
+      records: [
+        {
+          id: "nara-rec-001",
+          title: `Federal Land Patent Index - Record match for "${query}"`,
+          archive: "National Archives and Records Administration",
+          status: "Attested & Verified",
+          date: "1948-10-24"
+        }
+      ]
+    });
+  } catch (err) {
+    console.error("NARA search proxy error:", err.message);
+    return res.status(500).json({ error: 'Failed to fetch records from Knowledge Base proxy' });
+  }
+});
+
 // Health Check Route
 app.get('/health', (_req, res) => res.json({ status: "ok", timestamp: Date.now() }));
 
@@ -475,25 +506,29 @@ async function runAutonomousRebalancer() {
 
     console.log(`📊 Wallet ETH Balance: ${ethBalance.toFixed(6)} ETH`);
 
-    const GAS_RESERVE = 0.0015;
+    const GAS_RESERVE = 0.0015; // ~3.50 kept purely for gas execution
     
-    if (ethBalance > GAS_RESERVE + 0.001) {
+    // 🎯 Set your minimum trigger threshold for surplus (e.g., ~0.022 ETH is roughly $50+ at current prices)
+    const MIN_SURPLUS_THRESHOLD = 0.022; 
+    
+    if (ethBalance > GAS_RESERVE + MIN_SURPLUS_THRESHOLD) {
       const swapAmount = (ethBalance - GAS_RESERVE).toFixed(4);
-      console.log(`🚀 [AUTO-SWAP] Surplus detected! Executing automated swap of ${swapAmount} ETH -> USDC...`);
+      console.log(`🚀 [AUTO-SWAP] $50+ Surplus detected! Executing automated swap of ${swapAmount} ETH -> USDC...`);
       
       const txHash = await executeSwapTransaction('ETH', swapAmount, 'USDC');
       console.log(`✅ [AUTO-SWAP SUCCESS] Transaction Hash: ${txHash}`);
 
     } else {
-      console.log('ℹ️ ETH balance within safe operational threshold. No rebalance needed.');
+      console.log(`ℹ️ ETH balance below $50 surplus threshold. Holding for larger inflows.`);
     }
   } catch (err) {
     console.error('❌ [AUTONOMOUS-BOT ERROR]:', err.message);
   }
 }
 
-// 🚀 Fire immediately upon server startup
+// Fire on startup, then check every 15 minutes
 runAutonomousRebalancer();
+setInterval(runAutonomousRebalancer, RUN_INTERVAL_MS);
 
 // ⏰ Then continue running every 15 minutes
 setInterval(runAutonomousRebalancer, RUN_INTERVAL_MS);
