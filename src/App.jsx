@@ -1,5 +1,6 @@
 import React from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
+import SovereignMiningCard from "./components/SovereignMiningCard";
 import SovereignAncestryCard from "./components/SovereignAncestryCard";
 import SovereignFeed from "./components/SovereignFeed";
 import SovereignSettings from "./components/SovereignSettings";
@@ -32,6 +33,7 @@ export default function App() {
         boxSizing: "border-box",
         flex: "1"
       }}>
+        <SovereignMiningCard />
         <SovereignAncestryCard />
         <SupplyChainHub />
         <SovereignFeed />
