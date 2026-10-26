@@ -21,6 +21,9 @@ importers:
       '@graphprotocol/graph-ts':
         specifier: ^0.38.2
         version: 0.38.2
+      '@neynar/nodejs-sdk':
+        specifier: ^3.177.0
+        version: 3.177.0(bufferutil@4.1.0)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)(utf-8-validate@6.0.6)(zod@3.25.76)
       '@paypal/react-paypal-js':
         specifier: ^8.7.0
         version: 8.9.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -1399,6 +1402,10 @@ packages:
     cpu: [x64]
     os: [linux]
     libc: [glibc]
+
+  '@neynar/nodejs-sdk@3.177.0':
+    resolution: {integrity: sha512-zPvlSxp5nUKOPsRWNvMzROKfbn1ys+RDxBm3YbnTYojwKeIQy49gjq5f/Dfbp4A/sEfH87vip9BS/2Oi0wgo7w==}
+    engines: {node: '>=19.9.0'}
 
   '@nicolo-ribaudo/eslint-scope-5-internals@5.1.1-v1':
     resolution: {integrity: sha512-54/JRvkLIzzDWshCWfuhadfrfZVPiElY8Fcgmg1HroEly/EDSszzhBAsarCux+D/kOslTRquNzuyGSmUSTTHGg==}
@@ -11238,6 +11245,19 @@ snapshots:
 
   '@napi-rs/lzma-linux-x64-gnu@1.5.1':
     optional: true
+
+  '@neynar/nodejs-sdk@3.177.0(bufferutil@4.1.0)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)(utf-8-validate@6.0.6)(zod@3.25.76)':
+    dependencies:
+      axios: 1.20.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      semver: 7.8.5
+      viem: 2.57.7(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6)(zod@3.25.76)
+    transitivePeerDependencies:
+      - bufferutil
+      - debug
+      - supports-color
+      - typescript
+      - utf-8-validate
+      - zod
 
   '@nicolo-ribaudo/eslint-scope-5-internals@5.1.1-v1':
     dependencies:

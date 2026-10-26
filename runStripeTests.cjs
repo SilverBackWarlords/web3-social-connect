@@ -6,8 +6,8 @@ function transmitTestEvent(eventName, payloadObject) {
   
   const options = {
     hostname: "127.0.0.1",
-    port: 8080,
-    path: "/webhook",
+    port: 3000,
+    path: "/api/stripe-webhook",
     method: "POST",
     headers: {
       "Content-Type": "application/json",

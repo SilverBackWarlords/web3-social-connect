@@ -29,7 +29,7 @@ export default function SovereignAncestryCard() {
     }
   };
 
-  // Extract records array regardless of whether backend returns top-level or nested format
+  // Extract records array regardless of top-level or nested format
   const records = result?.records || result?.data?.records || [];
 
   return (
@@ -140,16 +140,18 @@ export default function SovereignAncestryCard() {
               }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                   <span style={{ color: "#39ff14", fontSize: "0.8rem", fontWeight: "bold" }}>
-                    [{record.recordGroup || "ARCHIVAL INDEX"}] {record.level || "Record"}
+                    [{record.recordGroup || record.sourceType || "ARCHIVAL INDEX"}] {record.level || "Record"}
                   </span>
                   <span style={{ color: "#64748b", fontSize: "0.7rem", fontFamily: "monospace" }}>
                     NAID: {record.naId || "N/A"}
                   </span>
                 </div>
                 <h4 style={{ color: "#f8fafc", margin: 0, fontSize: "0.9rem" }}>{record.title}</h4>
-                <p style={{ color: "#94a3b8", margin: 0, fontSize: "0.8rem", lineHeight: "1.4" }}>
-                  {record.description}
-                </p>
+                {(record.description || record.archive || record.status) && (
+                  <p style={{ color: "#94a3b8", margin: 0, fontSize: "0.8rem", lineHeight: "1.4" }}>
+                    {record.description || record.archive || record.status}
+                  </p>
+                )}
                 {record.url && (
                   <a
                     href={record.url}
@@ -157,7 +159,7 @@ export default function SovereignAncestryCard() {
                     rel="noopener noreferrer"
                     style={{ color: "#00f0ff", fontSize: "0.75rem", textDecoration: "none", marginTop: "4px", fontWeight: "500" }}
                   >
-                    🔗 View on National Archives Catalog &rarr;
+                    🔗 View on {record.sourceType || record.archive || "Official Archive"} &rarr;
                   </a>
                 )}
               </div>

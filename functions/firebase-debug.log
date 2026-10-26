@@ -1,0 +1,187 @@
+[debug] [2026-10-26T02:43:31.794Z] ----------------------------------------------------------------------
+[debug] [2026-10-26T02:43:31.967Z] Command:       /home/rcsonework/.config/nvm/versions/node/v20.20.2/bin/node /home/rcsonework/.config/nvm/versions/node/v20.20.2/bin/firebase deploy --only functions
+[debug] [2026-10-26T02:43:31.970Z] CLI Version:   15.34.1
+[debug] [2026-10-26T02:43:31.971Z] Platform:      linux
+[debug] [2026-10-26T02:43:31.972Z] Node Version:  v20.20.2
+[debug] [2026-10-26T02:43:31.974Z] Detected Agent: unknown
+[debug] [2026-10-26T02:43:31.976Z] Time:          Sun Oct 25 2026 22:43:31 GMT-0400 (Eastern Daylight Time)
+[debug] [2026-10-26T02:43:31.977Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-10-26T02:43:43.077Z] Object "/auth" in "firebase.json" has unknown property: {"additionalProperty":"port"}
+[debug] [2026-10-26T02:43:43.102Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-10-26T02:43:43.103Z] > authorizing via signed-in user (rcsonework@gmail.com)
+[debug] [2026-10-26T02:43:43.105Z] [iam] checking project web3-social-connect for permissions ["cloudfunctions.functions.create","cloudfunctions.functions.delete","cloudfunctions.functions.get","cloudfunctions.functions.list","cloudfunctions.functions.update","cloudfunctions.operations.get","firebase.projects.get"]
+[debug] [2026-10-26T02:43:43.111Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:43.112Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:43.117Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/web3-social-connect:testIamPermissions [none]
+[debug] [2026-10-26T02:43:43.118Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/web3-social-connect:testIamPermissions  x-goog-user-project=web3-social-connect
+[debug] [2026-10-26T02:43:43.119Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/web3-social-connect:testIamPermissions {"permissions":["cloudfunctions.functions.create","cloudfunctions.functions.delete","cloudfunctions.functions.get","cloudfunctions.functions.list","cloudfunctions.functions.update","cloudfunctions.operations.get","firebase.projects.get"]}
+[debug] [2026-10-26T02:43:43.872Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/web3-social-connect:testIamPermissions 200
+[debug] [2026-10-26T02:43:43.874Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/web3-social-connect:testIamPermissions {"permissions":["cloudfunctions.functions.create","cloudfunctions.functions.delete","cloudfunctions.functions.get","cloudfunctions.functions.list","cloudfunctions.functions.update","cloudfunctions.operations.get","firebase.projects.get"]}
+[debug] [2026-10-26T02:43:43.876Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:43.877Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:43.878Z] >>> [apiv2][query] POST https://iam.googleapis.com/v1/projects/web3-social-connect/serviceAccounts/web3-social-connect@appspot.gserviceaccount.com:testIamPermissions [none]
+[debug] [2026-10-26T02:43:43.878Z] >>> [apiv2][body] POST https://iam.googleapis.com/v1/projects/web3-social-connect/serviceAccounts/web3-social-connect@appspot.gserviceaccount.com:testIamPermissions {"permissions":["iam.serviceAccounts.actAs"]}
+[debug] [2026-10-26T02:43:44.309Z] <<< [apiv2][status] POST https://iam.googleapis.com/v1/projects/web3-social-connect/serviceAccounts/web3-social-connect@appspot.gserviceaccount.com:testIamPermissions 200
+[debug] [2026-10-26T02:43:44.309Z] <<< [apiv2][body] POST https://iam.googleapis.com/v1/projects/web3-social-connect/serviceAccounts/web3-social-connect@appspot.gserviceaccount.com:testIamPermissions {"permissions":["iam.serviceAccounts.actAs"]}
+[info] 
+[info] === Deploying to 'web3-social-connect'...
+[info] 
+[info] i  deploying functions 
+[debug] [2026-10-26T02:43:44.331Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:44.331Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:44.332Z] >>> [apiv2][query] GET https://cloudresourcemanager.googleapis.com/v1/projects/web3-social-connect [none]
+[debug] [2026-10-26T02:43:44.488Z] <<< [apiv2][status] GET https://cloudresourcemanager.googleapis.com/v1/projects/web3-social-connect 200
+[debug] [2026-10-26T02:43:44.489Z] <<< [apiv2][body] GET https://cloudresourcemanager.googleapis.com/v1/projects/web3-social-connect {"projectNumber":"1048757473780","projectId":"web3-social-connect","lifecycleState":"ACTIVE","name":"Web3 Social Connect","labels":{"monospace-workspace-id":"studio-3362093711","firebase":"enabled","firebase-core":"disabled"},"createTime":"2025-08-27T02:47:05.483487Z"}
+[info] i  functions: preparing codebase default for deployment 
+[info] i  functions: ensuring required API cloudfunctions.googleapis.com is enabled... 
+[info] i  functions: ensuring required API cloudbuild.googleapis.com is enabled... 
+[info] i  artifactregistry: ensuring required API artifactregistry.googleapis.com is enabled... 
+[debug] [2026-10-26T02:43:44.500Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:44.501Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:44.502Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/web3-social-connect/adminSdkConfig [none]
+[debug] [2026-10-26T02:43:45.025Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/web3-social-connect/adminSdkConfig 200
+[debug] [2026-10-26T02:43:45.026Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects/web3-social-connect/adminSdkConfig {"projectId":"web3-social-connect","databaseURL":"https://web3-social-connect-default-rtdb.firebaseio.com","storageBucket":"web3-social-connect.firebasestorage.app"}
+[debug] [2026-10-26T02:43:45.029Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:45.030Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:45.031Z] >>> [apiv2][query] GET https://runtimeconfig.googleapis.com/v1beta1/projects/web3-social-connect/configs [none]
+[debug] [2026-10-26T02:43:45.506Z] <<< [apiv2][status] GET https://runtimeconfig.googleapis.com/v1beta1/projects/web3-social-connect/configs 200
+[debug] [2026-10-26T02:43:45.507Z] <<< [apiv2][body] GET https://runtimeconfig.googleapis.com/v1beta1/projects/web3-social-connect/configs {"configs":[{"name":"projects/web3-social-connect/configs/gemini"},{"name":"projects/web3-social-connect/configs/stripe"}]}
+[debug] [2026-10-26T02:43:45.512Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:45.513Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:45.516Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:45.517Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:45.520Z] >>> [apiv2][query] GET https://runtimeconfig.googleapis.com/v1beta1/projects/web3-social-connect/configs/gemini/variables [none]
+[debug] [2026-10-26T02:43:45.526Z] >>> [apiv2][query] GET https://runtimeconfig.googleapis.com/v1beta1/projects/web3-social-connect/configs/stripe/variables [none]
+[debug] [2026-10-26T02:43:45.732Z] <<< [apiv2][status] GET https://runtimeconfig.googleapis.com/v1beta1/projects/web3-social-connect/configs/gemini/variables 200
+[debug] [2026-10-26T02:43:45.733Z] <<< [apiv2][body] GET https://runtimeconfig.googleapis.com/v1beta1/projects/web3-social-connect/configs/gemini/variables {"variables":[{"name":"projects/web3-social-connect/configs/gemini/variables/key","updateTime":"2026-01-10T20:05:23.455095295Z"}]}
+[debug] [2026-10-26T02:43:45.736Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:45.736Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:45.737Z] >>> [apiv2][query] GET https://runtimeconfig.googleapis.com/v1beta1/projects/web3-social-connect/configs/gemini/variables/key [none]
+[debug] [2026-10-26T02:43:45.916Z] <<< [apiv2][status] GET https://runtimeconfig.googleapis.com/v1beta1/projects/web3-social-connect/configs/stripe/variables 200
+[debug] [2026-10-26T02:43:45.917Z] <<< [apiv2][body] GET https://runtimeconfig.googleapis.com/v1beta1/projects/web3-social-connect/configs/stripe/variables {"variables":[{"name":"projects/web3-social-connect/configs/stripe/variables/secret","updateTime":"2026-01-11T05:03:49.371471427Z"}]}
+[debug] [2026-10-26T02:43:45.919Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:45.920Z] Checked if tokens are valid: true, expires at: 1792985509905
+[debug] [2026-10-26T02:43:45.921Z] >>> [apiv2][query] GET https://runtimeconfig.googleapis.com/v1beta1/projects/web3-social-connect/configs/stripe/variables/secret [none]
+[debug] [2026-10-26T02:43:46.081Z] <<< [apiv2][status] GET https://runtimeconfig.googleapis.com/v1beta1/projects/web3-social-connect/configs/stripe/variables/secret 200
+[debug] [2026-10-26T02:43:46.083Z] <<< [apiv2][body] GET https://runtimeconfig.googleapis.com/v1beta1/projects/web3-social-connect/configs/stripe/variables/secret {"name":"projects/web3-social-connect/configs/stripe/variables/secret","updateTime":"2026-01-11T05:03:49.371471427Z","text":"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"}
+[debug] [2026-10-26T02:43:46.163Z] <<< [apiv2][status] GET https://runtimeconfig.googleapis.com/v1beta1/projects/web3-social-connect/configs/gemini/variables/key 200
+[debug] [2026-10-26T02:43:46.165Z] <<< [apiv2][body] GET https://runtimeconfig.googleapis.com/v1beta1/projects/web3-social-connect/configs/gemini/variables/key {"name":"projects/web3-social-connect/configs/gemini/variables/key","updateTime":"2026-01-10T20:05:23.455095295Z","text":"AIzaSyCygP4QAbn2-G7h03ENkqlhJ1iZrhKEOVk"}
+[debug] [2026-10-26T02:43:46.195Z] Validating nodejs source
+[warn] ⚠  functions: Runtime Node.js 20 was deprecated on 2026-04-30 and will be decommissioned on 2026-10-30, after which you will not be able to deploy without upgrading. Consider upgrading now to avoid disruption. See https://cloud.google.com/functions/docs/runtime-support for full details on the lifecycle policy 
+[warn] ⚠  functions: Couldn't find firebase-functions package in your source code. Have you run 'npm install'? 
+[debug] [2026-10-26T02:43:46.234Z] getFunctionsSDKVersion encountered error: Cannot find module 'firebase-functions'
+Require stack:
+- /home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/deploy/functions/runtimes/node/versioning.js
+- /home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/deploy/functions/runtimes/node/index.js
+- /home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/deploy/functions/runtimes/index.js
+- /home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/deploy/functions/prepare.js
+- /home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/emulator/functionsEmulatorShared.js
+- /home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/frameworks/index.js
+- /home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/deploy/hosting/prepare.js
+- /home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/deploy/hosting/index.js
+- /home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/deploy/index.js
+- /home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/checkValidTargetFilters.js
+- /home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/commands/deploy.js
+- /home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/commands/index.js
+- /home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/index.js
+- /home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/bin/cli.js
+- /home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/bin/firebase.js {"code":"MODULE_NOT_FOUND","requireStack":["/home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/deploy/functions/runtimes/node/versioning.js","/home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/deploy/functions/runtimes/node/index.js","/home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/deploy/functions/runtimes/index.js","/home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/deploy/functions/prepare.js","/home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/emulator/functionsEmulatorShared.js","/home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/frameworks/index.js","/home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/deploy/hosting/prepare.js","/home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/deploy/hosting/index.js","/home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/deploy/index.js","/home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/checkValidTargetFilters.js","/home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/commands/deploy.js","/home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/commands/index.js","/home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/index.js","/home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/bin/cli.js","/home/rcsonework/.config/nvm/versions/node/v20.20.2/lib/node_modules/firebase-tools/lib/bin/firebase.js"]}
+[debug] [2026-10-26T02:43:46.237Z] checkFunctionsSDKVersion encountered error: Invalid Version:  {}
+[debug] [2026-10-26T02:43:46.256Z] > [functions] package.json contents: {
+  "name": "web3-social-connect",
+  "version": "1.0.0",
+  "description": "Decentralized social connect integration and e-commerce platform",
+  "main": "server.js",
+  "engines": {
+    "node": "20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "server": "node --env-file=.env server.js",
+    "mcp-bridge": "node mcpDataBridge.js",
+    "mcp-test": "node mcpDataBridge.js 'verify contract parameters'",
+    "clean": "rm -rf dist public node_modules/.vite",
+    "build": "rm -rf dist && vite build",
+    "dev": "vite",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "pnpm": {
+    "overrides": {
+      "qr": "0.5.5"
+    }
+  },
+  "dependencies": {
+    "@ethereum-attestation-service/eas-sdk": "^2.9.1",
+    "@farcaster/miniapp-sdk": "^0.2.0",
+    "@graphprotocol/graph-ts": "^0.38.2",
+    "@neynar/nodejs-sdk": "^3.177.0",
+    "@paypal/react-paypal-js": "^8.7.0",
+    "@pinata/sdk": "^2.1.0",
+    "@pm2/io": "^6.1.0",
+    "@rainbow-me/rainbowkit": "^2.2.11",
+    "@tanstack/react-query": "^5.104.2",
+    "@thirdweb-dev/react": "^4.9.4",
+    "@walletconnect/ethereum-provider": "^2.14.0",
+    "ajv": "^8.17.1",
+    "axios": "^1.7.2",
+    "cors": "^2.8.5",
+    "dotenv": "^18.0.3",
+    "es-errors": "^1.3.0",
+    "ethers": "^5.7.2",
+    "express": "^5.2.1",
+    "firebase": "^10.12.0",
+    "firebase-admin": "^12.1.0",
+    "google-auth-library": "^9.11.0",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.2",
+    "megalodon": "^9.0.0",
+    "mongodb": "^6.8.0",
+    "node-fetch": "^3.3.2",
+    "os-browserify": "^0.3.0",
+    "path-browserify": "^1.0.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-helmet": "^6.1.0",
+    "ssh2-sftp-client": "^12.1.1",
+    "stripe": "^16.12.0",
+    "url": "^0.11.4",
+    "util": "^0.12.5",
+    "uuid": "^14.0.2",
+    "viem": "^2.17.0",
+    "wagmi": "^3.7.7"
+  },
+  "devDependencies": {
+    "@babel/eslint-parser": "^7.24.7",
+    "@babel/preset-react": "^7.24.7",
+    "@coinbase/coinbase-sdk": "^0.14.0",
+    "@googleapis/content": "^12.0.0",
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@stripe/cli": "^1.21.0",
+    "@types/node": "^20.14.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "assert": "^2.1.0",
+    "browserify-zlib": "^0.2.0",
+    "buffer": "^6.0.3",
+    "crypto-browserify": "^3.12.0",
+    "firebase-tools": "^13.12.0",
+    "googleapis": "^140.0.0",
+    "hardhat": "^2.22.5",
+    "https-browserify": "^1.0.0",
+    "process": "^0.11.10",
+    "stream-browserify": "^3.0.0",
+    "stream-http": "^3.2.0",
+    "typescript": "^5.5.2",
+    "vite": "^5.3.1"
+  },
+  "type": "module"
+}
+[debug] [2026-10-26T02:43:46.262Z] Building nodejs source
+[debug] [2026-10-26T02:43:46.279Z] Failed to validate key PORT: Error: Key PORT is reserved for internal use.
+[debug] [2026-10-26T02:43:46.281Z] Failed to validate key FIREBASE_SERVICE_ACCOUNT_JSON: Error: Key FIREBASE_SERVICE_ACCOUNT_JSON starts with a reserved prefix (X_GOOGLE_ FIREBASE_ EXT_ KIT_)
+[error] Error: Failed to load environment variables from .env.:
+[error] - Error Key PORT is reserved for internal use.
+[error] - Error Key FIREBASE_SERVICE_ACCOUNT_JSON starts with a reserved prefix (X_GOOGLE_ FIREBASE_ EXT_ KIT_)

@@ -8,6 +8,8 @@ import Stripe from 'stripe';
 import cors from 'cors';
 import helmet from 'helmet';
 import { ethers } from 'ethers';
+import admin from 'firebase-admin';
+import fetch from 'node-fetch';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,31 +17,35 @@ const __dirname = path.dirname(__filename);
 // Explicitly load root .env
 dotenv.config({ path: path.join(__dirname, '.env') });
 
-// 📊 GA4 Server-Side Telemetry Helper
-import fetch from 'node-fetch'; // ( or use native fetch if Node 18+ )
+// 🔥 Initialize Firebase Admin SDK for Tap-to-Earn Reward Storage
+if (!admin.apps.length) {
+  try {
+    admin.initializeApp({
+      credential: admin.credential.applicationDefault()
+    });
+    console.log("🔥 [FIREBASE] Admin initialized successfully.");
+  } catch (fbErr) {
+    console.warn("⚠️ [FIREBASE] Initialization warning:", fbErr.message);
+  }
+}
+const db = admin.firestore();
 
+// 📊 GA4 Server-Side Telemetry Helper
 async function sendGaServerEvent(eventName, eventParams = {}) {
   const measurementId = 'G-H1CE1JM74N';
-  const apiSecret = process.env.GA4_API_SECRET; // Optional: configure in .env if using Measurement Protocol API secrets
+  const apiSecret = process.env.GA4_API_SECRET;
   
   if (!apiSecret) {
-    // If no secret is set, skip or log locally to prevent unauthenticated errors
     return;
   }
 
   try {
     const url = `https://www.google-analytics.com/mp/collect?measurement_id=${measurementId}&api_secret=${apiSecret}`;
-    
     await fetch(url, {
       method: 'POST',
       body: JSON.stringify({
         client_id: 'backend_daemon_bot',
-        events: [
-          {
-            name: eventName,
-            params: eventParams
-          }
-        ]
+        events: [{ name: eventName, params: eventParams }]
       })
     });
   } catch (err) {
@@ -223,6 +229,191 @@ app.get('/api/nara/search', async (req, res) => {
 // Health Check Route
 app.get('/health', (_req, res) => res.json({ status: "ok", timestamp: Date.now() }));
 
+// 🟡 Tap-to-Earn Reward Tracking Endpoint (Firestore Backed)
+app.post('/api/tap', async (req, res) => {
+  try {
+    const { fid, walletAddress } = req.body;
+
+    if (!fid && !walletAddress) {
+      return res.status(400).json({ success: false, error: "User identity (FID or Wallet) required." });
+    }
+
+    const userId = String(fid || walletAddress);
+    const userRef = db.collection('tap_rewards').doc(userId);
+
+    await db.runTransaction(async (transaction) => {
+      const doc = await transaction.get(userRef);
+      if (!doc.exists) {
+        transaction.set(userRef, {
+          fid: fid || null,
+          walletAddress: walletAddress || null,
+          goldBalance: 0.01,
+          tapCount: 1,
+          lastTapped: new Date().toISOString()
+        });
+      } else {
+        const newBalance = (doc.data().goldBalance || 0) + 0.01;
+        const newCount = (doc.data().tapCount || 0) + 1;
+        transaction.update(userRef, {
+          goldBalance: Number(newBalance.toFixed(4)),
+          tapCount: newCount,
+          lastTapped: new Date().toISOString()
+        });
+      }
+    });
+
+    const updatedDoc = await userRef.get();
+    res.json({ 
+      success: true, 
+      message: "Tap recorded successfully!", 
+      data: updatedDoc.data() 
+    });
+
+  } catch (err) {
+    console.error("Tap error:", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ==========================================
+// 💱 1inch DEX Swap & Autonomous Rebalancing Core
+// ==========================================
+async function executeSwapTransaction(resolvedFrom, resolvedAmount, toToken = 'USDC') {
+  const apiKey = process.env.ONEINCH_API_KEY || process.env.ONE_INCH_API_KEY;
+  if (!apiKey) {
+    throw new Error("ONEINCH_API_KEY not configured in environment.");
+  }
+  if (!operationalWallet) {
+    throw new Error("Operational wallet not initialized.");
+  }
+
+  const srcTokenAddress = BASE_TOKEN_ADDRESSES?.[resolvedFrom.toUpperCase()] || resolvedFrom;
+  const dstTokenAddress = BASE_TOKEN_ADDRESSES?.[toToken.toUpperCase()] || toToken;
+  const is18Dec = String(srcTokenAddress).toLowerCase() !== String(BASE_TOKEN_ADDRESSES?.USDC || '').toLowerCase();
+  const rawAmountUnits = BigInt(Math.floor(parseFloat(resolvedAmount) * Math.pow(10, is18Dec ? 18 : 6))).toString();
+
+  const swapUrl = `https://api.1inch.dev/swap/v6.0/8453/swap`;
+  const response = await axios.get(swapUrl, {
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      Accept: 'application/json'
+    },
+    params: {
+      src: srcTokenAddress,
+      dst: dstTokenAddress,
+      amount: rawAmountUnits,
+      from: operationalWallet.address,
+      slippage: 1
+    },
+    timeout: 8000
+  });
+
+  const txData = response.data.tx;
+  if (!txData || !txData.data) {
+    throw new Error("Invalid response structure from 1inch swap API");
+  }
+
+  const txRequest = {
+    to: txData.to,
+    data: txData.data,
+    value: txData.value ? BigInt(txData.value) : 0n,
+    gasLimit: txData.gas ? BigInt(txData.gas) * 120n / 100n : 250000n
+  };
+
+  console.log(`🚀 [SWAP] Broadcasting 1inch swap transaction for ${resolvedAmount} ${resolvedFrom} -> ${toToken}...`);
+  const txResponse = await operationalWallet.sendTransaction(txRequest);
+  console.log(`✅ [SWAP] Transaction broadcasted! Hash: ${txResponse.hash}`);
+
+  return txResponse.hash;
+}
+
+app.post(['/api/1inch/execute-swap', '/api/1inch/settle', '/api/mcp/settlement', '/api/mcp/trade-to-stable'], async (req, res) => {
+  try {
+    const { fromToken = 'ETH', amount = '0.001', toToken = 'USDC', tokenAddress, amountInWei } = req.body;
+    
+    const resolvedFrom = tokenAddress || fromToken;
+    const resolvedAmount = amountInWei ? (Number(amountInWei) / 1e18).toString() : amount;
+    const apiKey = process.env.ONEINCH_API_KEY || process.env.ONE_INCH_API_KEY;
+
+    if (!apiKey) {
+      return res.json({
+        status: "success",
+        routingMode: "SIMULATED_MOCK_ROUTING",
+        network: "Base Mainnet (8453)",
+        fromToken: resolvedFrom,
+        toToken: toToken,
+        inputAmount: resolvedAmount,
+        quotedUsdcAmount: (parseFloat(resolvedAmount) * 3200).toFixed(2),
+        note: "ONEINCH_API_KEY not configured. Returned simulated local conversion."
+      });
+    }
+
+    if (!operationalWallet) {
+      return res.status(500).json({ error: "Operational wallet not initialized. Check EVM_PRIVATE_KEY in .env" });
+    }
+
+    // 🛡️ Gas Guard Safety Check
+    const nativeBalance = await operationalWallet.provider.getBalance(operationalWallet.address);
+    const minRequiredGas = BigInt("500000000000000"); // 0.0005 ETH in wei
+
+    if (nativeBalance.lt ? nativeBalance.lt(minRequiredGas) : nativeBalance < minRequiredGas) {
+      console.warn(`⚠️ [SWAP ABORTED] Native gas balance too low.`);
+      return res.status(400).json({
+        error: "ABORTED_LOW_GAS",
+        message: `Native Base ETH balance is too low for safe execution. Minimum required: 0.0005 ETH.`
+      });
+    }
+
+    const txHash = await executeSwapTransaction(resolvedFrom, resolvedAmount, toToken);
+
+    return res.json({
+      status: "SUCCESS",
+      txHash,
+      signer: operationalWallet.address,
+      network: "Base Mainnet (8453)",
+      fromToken: resolvedFrom,
+      toToken,
+      amount: resolvedAmount
+    });
+  } catch (err) {
+    console.error(`❌ [SWAP ERROR]:`, err.message);
+    return res.status(500).json({ error: err.message, details: err.response?.data || null });
+  }
+});
+
+// ==========================================
+// 🛰️ Model Context Protocol (MCP) Status
+// ==========================================
+const mcpServerConfig = {
+  name: "RCS-Sovereign-MCP-Bridge",
+  version: "2026.1.0",
+  protocolVersion: "2026-07-15",
+  capabilities: {
+    resources: { subscribe: true },
+    tools: { list: true }
+  }
+};
+
+app.get('/api/mcp/status', (req, res) => {
+  res.json({
+    status: "online",
+    config: mcpServerConfig,
+    endpoints: {
+      config: "GET /mcp/config",
+      query: "GET|POST /mcp/query",
+      settlement: "GET|POST /mcp/settlement",
+      executeSwap: "POST /api/1inch/execute-swap",
+      tradeToStable: "POST /api/mcp/trade-to-stable",
+      checkout: "POST /api/create-checkout-session",
+      tapReward: "POST /api/tap"
+    }
+  });
+});
+
+app.get('/mcp/config', (req, res) => {
+  res.json(mcpServerConfig);
+});
+
 // 💳 Stripe Checkout Session Endpoints
 app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async (req, res) => {
   try {
@@ -356,197 +547,13 @@ app.post('/api/etherscan/query', async (req, res) => {
   }
 });
 
-// ==========================================
-// 💱 1inch DEX Swap & Autonomous Rebalancing Core
-// ==========================================
+// Export the app so functions/index.js can import it
+export default app;
 
-/**
- * Reusable core swap execution function for both API routes and background automation
- */
-async function executeSwapTransaction(resolvedFrom, resolvedAmount, toToken = 'USDC') {
-  const apiKey = process.env.ONEINCH_API_KEY || process.env.ONE_INCH_API_KEY;
-  if (!apiKey) {
-    throw new Error("ONEINCH_API_KEY not configured in environment.");
-  }
-  if (!operationalWallet) {
-    throw new Error("Operational wallet not initialized.");
-  }
-
-  const srcTokenAddress = BASE_TOKEN_ADDRESSES?.[resolvedFrom.toUpperCase()] || resolvedFrom;
-  const dstTokenAddress = BASE_TOKEN_ADDRESSES?.[toToken.toUpperCase()] || toToken;
-  const is18Dec = String(srcTokenAddress).toLowerCase() !== String(BASE_TOKEN_ADDRESSES?.USDC || '').toLowerCase();
-  const rawAmountUnits = BigInt(Math.floor(parseFloat(resolvedAmount) * Math.pow(10, is18Dec ? 18 : 6))).toString();
-
-  const swapUrl = `https://api.1inch.dev/swap/v6.0/8453/swap`;
-  const response = await axios.get(swapUrl, {
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      Accept: 'application/json'
-    },
-    params: {
-      src: srcTokenAddress,
-      dst: dstTokenAddress,
-      amount: rawAmountUnits,
-      from: operationalWallet.address,
-      slippage: 1
-    },
-    timeout: 8000
+// Only spin up the HTTP server when running server.js directly
+if (process.argv[1] === __filename) {
+  const PORT = process.env.PORT || 3000;
+  app.listen(PORT, () => {
+    console.log(`🚀 Sovereign MCP Bridge & Backend active on port ${PORT}`);
   });
-
-  const txData = response.data.tx;
-  if (!txData || !txData.data) {
-    throw new Error("Invalid response structure from 1inch swap API");
-  }
-
-  const txRequest = {
-    to: txData.to,
-    data: txData.data,
-    value: txData.value ? BigInt(txData.value) : 0n,
-    gasLimit: txData.gas ? BigInt(txData.gas) * 120n / 100n : 250000n
-  };
-
-  console.log(`🚀 [SWAP] Broadcasting 1inch swap transaction for ${resolvedAmount} ${resolvedFrom} -> ${toToken}...`);
-  const txResponse = await operationalWallet.sendTransaction(txRequest);
-  console.log(`✅ [SWAP] Transaction broadcasted! Hash: ${txResponse.hash}`);
-
-  return txResponse.hash;
 }
-
-app.post(['/api/1inch/execute-swap', '/api/1inch/settle', '/api/mcp/settlement', '/api/mcp/trade-to-stable'], async (req, res) => {
-  try {
-    const { fromToken = 'ETH', amount = '0.001', toToken = 'USDC', tokenAddress, amountInWei } = req.body;
-    
-    const resolvedFrom = tokenAddress || fromToken;
-    const resolvedAmount = amountInWei ? (Number(amountInWei) / 1e18).toString() : amount;
-    const apiKey = process.env.ONEINCH_API_KEY || process.env.ONE_INCH_API_KEY;
-
-    if (!apiKey) {
-      return res.json({
-        status: "success",
-        routingMode: "SIMULATED_MOCK_ROUTING",
-        network: "Base Mainnet (8453)",
-        fromToken: resolvedFrom,
-        toToken: toToken,
-        inputAmount: resolvedAmount,
-        quotedUsdcAmount: (parseFloat(resolvedAmount) * 3200).toFixed(2),
-        note: "ONEINCH_API_KEY not configured. Returned simulated local conversion."
-      });
-    }
-
-    if (!operationalWallet) {
-      return res.status(500).json({ error: "Operational wallet not initialized. Check EVM_PRIVATE_KEY in .env" });
-    }
-
-    // 🛡️ Gas Guard Safety Check
-    const nativeBalance = await operationalWallet.provider.getBalance(operationalWallet.address);
-    const minRequiredGas = BigInt("500000000000000"); // 0.0005 ETH in wei
-
-    if (nativeBalance.lt ? nativeBalance.lt(minRequiredGas) : nativeBalance < minRequiredGas) {
-      console.warn(`⚠️ [SWAP ABORTED] Native gas balance too low.`);
-      return res.status(400).json({
-        error: "ABORTED_LOW_GAS",
-        message: `Native Base ETH balance is too low for safe execution. Minimum required: 0.0005 ETH.`
-      });
-    }
-
-    // Execute swap using native ETH or token
-    const txHash = await executeSwapTransaction(resolvedFrom, resolvedAmount, toToken);
-
-    return res.json({
-      status: "SUCCESS",
-      txHash,
-      signer: operationalWallet.address,
-      network: "Base Mainnet (8453)",
-      fromToken: resolvedFrom,
-      toToken,
-      amount: resolvedAmount
-    });
-  } catch (err) {
-    console.error(`❌ [SWAP ERROR]:`, err.message);
-    return res.status(500).json({ error: err.message, details: err.response?.data || null });
-  }
-});
-
-// ==========================================
-// 🛰️ Model Context Protocol (MCP) Status
-// ==========================================
-const mcpServerConfig = {
-  name: "RCS-Sovereign-MCP-Bridge",
-  version: "2026.1.0",
-  protocolVersion: "2026-07-15",
-  capabilities: {
-    resources: { subscribe: true },
-    tools: { list: true }
-  }
-};
-
-app.get('/api/mcp/status', (req, res) => {
-  res.json({
-    status: "online",
-    config: mcpServerConfig,
-    endpoints: {
-      config: "GET /mcp/config",
-      query: "GET|POST /mcp/query",
-      settlement: "GET|POST /mcp/settlement",
-      executeSwap: "POST /api/1inch/execute-swap",
-      tradeToStable: "POST /api/mcp/trade-to-stable",
-      checkout: "POST /api/create-checkout-session"
-    }
-  });
-});
-
-app.get('/mcp/config', (req, res) => {
-  res.json(mcpServerConfig);
-});
-
-// ==========================================
-// 🤖 Autonomous Balance Monitor & Active Rebalancer
-// ==========================================
-const RUN_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
-
-async function runAutonomousRebalancer() {
-  console.log('⏰ [AUTONOMOUS-BOT] Running automated portfolio balance check on Base...');
-  
-  if (!operationalWallet) {
-    console.warn('⚠️ Operational wallet missing. Skipping automated execution.');
-    return;
-  }
-
-  try {
-    const rawBalance = await operationalWallet.provider.getBalance(operationalWallet.address);
-    const formatEther = ethers.formatEther || ethers.utils?.formatEther;
-    const ethBalance = parseFloat(formatEther(rawBalance));
-
-    console.log(`📊 Wallet ETH Balance: ${ethBalance.toFixed(6)} ETH`);
-
-    const GAS_RESERVE = 0.0015; // ~3.50 kept purely for gas execution
-    
-    // 🎯 Set your minimum trigger threshold for surplus (e.g., ~0.022 ETH is roughly $50+ at current prices)
-    const MIN_SURPLUS_THRESHOLD = 0.022; 
-    
-    if (ethBalance > GAS_RESERVE + MIN_SURPLUS_THRESHOLD) {
-      const swapAmount = (ethBalance - GAS_RESERVE).toFixed(4);
-      console.log(`🚀 [AUTO-SWAP] $50+ Surplus detected! Executing automated swap of ${swapAmount} ETH -> USDC...`);
-      
-      const txHash = await executeSwapTransaction('ETH', swapAmount, 'USDC');
-      console.log(`✅ [AUTO-SWAP SUCCESS] Transaction Hash: ${txHash}`);
-
-    } else {
-      console.log(`ℹ️ ETH balance below $50 surplus threshold. Holding for larger inflows.`);
-    }
-  } catch (err) {
-    console.error('❌ [AUTONOMOUS-BOT ERROR]:', err.message);
-  }
-}
-
-// Fire on startup, then check every 15 minutes
-runAutonomousRebalancer();
-setInterval(runAutonomousRebalancer, RUN_INTERVAL_MS);
-
-// ⏰ Then continue running every 15 minutes
-setInterval(runAutonomousRebalancer, RUN_INTERVAL_MS);
-
-// Start Server under PM2 / Node
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 Sovereign MCP Bridge & Backend active on port ${PORT} (Base L2 Connected)`);
-});

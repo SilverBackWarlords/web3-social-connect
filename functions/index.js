@@ -8,9 +8,9 @@ setGlobalOptions({ region: "us-central1" });
 
 let app;
 try {
-  app = require("../server");
+  const serverModule = require("../server");
+  app = serverModule.default || serverModule;
 } catch (e) {
-  // Fallback if server uses ES modules or needs handling
   console.error("Failed to load server.js directly:", e);
 }
 
