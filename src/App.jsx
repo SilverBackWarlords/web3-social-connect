@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
+import { sdk } from "@farcaster/miniapp-sdk";
 import SovereignAncestryCard from "./components/SovereignAncestryCard";
 import SovereignFeed from "./components/SovereignFeed";
 import SovereignSettings from "./components/SovereignSettings";
@@ -16,8 +17,19 @@ export default function App() {
 
   const MAX_SANDBOX_CLICKS = 10; // Strict limit on free test sandbox clicks
 
-  // Check backend health on load
+  // Initialize Farcaster Mini App SDK & check backend health
   useEffect(() => {
+    // 1. Dismiss Farcaster Mini App splash screen
+    async function initFarcaster() {
+      try {
+        await sdk.actions.ready();
+      } catch (err) {
+        console.warn("Farcaster SDK init outside Farcaster client:", err);
+      }
+    }
+    initFarcaster();
+
+    // 2. Check backend health on load
     fetch('/health')
       .then(res => res.json())
       .then(data => setServerStatus(data.status === "ok" ? "Online (Base L2 Connected)" : "Degraded"))
@@ -97,7 +109,7 @@ export default function App() {
       {/* 🚀 Enterprise Moving Ticker / Marquee */}
       <div style={{ background: "#0f172a", borderBottom: "1px solid #1e293b", padding: "8px 0", fontSize: "12px", color: "#38bdf8", overflow: "hidden", whiteSpace: "nowrap", marginBottom: "16px", borderRadius: "4px" }}>
         <div style={{ display: "inline-block", animation: "marquee 25s linear infinite", paddingLeft: "100%" }}>
-          ⚡ BASE L2 MAINNET: ACTIVE &nbsp;&bull;&nbsp; GOLD RWA SPOT: $2,650.00/oz &nbsp;&bull;&nbsp; GAS: 0.001 GWEI &nbsp;&bull;&nbsp; SYSTEM STATUS: {serverStatus} &nbsp;&bull;&nbsp; RCS DISTRIBUTION & RETAIL, LLC — DETROIT, MI
+          ⚡ BASE L2 MAINNET: ACTIVE &bull; GOLD RWA SPOT: $2,650.00/oz &bull; GAS: 0.001 GWEI &bull; SYSTEM STATUS: {serverStatus} &bull; RCS DISTRIBUTION & RETAIL, LLC — DETROIT, MI
         </div>
       </div>
 
@@ -178,7 +190,7 @@ export default function App() {
             cursor: tapCount >= MAX_SANDBOX_CLICKS ? "not-allowed" : "pointer",
             boxShadow: tapCount >= MAX_SANDBOX_CLICKS ? "none" : "0 0 12px rgba(0,240,255,0.3)",
             transform: isTapping ? "scale(0.96)" : "scale(1)",
-            transition: "all 0.1s ease"
+            transition: "all 0.15s ease"
           }}
         >
           {tapCount >= MAX_SANDBOX_CLICKS ? "🔒 SANDBOX LIMIT REACHED (MAX 10)" : (isTapping ? "⛏️ SIMULATING TAP..." : `⛏️ TEST TAP (${tapCount}/${MAX_SANDBOX_CLICKS} Taps)`)}
