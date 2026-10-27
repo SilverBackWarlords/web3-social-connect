@@ -4,6 +4,7 @@ const sdk = require("@farcaster/frame-sdk").default || require("@farcaster/frame
 
 // Base Mainnet Builder Code Suffix (ERC-8021)
 const BUILDER_CODE_SUFFIX = "62635f6a6738717a7662760b0080218021802180218021802180218021";
+const BACKEND_URL = "https://web3-social-connect.onrender.com";
 
 function App() {
   const [activeTab, setActiveTab] = useState("storefront");
@@ -18,7 +19,6 @@ function App() {
   useEffect(() => {
     async function initApp() {
       try {
-        // Safe context detection with timeout to prevent hanging outside Warpcast
         const ctx = await Promise.race([
           sdk.context,
           new Promise((_, reject) => setTimeout(() => reject("Not in Warpcast"), 1200))
@@ -35,8 +35,8 @@ function App() {
         setSurface("browser");
       }
 
-      // Detect Web3 Provider (Base App / MetaMask / In-App Browser)
-      if (window.ethereum) {
+      // Safe Web3 Provider Detection with Null Guards
+      if (window.ethereum && typeof window.ethereum.request === 'function') {
         try {
           const currentChain = await window.ethereum.request({ method: 'eth_chainId' });
           setChainId(currentChain);
@@ -46,12 +46,8 @@ function App() {
             setWalletAddress(accounts[0]);
           }
 
-          window.ethereum.on('chainChanged', (newChain) => {
-            setChainId(newChain);
-          });
-          window.ethereum.on('accountsChanged', (accs) => {
-            setWalletAddress(accs.length > 0 ? accs[0] : null);
-          });
+          window.ethereum.on('chainChanged', (newChain) => setChainId(newChain));
+          window.ethereum.on('accountsChanged', (accs) => setWalletAddress(accs.length > 0 ? accs[0] : null));
         } catch (ethErr) {
           console.warn("Ethereum provider check error:", ethErr);
         }
@@ -63,7 +59,9 @@ function App() {
   }, []);
 
   const connectWallet = async () => {
-    if (!window.ethereum) return alert("Please open inside a Web3 browser or Base App.");
+    if (!window.ethereum || typeof window.ethereum.request !== 'function') {
+      return alert("Please open inside a Web3 browser, Base App, or wallet extension.");
+    }
     try {
       const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
       setWalletAddress(accounts[0]);
@@ -73,23 +71,30 @@ function App() {
   };
 
   const switchToBase = async () => {
-    if (!window.ethereum) return alert("No Ethereum wallet detected.");
+    if (!window.ethereum || typeof window.ethereum.request !== 'function') {
+      alert("No Ethereum provider detected.");
+      return false;
+    }
     try {
       await window.ethereum.request({
         method: 'wallet_switchEthereumChain',
         params: [{ chainId: '0x2105' }], // Base Mainnet (8453)
       });
+      return true;
     } catch (switchError) {
       console.error("Failed to switch chain:", switchError);
+      return false;
     }
   };
 
-  // Transaction execution with Builder Code Suffix & Server-Side Receipt Verification
+  // Micro-Payment Unlock Pass with Builder Code Suffix & Render Backend Verification
   const handleUnlockPass = async () => {
-    if (!window.ethereum) return alert("Please connect a Web3 wallet.");
+    if (!window.ethereum || typeof window.ethereum.request !== 'function') {
+      return alert("Please connect a Web3 wallet first.");
+    }
     if (chainId !== '0x2105') {
-      await switchToBase();
-      return;
+      const switched = await switchToBase();
+      if (!switched) return;
     }
 
     try {
@@ -99,15 +104,11 @@ function App() {
       const fromAccount = walletAddress || (await window.ethereum.request({ method: 'eth_accounts' }))[0];
       if (!fromAccount) throw new Error("No wallet connected.");
 
-      // Contract target or recipient
       const targetContract = "0x370495330547A1DdA7AbaB280fc0d858Cda65E54";
-      
-      // Base transaction parameters + ERC-8021 Builder Code calldata suffix
       const rawCalldata = "0x" + BUILDER_CODE_SUFFIX;
 
       setTxStatus("Please confirm transaction in your wallet...");
 
-      // Send transaction on Base Mainnet
       const txHash = await window.ethereum.request({
         method: 'eth_sendTransaction',
         params: [{
@@ -118,10 +119,9 @@ function App() {
         }]
       });
 
-      setTxStatus(`Submitted! Hash: ${txHash.slice(0, 10)}... Verifying receipt server-side...`);
+      setTxStatus(`Submitted! Hash: ${txHash.slice(0, 10)}... Verifying on Render backend...`);
 
-      // Verify transaction receipt on Render backend before granting access
-      const verifyRes = await fetch("https://web3-social-connect.onrender.com/api/verify-tx", {
+      const verifyRes = await fetch(`${BACKEND_URL}/api/verify-tx`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ txHash, expectedAddress: targetContract })
@@ -132,12 +132,12 @@ function App() {
       if (verifyData.verified) {
         setTxStatus("✅ Pass Unlocked & Verified on Base L2!");
       } else {
-        setTxStatus(`⚠️ Transaction submitted but verification pending: ${verifyData.reason || 'Confirming on-chain...'}`);
+        setTxStatus(`⚠️ Transaction submitted: ${verifyData.reason || 'Confirming on-chain...'}`);
       }
 
     } catch (err) {
       console.error("Unlock error:", err);
-      setTxStatus(`❌ Error: ${err.message || 'User canceled transaction'}`);
+      setTxStatus(`❌ Error: ${err.message || 'Transaction canceled'}`);
     } finally {
       setTxPending(false);
     }
@@ -147,7 +147,7 @@ function App() {
     <div style={{ background: "#05070a", minHeight: "100vh", color: "#e0e0e0", fontFamily: "monospace", padding: "15px" }}>
       <main style={{ maxWidth: "600px", margin: "0 auto" }}>
         
-        {/* Above-the-Fold Value Prop */}
+        {/* Header */}
         <header style={{ textAlign: "center", marginBottom: "20px", padding: "10px 0" }}>
           <h1 style={{ fontSize: "20px", color: "#00f0ff", margin: "0 0 8px 0" }}>
             ✨ Certified Pure Physical Gold & Sovereign Rewards
@@ -162,7 +162,6 @@ function App() {
           </div>
         </header>
 
-        {/* Wallet Connection / Chain Warning */}
         {surface === 'browser' && !walletAddress && (
           <div style={{ marginBottom: "15px" }}>
             <button
@@ -183,7 +182,7 @@ function App() {
           </div>
         )}
 
-        {/* Sentinel Node Active Badge */}
+        {/* Sentinel Node Badge */}
         <div style={{ border: "1px solid #00f0ff", padding: "15px", background: "#141414", borderRadius: "8px", marginBottom: "15px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span style={{ color: "#00f0ff", fontWeight: "bold" }}>⚡ RCS Sentinel Node Active</span>
@@ -201,19 +200,15 @@ function App() {
           )}
         </div>
 
-        {/* Mobile Navigation Tabs */}
+        {/* Navigation Tabs */}
         <div style={{ display: "flex", gap: "10px", marginBottom: "15px" }}>
           <button
             onClick={() => setActiveTab("storefront")}
             style={{
-              flex: 1,
-              minHeight: "48px",
+              flex: 1, minHeight: "48px",
               background: activeTab === "storefront" ? "#00f0ff" : "#1a1a1a",
               color: activeTab === "storefront" ? "#000" : "#fff",
-              border: "1px solid #00f0ff",
-              fontWeight: "bold",
-              borderRadius: "6px",
-              cursor: "pointer",
+              border: "1px solid #00f0ff", fontWeight: "bold", borderRadius: "6px", cursor: "pointer",
             }}
           >
             🛒 Gold Storefront
@@ -221,21 +216,16 @@ function App() {
           <button
             onClick={() => setActiveTab("nara")}
             style={{
-              flex: 1,
-              minHeight: "48px",
+              flex: 1, minHeight: "48px",
               background: activeTab === "nara" ? "#00f0ff" : "#1a1a1a",
               color: activeTab === "nara" ? "#000" : "#fff",
-              border: "1px solid #00f0ff",
-              fontWeight: "bold",
-              borderRadius: "6px",
-              cursor: "pointer",
+              border: "1px solid #00f0ff", fontWeight: "bold", borderRadius: "6px", cursor: "pointer",
             }}
           >
             🏛️ NARA Gateway
           </button>
         </div>
 
-        {/* Tab 1: Storefront & $0.75 Minting Pass Gate */}
         {activeTab === "storefront" && (
           <section style={{ border: "1px solid #333", padding: "20px", background: "#0a0a0a", borderRadius: "8px" }}>
             <h3 style={{ color: "#ffb700", marginTop: 0 }}>Certified 1g Gold Bullion — $75.00</h3>
@@ -251,15 +241,10 @@ function App() {
                 onClick={handleUnlockPass}
                 disabled={txPending}
                 style={{
-                  width: "100%",
-                  minHeight: "48px",
+                  width: "100%", minHeight: "48px",
                   background: txPending ? "#555" : "linear-gradient(135deg, #ffb700, #ff8800)",
-                  color: "#000",
-                  border: "none",
-                  fontWeight: "bold",
-                  borderRadius: "6px",
-                  cursor: txPending ? "not-allowed" : "pointer",
-                  fontSize: "14px",
+                  color: "#000", border: "none", fontWeight: "bold", borderRadius: "6px",
+                  cursor: txPending ? "not-allowed" : "pointer", fontSize: "14px",
                 }}
               >
                 {txPending ? "PROCESSING..." : "UNLOCK PASS ($0.75 Micro-Fee)"}
@@ -273,7 +258,6 @@ function App() {
           </section>
         )}
 
-        {/* Tab 2: NARA Archival Gateway */}
         {activeTab === "nara" && (
           <section style={{ border: "1px solid #333", padding: "20px", background: "#0a0a0a", borderRadius: "8px" }}>
             <h3 style={{ color: "#e5c07b", marginTop: 0 }}>🏛️ NARA Archival Gateway</h3>
@@ -286,7 +270,6 @@ function App() {
           </section>
         )}
 
-        {/* Legal Trust Signals Footer */}
         <footer style={{ marginTop: "40px", paddingTop: "20px", borderTop: "1px solid #222", textAlign: "center", fontSize: "11px", color: "#777" }}>
           <p style={{ margin: "0 0 8px 0", fontWeight: "bold", color: "#999" }}>RCS Distribution and Retail, LLC</p>
           <p style={{ margin: 0 }}>
