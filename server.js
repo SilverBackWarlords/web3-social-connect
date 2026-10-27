@@ -82,12 +82,13 @@ if (process.env.EVM_PRIVATE_KEY) {
   console.warn("⚠️ [SIGNER] EVM_PRIVATE_KEY not found in environment. On-chain execution features will be disabled.");
 }
 
-// 🛡️ Security & Dynamic CORS Configuration
+// 🛡️ Security & Tightened CORS Configuration
 const defaultOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'https://web3-social-connect.web.app',
-  'https://web3-social-connect.onrender.com'
+  'https://web3-social-connect.onrender.com',
+  'https://warpcast.com'
 ];
 const customOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').filter(Boolean);
 const allowedOrigins = [...new Set([...defaultOrigins, ...customOrigins])];
@@ -97,7 +98,13 @@ app.use(helmet({
 }));
 
 app.use(cors({
-  origin: true,
+  origin: function (origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error(`CORS origin restricted: ${origin}`));
+    }
+  },
   credentials: true
 }));
 
@@ -115,7 +122,7 @@ const SETTLEMENT_YAML_PATH = path.join(__dirname, 'prime_settlement.yaml');
 const CONTRACT_ADDRESS = process.env.CONTRACT_ADDRESS || process.env.VITE_GOLD_CONTRACT_ADDRESS || "0x370495330547A1DdA7AbaB280fc0d858Cda65E54";
 const CORPORATE_DUNS = "064164611";
 
-// 💳 Initialize Stripe with Bulletproof Suffix Shield
+// 💳 Initialize Stripe with Suffix Shield
 let rawStripeKey = process.env.STRIPE_SECRET_KEY || '';
 if (rawStripeKey.includes('hub')) {
   rawStripeKey = rawStripeKey.split('hub')[0];
@@ -183,11 +190,24 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.text({ type: ['application/graphql', 'text/plain'] }));
 
 // 🟢 Farcaster Mini App Webhook Endpoint
-app.post('/api/farcaster/webhook', (req, res) => {
+app.post('/api/farcaster/webhook', async (req, res) => {
   try {
-    console.log('Received Farcaster webhook event:', req.body);
-    // Respond with 200 OK to satisfy Farcaster portal verification
-    return res.status(200).json({ success: true, message: 'Webhook received successfully' });
+    const { event, notificationDetails, fid } = req.body || {};
+    console.log(`[Farcaster Event] ${event || 'unknown'} received for FID: ${fid || 'N/A'}`);
+
+    if (event === 'frame_added' || event === 'miniapp_added') {
+      if (notificationDetails?.token) {
+        console.log(`Saved notification token for FID ${fid}:`, notificationDetails.token);
+      }
+    } else if (event === 'frame_removed' || event === 'miniapp_removed') {
+      console.log(`Revoked notification token for FID ${fid}`);
+    } else if (event === 'test_ping') {
+      console.log('Farcaster Portal webhook ping confirmed.');
+    }
+
+    await sendGaServerEvent('farcaster_webhook_event', { event, fid });
+
+    return res.status(200).json({ success: true, message: 'Event logged successfully' });
   } catch (err) {
     console.error('Error handling Farcaster webhook:', err);
     return res.status(500).json({ error: err.message });
