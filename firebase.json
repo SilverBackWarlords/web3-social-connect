@@ -16,6 +16,13 @@
       "**/.*",
       "**/node_modules/**"
     ],
+    "redirects": [
+      {
+        "source": "/.well-known/farcaster.json",
+        "destination": "https://api.farcaster.xyz/miniapps/hosted-manifest/01a17afe-0e56-42d0-ec82-2d95a084bb4f",
+        "type": 307
+      }
+    ],
     "rewrites": [
       {
         "source": "/@(terms|privacy|refund).html",
