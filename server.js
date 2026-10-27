@@ -536,9 +536,9 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async 
       ? 'https://web3-social-connect.web.app'
       : `${req.protocol}://${req.get('host')}`;
 
-    if (itemName || amountInCents) {
-      const title = itemName || 'Sovereign Gold Authenticated Bar (1g)';
-      const priceCents = amountInCents || 7500;
+    // Always prioritize dynamic amount & item name, default to 75 cents ($0.75) micro-fee
+    const title = itemName || 'Sovereign Minting Pass (75¢ Micro-Fee)';
+    const priceCents = amountInCents !== undefined ? Number(amountInCents) : 75;
 
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
