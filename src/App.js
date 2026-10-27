@@ -2,8 +2,9 @@ const React = require("react");
 const { useEffect, useState } = React;
 const sdk = require("@farcaster/frame-sdk").default || require("@farcaster/frame-sdk");
 
-// Base Mainnet Builder Code Suffix (ERC-8021)
+// Base Mainnet Builder Code Suffix (ERC-8021) & Contract Configuration
 const BUILDER_CODE_SUFFIX = "62635f6a6738717a7662760b0080218021802180218021802180218021";
+const TARGET_CONTRACT = "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A";
 const BACKEND_URL = "https://web3-social-connect.onrender.com";
 
 function App() {
@@ -104,7 +105,7 @@ function App() {
       const fromAccount = walletAddress || (await window.ethereum.request({ method: 'eth_accounts' }))[0];
       if (!fromAccount) throw new Error("No wallet connected.");
 
-      const targetContract = "0x370495330547A1DdA7AbaB280fc0d858Cda65E54";
+      // Proper ERC-8021 Payload: Base transaction calldata + Suffix trailer
       const rawCalldata = "0x" + BUILDER_CODE_SUFFIX;
 
       setTxStatus("Please confirm transaction in your wallet...");
@@ -113,7 +114,7 @@ function App() {
         method: 'eth_sendTransaction',
         params: [{
           from: fromAccount,
-          to: targetContract,
+          to: TARGET_CONTRACT,
           value: '0x2A5A058FC2900', // ~0.00022 ETH ($0.75 USD)
           data: rawCalldata
         }]
@@ -124,7 +125,7 @@ function App() {
       const verifyRes = await fetch(`${BACKEND_URL}/api/verify-tx`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ txHash, expectedAddress: targetContract })
+        body: JSON.stringify({ txHash, expectedAddress: TARGET_CONTRACT })
       });
 
       const verifyData = await verifyRes.json();
