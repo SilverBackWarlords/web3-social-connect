@@ -531,7 +531,7 @@ app.get('/mcp/config', (req, res) => {
 // 💳 Stripe Checkout Session Endpoints
 app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async (req, res) => {
   try {
-    const { productKey, itemName, walletAddress } = req.body;
+    const { productKey, itemName, amountInCents, walletAddress } = req.body;
     const frontendUrl = process.env.NODE_ENV === 'production' || req.get('host')?.includes('web.app')
       ? 'https://web3-social-connect.web.app'
       : `${req.protocol}://${req.get('host')}`;
@@ -552,9 +552,15 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async 
       return res.json({ id: session.id, url: session.url });
     }
 
-    // 2. MICRO MINT: Strictly 75 cents ($0.75)
-    const title = itemName || 'Sovereign Minting Pass (75¢ Micro-Mint)';
-    const priceCents = 75; // Locked strictly to 75 cents
+    // 2. DYNAMIC PRICING: Handles Gold Bar ($75), Micro-Payment ($0.75), or custom requests
+    const title = itemName || 'Sovereign Minting Pass (75¢ Micro-Fee)';
+    let priceCents = 75; // Default to $0.75 micro-fee
+
+    if (amountInCents !== undefined) {
+      priceCents = Number(amountInCents);
+    } else if (itemName && itemName.toLowerCase().includes('gold')) {
+      priceCents = 7500; // $75.00 for the 1g Gold Bar
+    }
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
@@ -567,7 +573,7 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async 
         quantity: 1,
       }],
       mode: 'payment',
-      metadata: { walletAddress: walletAddress || 'none', sku: 'MICRO_MINT_75C' },
+      metadata: { walletAddress: walletAddress || 'none', sku: priceCents === 7500 ? 'RWA_GOLD_1G' : 'MICRO_FEE_75C' },
       success_url: `${frontendUrl}/?success=true`,
       cancel_url: `${frontendUrl}/?canceled=true`,
     });
