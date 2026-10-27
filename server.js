@@ -531,11 +531,29 @@ app.get('/mcp/config', (req, res) => {
 // 💳 Stripe Checkout Session Endpoints
 app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async (req, res) => {
   try {
-    const { itemName, amountInCents, walletAddress } = req.body;
+    const { productKey, itemName, amountInCents, walletAddress } = req.body;
     const frontendUrl = process.env.NODE_ENV === 'production' || req.get('host')?.includes('web.app')
       ? 'https://web3-social-connect.web.app'
       : `${req.protocol}://${req.get('host')}`;
 
+    // 1. If a productKey (like 'sentinel-init') is sent, use your PRICE_MAP ($25 SKU)
+    if (productKey) {
+      const normalizedKey = String(productKey).toLowerCase().trim();
+      const priceId = PRICE_MAP[normalizedKey] || PRICE_MAP[productKey];
+      if (priceId) {
+        const session = await stripe.checkout.sessions.create({
+          payment_method_types: ['card'],
+          line_items: [{ price: priceId, quantity: 1 }],
+          mode: 'payment',
+          metadata: { walletAddress: walletAddress || 'none', sku: normalizedKey.toUpperCase() },
+          success_url: `${frontendUrl}/?success=true`,
+          cancel_url: `${frontendUrl}/?canceled=true`,
+        });
+        return res.json({ id: session.id, url: session.url });
+      }
+    }
+
+    // 2. Otherwise, use dynamic pricing for the $0.75 micro-fee button
     const title = itemName || 'Sovereign Minting Pass (75¢ Micro-Fee)';
     const priceCents = amountInCents !== undefined ? Number(amountInCents) : 75;
 
