@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@ethereum-attestation-service/eas-sdk": "^2.9.1",
+    "@farcaster/frame-sdk": "^0.2.0",
     "@farcaster/miniapp-sdk": "^0.2.0",
     "@graphprotocol/graph-ts": "^0.38.2",
     "@neynar/nodejs-sdk": "^3.177.0",

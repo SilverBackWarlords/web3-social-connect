@@ -1,13 +1,14 @@
 {
   "frame": {
+    "version": "next",
     "name": "Gemini DApp Companion",
-    "version": "1",
-    "iconUrl": "https://web3-social-connect.web.app/splash.png",
+    "iconUrl": "https://web3-social-connect.web.app/icon.png",
     "homeUrl": "https://web3-social-connect.web.app",
     "imageUrl": "https://web3-social-connect.web.app/splash.png",
     "buttonTitle": "Launch Companion",
     "splashImageUrl": "https://web3-social-connect.web.app/splash.png",
     "splashBackgroundColor": "#000000",
+    "webhookUrl": "https://web3-social-connect.onrender.com/api/farcaster/webhook",
     "subtitle": "Sovereign Web3 Hub on Base L2",
     "description": "Autonomous real-world asset (RWA) gold tokenization and secure Web3 social integration.",
     "primaryCategory": "finance",
