@@ -182,6 +182,18 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.text({ type: ['application/graphql', 'text/plain'] }));
 
+// 🟢 Farcaster Mini App Webhook Endpoint
+app.post('/api/farcaster/webhook', (req, res) => {
+  try {
+    console.log('Received Farcaster webhook event:', req.body);
+    // Respond with 200 OK to satisfy Farcaster portal verification
+    return res.status(200).json({ success: true, message: 'Webhook received successfully' });
+  } catch (err) {
+    console.error('Error handling Farcaster webhook:', err);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 // --- NARA Knowledge Base Proxy Route ---
 app.get('/api/nara/search', async (req, res) => {
   try {
