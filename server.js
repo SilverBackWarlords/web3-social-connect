@@ -536,26 +536,25 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async 
       ? 'https://web3-social-connect.web.app'
       : `${req.protocol}://${req.get('host')}`;
 
-    // 1. If a productKey (like 'sentinel-init') is sent, use your PRICE_MAP ($25 SKU)
-    if (productKey) {
+    // 1. FIXED PRODUCTS: Only if a valid productKey is explicitly provided
+    if (productKey && PRICE_MAP[String(productKey).toLowerCase().trim()]) {
       const normalizedKey = String(productKey).toLowerCase().trim();
-      const priceId = PRICE_MAP[normalizedKey] || PRICE_MAP[productKey];
-      if (priceId) {
-        const session = await stripe.checkout.sessions.create({
-          payment_method_types: ['card'],
-          line_items: [{ price: priceId, quantity: 1 }],
-          mode: 'payment',
-          metadata: { walletAddress: walletAddress || 'none', sku: normalizedKey.toUpperCase() },
-          success_url: `${frontendUrl}/?success=true`,
-          cancel_url: `${frontendUrl}/?canceled=true`,
-        });
-        return res.json({ id: session.id, url: session.url });
-      }
+      const priceId = PRICE_MAP[normalizedKey];
+      
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ['card'],
+        line_items: [{ price: priceId, quantity: 1 }],
+        mode: 'payment',
+        metadata: { walletAddress: walletAddress || 'none', sku: normalizedKey.toUpperCase() },
+        success_url: `${frontendUrl}/?success=true`,
+        cancel_url: `${frontendUrl}/?canceled=true`,
+      });
+      return res.json({ id: session.id, url: session.url });
     }
 
-    // 2. Otherwise, use dynamic pricing for the $0.75 micro-fee button
+    // 2. MICRO-PAYMENT: Strictly 75 cents for all ad-hoc / micro-fee clicks
     const title = itemName || 'Sovereign Minting Pass (75¢ Micro-Fee)';
-    const priceCents = amountInCents !== undefined ? Number(amountInCents) : 75;
+    const priceCents = 75; // Locked strictly to 75 cents
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
