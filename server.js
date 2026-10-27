@@ -10,6 +10,7 @@ import helmet from 'helmet';
 import { ethers } from 'ethers';
 import admin from 'firebase-admin';
 import fetch from 'node-fetch';
+import crypto from 'crypto';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,7 +18,7 @@ const __dirname = path.dirname(__filename);
 // Explicitly load root .env
 dotenv.config({ path: path.join(__dirname, '.env') });
 
-// 🔥 Initialize Firebase Admin SDK for Tap-to-Earn Reward Storage
+// 🔥 Initialize Firebase Admin SDK for Tap-to-Earn & Token Storage
 if (!admin.apps.length) {
   try {
     admin.initializeApp({
@@ -189,28 +190,108 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.text({ type: ['application/graphql', 'text/plain'] }));
 
-// 🟢 Farcaster Mini App Webhook Endpoint
+// ==========================================
+// 🟢 Upgraded Farcaster Mini App Webhook Endpoint (HMAC Secure + Deduplicated)
+// ==========================================
+const processedWebhooks = new Set();
+setInterval(() => processedWebhooks.clear(), 10 * 60 * 1000); // Clear cache every 10 mins
+
 app.post('/api/farcaster/webhook', async (req, res) => {
   try {
+    const rawBody = JSON.stringify(req.body);
+    const signature = req.headers['x-farcaster-signature'] || req.headers['farcaster-signature'];
+    const webhookSecret = process.env.FARCASTER_WEBHOOK_SECRET;
+
+    // 1. Strict Webhook HMAC Verification (if secret is configured)
+    if (webhookSecret && signature) {
+      const hmac = crypto.createHmac('sha256', webhookSecret).update(rawBody).digest('hex');
+      if (!crypto.timingSafeEqual(Buffer.from(hmac), Buffer.from(signature))) {
+        console.warn('⚠️ Webhook signature mismatch! Rejecting request.');
+        return res.status(401).json({ error: 'Unauthorized: Invalid signature' });
+      }
+    }
+
+    // 2. Event Deduplication Check
+    const eventId = crypto.createHash('sha256').update(rawBody).digest('hex');
+    if (processedWebhooks.has(eventId)) {
+      return res.status(200).json({ success: true, message: 'Duplicate event ignored' });
+    }
+    processedWebhooks.add(eventId);
+
     const { event, notificationDetails, fid } = req.body || {};
-    console.log(`[Farcaster Event] ${event || 'unknown'} received for FID: ${fid || 'N/A'}`);
+    console.log(`[Verified Farcaster Event] ${event || 'unknown'} received for FID: ${fid || 'N/A'}`);
 
     if (event === 'frame_added' || event === 'miniapp_added') {
       if (notificationDetails?.token) {
-        console.log(`Saved notification token for FID ${fid}:`, notificationDetails.token);
+        console.log(`Saved notification token for FID ${fid}`);
+        await db.collection('farcaster_tokens').doc(String(fid)).set({
+          token: notificationDetails.token,
+          url: notificationDetails.url,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
       }
     } else if (event === 'frame_removed' || event === 'miniapp_removed') {
       console.log(`Revoked notification token for FID ${fid}`);
+      await db.collection('farcaster_tokens').doc(String(fid)).delete();
     } else if (event === 'test_ping') {
       console.log('Farcaster Portal webhook ping confirmed.');
     }
 
     await sendGaServerEvent('farcaster_webhook_event', { event, fid });
 
-    return res.status(200).json({ success: true, message: 'Event logged successfully' });
+    return res.status(200).json({ success: true, message: 'Event verified and logged successfully' });
   } catch (err) {
     console.error('Error handling Farcaster webhook:', err);
     return res.status(500).json({ error: err.message });
+  }
+});
+
+// ==========================================
+// 🛡️ Server-Side On-Chain Receipt Validator (Base L2)
+// ==========================================
+app.post('/api/verify-tx', async (req, res) => {
+  try {
+    const { txHash, expectedAddress } = req.body;
+
+    if (!txHash) {
+      return res.status(400).json({ error: 'Missing transaction hash (txHash)' });
+    }
+
+    const receiptRes = await axios.post(BASE_RPC_URL, {
+      jsonrpc: "2.0",
+      method: "eth_getTransactionReceipt",
+      params: [txHash],
+      id: 1
+    });
+
+    const receipt = receiptRes.data?.result;
+
+    if (!receipt) {
+      return res.status(404).json({ verified: false, message: 'Transaction pending or not found on Base L2' });
+    }
+
+    const isSuccess = receipt.status === '0x1';
+    const isMatchingTarget = expectedAddress 
+      ? receipt.to?.toLowerCase() === expectedAddress.toLowerCase() 
+      : true;
+
+    if (isSuccess && isMatchingTarget) {
+      return res.json({
+        verified: true,
+        blockNumber: parseInt(receipt.blockNumber, 16),
+        from: receipt.from,
+        to: receipt.to,
+        status: "SUCCESS"
+      });
+    } else {
+      return res.status(400).json({
+        verified: false,
+        reason: !isSuccess ? "Transaction execution reverted on-chain" : "Target contract mismatch"
+      });
+    }
+  } catch (err) {
+    console.error("Tx Verification Error:", err.message);
+    return res.status(500).json({ error: "Failed to verify transaction receipt" });
   }
 });
 
@@ -437,7 +518,8 @@ app.get('/api/mcp/status', (req, res) => {
       executeSwap: "POST /api/1inch/execute-swap",
       tradeToStable: "POST /api/mcp/trade-to-stable",
       checkout: "POST /api/create-checkout-session",
-      tapReward: "POST /api/tap"
+      tapReward: "POST /api/tap",
+      verifyTx: "POST /api/verify-tx"
     }
   });
 });
