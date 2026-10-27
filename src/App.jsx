@@ -85,7 +85,8 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
-          productKey: 'sentinel-init', 
+          itemName: 'Sovereign Minting Pass (75¢ Micro-Fee)',
+          amountInCents: 75,
           walletAddress: address 
         })
       });
