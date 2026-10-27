@@ -531,12 +531,12 @@ app.get('/mcp/config', (req, res) => {
 // 💳 Stripe Checkout Session Endpoints
 app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async (req, res) => {
   try {
-    const { productKey, itemName, amountInCents, walletAddress } = req.body;
+    const { productKey, itemName, walletAddress } = req.body;
     const frontendUrl = process.env.NODE_ENV === 'production' || req.get('host')?.includes('web.app')
       ? 'https://web3-social-connect.web.app'
       : `${req.protocol}://${req.get('host')}`;
 
-    // 1. FIXED PRODUCTS: Only if a valid productKey is explicitly provided
+    // 1. FIXED TIERS: Sentinel ($25), Digital Blueprint ($49), Fleet Node ($100)
     if (productKey && PRICE_MAP[String(productKey).toLowerCase().trim()]) {
       const normalizedKey = String(productKey).toLowerCase().trim();
       const priceId = PRICE_MAP[normalizedKey];
@@ -552,8 +552,8 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async 
       return res.json({ id: session.id, url: session.url });
     }
 
-    // 2. MICRO-PAYMENT: Strictly 75 cents for all ad-hoc / micro-fee clicks
-    const title = itemName || 'Sovereign Minting Pass (75¢ Micro-Fee)';
+    // 2. MICRO MINT: Strictly 75 cents ($0.75)
+    const title = itemName || 'Sovereign Minting Pass (75¢ Micro-Mint)';
     const priceCents = 75; // Locked strictly to 75 cents
 
     const session = await stripe.checkout.sessions.create({
@@ -567,7 +567,7 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async 
         quantity: 1,
       }],
       mode: 'payment',
-      metadata: { walletAddress: walletAddress || 'none', sku: 'MICRO_FEE_75C' },
+      metadata: { walletAddress: walletAddress || 'none', sku: 'MICRO_MINT_75C' },
       success_url: `${frontendUrl}/?success=true`,
       cancel_url: `${frontendUrl}/?canceled=true`,
     });
