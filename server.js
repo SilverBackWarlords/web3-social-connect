@@ -531,55 +531,35 @@ app.get('/mcp/config', (req, res) => {
 // 💳 Stripe Checkout Session Endpoints
 app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async (req, res) => {
   try {
-    const { productKey, itemName, amountInCents, walletAddress } = req.body;
+    const { itemName, amountInCents, walletAddress } = req.body;
     const frontendUrl = process.env.NODE_ENV === 'production' || req.get('host')?.includes('web.app')
       ? 'https://web3-social-connect.web.app'
       : `${req.protocol}://${req.get('host')}`;
 
-    // Always prioritize dynamic amount & item name, default to 75 cents ($0.75) micro-fee
     const title = itemName || 'Sovereign Minting Pass (75¢ Micro-Fee)';
     const priceCents = amountInCents !== undefined ? Number(amountInCents) : 75;
 
-      const session = await stripe.checkout.sessions.create({
-        payment_method_types: ['card'],
-        line_items: [{
-          price_data: {
-            currency: 'usd',
-            product_data: { name: title },
-            unit_amount: priceCents,
-          },
-          quantity: 1,
-        }],
-        mode: 'payment',
-        metadata: { walletAddress: walletAddress || 'none', sku: 'AD_HOC_RWA_GOLD' },
-        success_url: `${frontendUrl}/?success=true`,
-        cancel_url: `${frontendUrl}/?canceled=true`,
-      });
-      return res.json({ id: session.id, url: session.url });
-    }
-
-    const normalizedKey = productKey ? String(productKey).toLowerCase().trim() : '';
-    const priceId = PRICE_MAP[normalizedKey] || PRICE_MAP[productKey];
-
-    if (!priceId) {
-      return res.status(400).json({ error: `Invalid product selection or missing price mapping for key: ${productKey}` });
-    }
-
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
-      line_items: [{ price: priceId, quantity: 1 }],
+      line_items: [{
+        price_data: {
+          currency: 'usd',
+          product_data: { name: title },
+          unit_amount: priceCents,
+        },
+        quantity: 1,
+      }],
       mode: 'payment',
-      metadata: { walletAddress: walletAddress || 'none', sku: normalizedKey || productKey || 'CATALOG_ITEM' },
+      metadata: { walletAddress: walletAddress || 'none', sku: 'MICRO_FEE_75C' },
       success_url: `${frontendUrl}/?success=true`,
       cancel_url: `${frontendUrl}/?canceled=true`,
     });
-
     return res.json({ id: session.id, url: session.url });
-  } catch (error) {
-    return res.status(500).json({ error: error.message });
+  } catch (err) {
+    console.error('⚠️ Stripe Checkout Error:', err);
+    return res.status(500).json({ error: err.message });
   }
 });
-
 // 🔍 Etherscan V2 & Base RPC Onchain Endpoint
 app.post('/api/etherscan/query', async (req, res) => {
   const { chainId = 1, module = 'account', action = 'balance', address, contractaddress, extraParams = {} } = req.body;
