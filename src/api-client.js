@@ -1,12 +1,16 @@
 const API_BASE = typeof window !== 'undefined' && 
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
     ? 'http://localhost:3000'
-    : '';
+    : 'https://web3-social-connect.onrender.com';
 
 export const Web3Backend = {
   async checkHealth() {
-    const res = await fetch(`${API_BASE}/health`);
-    return res.json();
+    try {
+      const res = await fetch(`${API_BASE}/health`);
+      return await res.json();
+    } catch (err) {
+      return { status: 'offline', error: err.message };
+    }
   },
 
   async recordTap(fid, walletAddress) {
@@ -33,6 +37,12 @@ export const Web3Backend = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ itemName, amountInCents })
     });
+
+    const contentType = res.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) {
+      throw new Error(`Server returned non-JSON response (${res.status}). Check backend status.`);
+    }
+
     const data = await res.json();
     if (data.url) {
       window.location.href = data.url;

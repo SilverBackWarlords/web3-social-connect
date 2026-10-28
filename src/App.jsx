@@ -14,11 +14,12 @@ const TARGET_CONTRACT = "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A";
 
 export default function App() {
   const { address, isConnected } = useAccount();
-  const [activeTab, setActiveTab] = useState("dashboard"); // 'dashboard' | 'storefront' | 'nara'
+  const [activeTab, setActiveTab] = useState("dashboard"); // 'dashboard' | 'storefront'
   const [fcContext, setFcContext] = useState(null);
   const [surface, setSurface] = useState("browser");
 
-  const [goldBalance, setGoldBalance] = useState(50.00);
+  // State initialized to 0.00g gold and 0 taps
+  const [goldBalance, setGoldBalance] = useState(0.00);
   const [tapCount, setTapCount] = useState(0);
   const [isTapping, setIsTapping] = useState(false);
   const [serverStatus, setServerStatus] = useState("Connecting...");
@@ -47,7 +48,7 @@ export default function App() {
         setSurface("browser");
       }
 
-      // 2. Check Native Daemon Backend Health
+      // 2. Check Backend Health
       Web3Backend.checkHealth()
         .then(data => setServerStatus(data.status === "ok" ? "Online (Base L2 Active)" : "Degraded"))
         .catch(() => setServerStatus("Offline"));
@@ -55,24 +56,27 @@ export default function App() {
     initApp();
   }, []);
 
-  // Tap-to-Earn Handler (Synced to Zero-Dependency Backend)
+  // Tap-to-Earn Handler (+5g gold per tap up to 50g total)
   const handleTapAction = async () => {
     if (tapCount >= MAX_SANDBOX_CLICKS) {
-      alert("⚠️ Sandbox limit reached (Max 10 clicks). Unlock the Sovereign Pass to continue!");
+      alert("⚠️ Sandbox limit reached (Max 10 clicks = 50g Gold earned). Unlock the Sovereign Pass to continue!");
       return;
     }
 
     setIsTapping(true);
+
+    // Functional state update guarantees current state value
+    setTapCount(prevTap => {
+      const newTap = prevTap + 1;
+      setGoldBalance(newTap * 5.00); // 1 tap = 5g, 10 taps = 50g
+      return newTap;
+    });
+
     try {
       const fid = fcContext?.user?.fid || 3342325;
-      const result = await Web3Backend.recordTap(fid, address || "guest_user");
-      if (result.success) {
-        const newCount = tapCount + 1;
-        setTapCount(newCount);
-        setGoldBalance(50.00 + (newCount * 0.01));
-      }
+      await Web3Backend.recordTap(fid, address || "guest_user");
     } catch (err) {
-      console.error("Tap error:", err);
+      console.error("Tap telemetry error (UI updated locally):", err);
     } finally {
       setTimeout(() => setIsTapping(false), 150);
     }
@@ -104,8 +108,8 @@ export default function App() {
 
       setTxStatus(`Submitted! Hash: ${txHash.slice(0, 10)}... Verifying on Native Backend...`);
 
-      // Verify receipt on local daemon
-      const verifyData = await Web3Backend.verifyTx(txHash);
+      // Verify receipt on daemon
+      const verifyData = await Web3Backend.verifyTx(txHash, fromAccount);
       if (verifyData.verified) {
         setTxStatus("✅ Pass Unlocked & Verified on Base L2!");
       } else {
@@ -193,11 +197,11 @@ export default function App() {
       <div style={{ background: "#0f172a", border: "1px solid #38bdf830", borderRadius: "12px", padding: "20px", marginBottom: "24px", textAlign: "center" }}>
         <h3 style={{ margin: "0 0 8px 0", color: "#38bdf8" }}>🧪 Tap-to-Earn Rewards</h3>
         <button onClick={handleTapAction} disabled={tapCount >= MAX_SANDBOX_CLICKS} style={{ background: tapCount >= MAX_SANDBOX_CLICKS ? "#334155" : (isTapping ? "#38bdf8" : "#0284c7"), color: "#fff", border: "none", padding: "12px 28px", fontWeight: "bold", borderRadius: "8px", cursor: "pointer" }}>
-          {tapCount >= MAX_SANDBOX_CLICKS ? "🔒 MAX TAPS REACHED" : `⛏️ TAP TO EARN GOLD (${tapCount}/${MAX_SANDBOX_CLICKS})`}
+          {tapCount >= MAX_SANDBOX_CLICKS ? "🔒 MAX TAPS REACHED (50.00g)" : `⛏️ TAP TO EARN GOLD (${tapCount}/${MAX_SANDBOX_CLICKS})`}
         </button>
       </div>
 
-      {/* 🎛️ Active View Content (Bringing components back!) */}
+      {/* 🎛️ Active View Content */}
       {activeTab === "dashboard" && (
         <main style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "20px" }}>
           <SovereignAncestryCard />
@@ -219,7 +223,20 @@ export default function App() {
 
       {/* 🏛️ Enterprise Footer */}
       <footer style={{ textAlign: "center", padding: "32px 0 16px 0", marginTop: "48px", borderTop: "1px solid #1e293b", fontSize: "13px", color: "#64748b" }}>
-        <p>&copy; 2026 RCS DISTRIBUTION AND RETAIL, LLC. Detroit, Michigan.</p>
+        <div style={{ display: "flex", justifyContent: "center", gap: "20px", marginBottom: "12px", flexWrap: "wrap" }}>
+          <a href="/terms.html" target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDecoration: "none" }}>
+            Terms of Service
+          </a>
+          <span style={{ color: "#334155" }}>&bull;</span>
+          <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDecoration: "none" }}>
+            Privacy Policy
+          </a>
+          <span style={{ color: "#334155" }}>&bull;</span>
+          <a href="/refund.html" target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDecoration: "none" }}>
+            Refund Policy
+          </a>
+        </div>
+        <p style={{ margin: 0 }}>&copy; 2026 RCS DISTRIBUTION AND RETAIL, LLC. Detroit, Michigan.</p>
       </footer>
     </div>
   );

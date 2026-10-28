@@ -7,14 +7,17 @@
       "**/.*",
       "**/node_modules/**"
     ],
+    "redirects": [
+      {
+        "source": "/api/:path*",
+        "destination": "https://web3-social-connect.onrender.com/api/:path*",
+        "type": 307
+      }
+    ],
     "rewrites": [
       {
         "source": "/@(terms|privacy|refund).html",
         "destination": "/$1.html"
-      },
-      {
-        "source": "/api/**",
-        "destination": "https://web3-social-connect.onrender.com/api/**"
       },
       {
         "source": "**",
@@ -35,7 +38,7 @@
           },
           {
             "key": "Access-Control-Allow-Headers",
-            "value": "Content-Type, Authorization, Accept"
+            "value": "Content-Type, Authorization, Accept, X-Payment-Proof"
           }
         ]
       }
