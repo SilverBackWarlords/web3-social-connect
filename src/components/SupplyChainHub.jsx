@@ -1,39 +1,15 @@
 import React, { useState } from "react";
+import { Web3Backend } from "../api-client";
 
 export default function SupplyChainHub() {
   const [loadingProduct, setLoadingProduct] = useState(null);
-  const contractAddress = import.meta.env.VITE_GOLD_CONTRACT_ADDRESS || "0x9815...30e7A";
-  
-  // Explicitly point to your Express backend (e.g. set VITE_API_BASE_URL in .env or default to http://localhost:3000)
-  const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
+  const contractAddress = "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A";
 
-  const handleCheckout = async (payload, productIdentifier) => {
+  const handleCheckout = async (itemName, amountInCents, productIdentifier) => {
     setLoadingProduct(productIdentifier);
     try {
-      const endpoint = `${API_BASE}/api/stripe/create-checkout`;
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-
-      // Catch raw HTML fallback responses (e.g., if Firebase route rewrites back to index.html)
-      const contentType = res.headers.get("content-type");
-      if (contentType && contentType.includes("text/html")) {
-        throw new Error(`Endpoint returned HTML instead of JSON. Ensure your Express server is running and accessible at ${endpoint}.`);
-      }
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || `Server error ${res.status}`);
-      }
-
-      if (data.url) {
-        window.location.href = data.url;
-      } else {
-        alert("Checkout initialization failed: No Stripe redirect URL returned.");
-      }
+      // Use your native backend api-client wrapper for absolute reliability
+      await Web3Backend.createGoldCheckout(itemName, amountInCents);
     } catch (err) {
       console.error("Stripe Checkout Error:", err);
       alert(`Stripe Checkout Error: ${err.message}`);
@@ -58,7 +34,7 @@ export default function SupplyChainHub() {
     }}>
       <div style={{ borderBottom: "1px solid #1e293b", paddingBottom: "12px" }}>
         <h3 style={{ margin: "0 0 4px 0", color: "#39ff14", fontSize: "1.1rem", fontWeight: "bold" }}>
-          🌐 Sovereign Catalog & Supply Chain
+          🌐 Sovereign Catalog &amp; Supply Chain
         </h3>
         <p style={{ fontSize: "0.85rem", color: "#94a3b8", margin: 0 }}>
           Core Web3 digital assets and physical RWA dropshipping with automated Stripe fulfillment.
@@ -68,9 +44,9 @@ export default function SupplyChainHub() {
       {/* Product 1: Sentinel Init */}
       <div style={{ padding: "12px", background: "#05070a", borderRadius: "8px", border: "1px solid #1e293b" }}>
         <div style={{ fontSize: "0.9rem", fontWeight: "bold", color: "#fff" }}>Sentinel Init</div>
-        <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>Core Tier</div>
+        <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>$25.00 USD</div>
         <button
-          onClick={() => handleCheckout({ productKey: "sentinel" }, "sentinel")}
+          onClick={() => handleCheckout("Sentinel Init", 2500, "sentinel")}
           disabled={loadingProduct === "sentinel"}
           style={{
             width: "100%",
@@ -92,9 +68,9 @@ export default function SupplyChainHub() {
       {/* Product 2: Digital Blueprint */}
       <div style={{ padding: "12px", background: "#05070a", borderRadius: "8px", border: "1px solid #1e293b" }}>
         <div style={{ fontSize: "0.9rem", fontWeight: "bold", color: "#fff" }}>Digital Blueprint</div>
-        <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>Core Tier</div>
+        <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>$15.00 USD</div>
         <button
-          onClick={() => handleCheckout({ productKey: "blueprint" }, "blueprint")}
+          onClick={() => handleCheckout("Digital Blueprint", 1500, "blueprint")}
           disabled={loadingProduct === "blueprint"}
           style={{
             width: "100%",
@@ -116,9 +92,9 @@ export default function SupplyChainHub() {
       {/* Product 3: Fleet Node */}
       <div style={{ padding: "12px", background: "#05070a", borderRadius: "8px", border: "1px solid #1e293b" }}>
         <div style={{ fontSize: "0.9rem", fontWeight: "bold", color: "#fff" }}>Fleet Node</div>
-        <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>Core Tier</div>
+        <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>$50.00 USD</div>
         <button
-          onClick={() => handleCheckout({ productKey: "fleet" }, "fleet")}
+          onClick={() => handleCheckout("Fleet Node", 5000, "fleet")}
           disabled={loadingProduct === "fleet"}
           style={{
             width: "100%",
@@ -142,7 +118,7 @@ export default function SupplyChainHub() {
         <div style={{ fontSize: "0.9rem", fontWeight: "bold", color: "#fff" }}>Sovereign Gold Authenticated Bar (1g)</div>
         <div style={{ color: "#39ff14", fontSize: "1.05rem", fontWeight: "bold", margin: "4px 0" }}>$75.00 USD</div>
         <button
-          onClick={() => handleCheckout({ itemName: "1g Gold Bar", amountInCents: 7500, cjProductId: "CJ-GOLD-1G-001" }, "gold")}
+          onClick={() => handleCheckout("Certified Pure Physical Gold Bullion (1 Gram)", 7500, "gold")}
           disabled={loadingProduct === "gold"}
           style={{
             width: "100%",

@@ -57,9 +57,10 @@ export async function publishCryptoMatrixToBlog(matrixData) {
 
           <!-- Footer Actions & Verified Communication Links -->
           <div style="border-top:1px dashed #334155; padding-top:20px; margin-top:10px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-            <span style="font-size:0.8rem; color:#94a3b8 !important; width:100%; margin-bottom:4px; font-weight:600;">Verified Communication Matrices:</span>
+            <span style="font-size:0.8rem; color:#94a3b8 !important; width:100%; margin-bottom:4px; font-weight:600;">Verified Communication & Checkout Matrices:</span>
             <a href="https://farcaster.xyz/geminidapp" style="background:transparent; border:1px solid #00c0ff; padding:8px 16px; color:#00c0ff !important; text-transform:uppercase; font-weight:700; border-radius:6px; text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;" target="_blank">🌐 Farcaster Grid</a>
             <a href="https://web3-social-connect.web.app" style="background:transparent; border:1px solid #fbbf24; padding:8px 16px; color:#fbbf24 !important; text-transform:uppercase; font-weight:700; border-radius:6px; text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;" target="_blank">👑 Sovereign Web App</a>
+            <a href="https://www.paypal.biz/rcsdistribution1" style="background:rgba(0, 112, 186, 0.15); border:1px solid #0070ba; padding:8px 16px; color:#38bdf8 !important; text-transform:uppercase; font-weight:700; border-radius:6px; text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;" target="_blank">💳 RCS Distribution PayPal</a>
           </div>
 
         </div>

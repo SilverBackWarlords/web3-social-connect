@@ -1,0 +1,21 @@
+{
+  "timestamp": "2026-10-28T10:08:23.107Z",
+  "propertyId": "546574823",
+  "events": [
+    {
+      "name": "blogger_post_published",
+      "count": "4",
+      "users": "1"
+    },
+    {
+      "name": "merchant_live_sync_error",
+      "count": "2",
+      "users": "1"
+    },
+    {
+      "name": "system_health_audit",
+      "count": "1",
+      "users": "1"
+    }
+  ]
+}

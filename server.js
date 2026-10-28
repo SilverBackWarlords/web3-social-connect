@@ -3,14 +3,13 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import axios from 'axios';
 import Stripe from 'stripe';
 import cors from 'cors';
 import helmet from 'helmet';
 import { ethers } from 'ethers';
 import admin from 'firebase-admin';
-import fetch from 'node-fetch';
 import crypto from 'crypto';
+import farcasterBridgeRouter from './farcasterBridgeRoute.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,6 +43,7 @@ async function sendGaServerEvent(eventName, eventParams = {}) {
     const url = `https://www.google-analytics.com/mp/collect?measurement_id=${measurementId}&api_secret=${apiSecret}`;
     await fetch(url, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         client_id: 'backend_daemon_bot',
         events: [{ name: eventName, params: eventParams }]
@@ -185,10 +185,11 @@ app.post(['/api/stripe-webhook', '/api/stripe/webhook'], express.raw({ type: 'ap
   return res.json({ received: true });
 });
 
-// Global Body Parsers
+// Global Body Parsers & Routes
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.text({ type: ['application/graphql', 'text/plain'] }));
+app.use(farcasterBridgeRouter);
 
 // ==========================================
 // 🟢 Upgraded Farcaster Mini App Webhook Endpoint (HMAC Secure + Deduplicated)
@@ -257,14 +258,19 @@ app.post('/api/verify-tx', async (req, res) => {
       return res.status(400).json({ error: 'Missing transaction hash (txHash)' });
     }
 
-    const receiptRes = await axios.post(BASE_RPC_URL, {
-      jsonrpc: "2.0",
-      method: "eth_getTransactionReceipt",
-      params: [txHash],
-      id: 1
+    const receiptRes = await fetch(BASE_RPC_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        method: "eth_getTransactionReceipt",
+        params: [txHash],
+        id: 1
+      })
     });
 
-    const receipt = receiptRes.data?.result;
+    const receiptData = await receiptRes.json();
+    const receipt = receiptData?.result;
 
     if (!receipt) {
       return res.status(404).json({ verified: false, message: 'Transaction pending or not found on Base L2' });
@@ -405,23 +411,26 @@ async function executeSwapTransaction(resolvedFrom, resolvedAmount, toToken = 'U
   const is18Dec = String(srcTokenAddress).toLowerCase() !== String(BASE_TOKEN_ADDRESSES?.USDC || '').toLowerCase();
   const rawAmountUnits = BigInt(Math.floor(parseFloat(resolvedAmount) * Math.pow(10, is18Dec ? 18 : 6))).toString();
 
-  const swapUrl = `https://api.1inch.dev/swap/v6.0/8453/swap`;
-  const response = await axios.get(swapUrl, {
+  const queryParams = new URLSearchParams({
+    src: srcTokenAddress,
+    dst: dstTokenAddress,
+    amount: rawAmountUnits,
+    from: operationalWallet.address,
+    slippage: '1'
+  });
+
+  const swapUrl = `https://api.1inch.dev/swap/v6.0/8453/swap?${queryParams.toString()}`;
+  const response = await fetch(swapUrl, {
+    method: 'GET',
     headers: {
       Authorization: `Bearer ${apiKey}`,
       Accept: 'application/json'
-    },
-    params: {
-      src: srcTokenAddress,
-      dst: dstTokenAddress,
-      amount: rawAmountUnits,
-      from: operationalWallet.address,
-      slippage: 1
-    },
-    timeout: 8000
+    }
   });
 
-  const txData = response.data.tx;
+  const responseData = await response.json();
+  const txData = responseData.tx;
+
   if (!txData || !txData.data) {
     throw new Error("Invalid response structure from 1inch swap API");
   }
@@ -490,7 +499,7 @@ app.post(['/api/1inch/execute-swap', '/api/1inch/settle', '/api/mcp/settlement',
     });
   } catch (err) {
     console.error(`❌ [SWAP ERROR]:`, err.message);
-    return res.status(500).json({ error: err.message, details: err.response?.data || null });
+    return res.status(500).json({ error: err.message });
   }
 });
 
@@ -583,6 +592,7 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async 
     return res.status(500).json({ error: err.message });
   }
 });
+
 // 🔍 Etherscan V2 & Base RPC Onchain Endpoint
 app.post('/api/etherscan/query', async (req, res) => {
   const { chainId = 1, module = 'account', action = 'balance', address, contractaddress, extraParams = {} } = req.body;
@@ -595,13 +605,18 @@ app.post('/api/etherscan/query', async (req, res) => {
   if (Number(chainId) === 8453) {
     if (module === 'account' && action === 'balance') {
       try {
-        const rpcRes = await axios.post(BASE_RPC_URL, {
-          jsonrpc: "2.0",
-          method: "eth_getBalance",
-          params: [address, "latest"],
-          id: 1
+        const rpcRes = await fetch(BASE_RPC_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            method: "eth_getBalance",
+            params: [address, "latest"],
+            id: 1
+          })
         });
-        const rawHex = rpcRes.data?.result || "0x0";
+        const rpcData = await rpcRes.json();
+        const rawHex = rpcData?.result || "0x0";
         return res.json({
           status: "1",
           message: "OK (via Native Base RPC)",
@@ -622,13 +637,18 @@ app.post('/api/etherscan/query', async (req, res) => {
       try {
         const cleanAddr = address.toLowerCase().replace('0x', '').padStart(64, '0');
         const dataHex = `0x70a08231${cleanAddr}`;
-        const rpcRes = await axios.post(BASE_RPC_URL, {
-          jsonrpc: "2.0",
-          method: "eth_call",
-          params: [{ to: targetContract, data: dataHex }, "latest"],
-          id: 1
+        const rpcRes = await fetch(BASE_RPC_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            method: "eth_call",
+            params: [{ to: targetContract, data: dataHex }, "latest"],
+            id: 1
+          })
         });
-        const rawHex = rpcRes.data?.result || "0x0";
+        const rpcData = await rpcRes.json();
+        const rawHex = rpcData?.result || "0x0";
         const rawUnits = BigInt(rawHex === "0x" ? "0x0" : rawHex).toString();
         return res.json({
           status: "1",
@@ -657,8 +677,9 @@ app.post('/api/etherscan/query', async (req, res) => {
       apikey: apiKey,
       ...extraParams
     });
-    const response = await axios.get(`https://api.etherscan.io/v2/api?${queryParams.toString()}`);
-    return res.json(response.data);
+    const response = await fetch(`https://api.etherscan.io/v2/api?${queryParams.toString()}`);
+    const data = await response.json();
+    return res.json(data);
   } catch (err) {
     return res.status(500).json({ error: "Etherscan V2 API Query Failed", details: err.message });
   }

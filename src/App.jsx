@@ -1,237 +1,225 @@
 import React, { useState, useEffect } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
-import { sdk } from "@farcaster/miniapp-sdk";
+import sdk from "@farcaster/frame-sdk";
 import SovereignAncestryCard from "./components/SovereignAncestryCard";
 import SovereignFeed from "./components/SovereignFeed";
 import SovereignSettings from "./components/SovereignSettings";
 import SupplyChainHub from "./components/SupplyChainHub";
+import { Web3Backend } from "./api-client";
+
+// Base Mainnet Builder Code Suffix (ERC-8021) & Contract Configuration
+const BUILDER_CODE_SUFFIX = "62635f6a6738717a7662760b0080218021802180218021802180218021";
+const TARGET_CONTRACT = "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A";
 
 export default function App() {
   const { address, isConnected } = useAccount();
-  const [goldBalance, setGoldBalance] = useState(50.00); // Initialized to 50.00g
+  const [activeTab, setActiveTab] = useState("dashboard"); // 'dashboard' | 'storefront' | 'nara'
+  const [fcContext, setFcContext] = useState(null);
+  const [surface, setSurface] = useState("browser");
+
+  const [goldBalance, setGoldBalance] = useState(50.00);
   const [tapCount, setTapCount] = useState(0);
   const [isTapping, setIsTapping] = useState(false);
   const [serverStatus, setServerStatus] = useState("Connecting...");
-  const [isProcessing402, setIsProcessing402] = useState(false);
+  const [txPending, setTxPending] = useState(false);
+  const [txStatus, setTxStatus] = useState(null);
 
-  const MAX_SANDBOX_CLICKS = 10; // Strict limit on free test sandbox clicks
+  const MAX_SANDBOX_CLICKS = 10;
 
-  // Initialize Farcaster Mini App SDK & check backend health
   useEffect(() => {
-    // 1. Dismiss Farcaster Mini App splash screen
-    async function initFarcaster() {
+    // 1. Initialize Farcaster Frame v2 Context
+    async function initApp() {
       try {
-        await sdk.actions.ready();
-      } catch (err) {
-        console.warn("Farcaster SDK init outside Farcaster client:", err);
-      }
-    }
-    initFarcaster();
+        const ctx = await Promise.race([
+          sdk.context,
+          new Promise((_, reject) => setTimeout(() => reject("Not in Warpcast"), 1200))
+        ]);
 
-    // 2. Check backend health on load
-    fetch('/health')
-      .then(res => res.json())
-      .then(data => setServerStatus(data.status === "ok" ? "Online (Base L2 Connected)" : "Degraded"))
-      .catch(() => setServerStatus("Offline"));
+        if (ctx && ctx.user) {
+          setFcContext(ctx);
+          setSurface("warpcast");
+          await sdk.actions.ready();
+        } else {
+          setSurface("browser");
+        }
+      } catch (err) {
+        setSurface("browser");
+      }
+
+      // 2. Check Native Daemon Backend Health
+      Web3Backend.checkHealth()
+        .then(data => setServerStatus(data.status === "ok" ? "Online (Base L2 Active)" : "Degraded"))
+        .catch(() => setServerStatus("Offline"));
+    }
+    initApp();
   }, []);
 
-  // 🎮 Guest Mode / Test Sandbox Tap Handler (Capped at 10 clicks max)
-  const handleGuestTapAction = async () => {
+  // Tap-to-Earn Handler (Synced to Zero-Dependency Backend)
+  const handleTapAction = async () => {
     if (tapCount >= MAX_SANDBOX_CLICKS) {
-      alert("⚠️ Sandbox limit reached (Max 10 clicks). Unlock the HTTP 402 Sovereign Minting Pass or connect your wallet to continue mining!");
+      alert("⚠️ Sandbox limit reached (Max 10 clicks). Unlock the Sovereign Pass to continue!");
       return;
     }
 
     setIsTapping(true);
     try {
-      const response = await fetch('/api/tap', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          walletAddress: address || "guest_sandbox_user",
-          fid: 3342325 
-        })
-      });
-      const result = await response.json();
+      const fid = fcContext?.user?.fid || 3342325;
+      const result = await Web3Backend.recordTap(fid, address || "guest_user");
       if (result.success) {
         const newCount = tapCount + 1;
         setTapCount(newCount);
-        // Add 0.01g per click up to the 10-click limit
         setGoldBalance(50.00 + (newCount * 0.01));
       }
     } catch (err) {
-      console.error("Sandbox tap error:", err);
-      const newCount = tapCount + 1;
-      if (newCount <= MAX_SANDBOX_CLICKS) {
-        setTapCount(newCount);
-        setGoldBalance(50.00 + (newCount * 0.01));
-      }
+      console.error("Tap error:", err);
     } finally {
       setTimeout(() => setIsTapping(false), 150);
     }
   };
 
-  // 💳 HTTP 402 Micro-Payment & Sovereign Minting Gateway
-  const handle402MicroMint = async () => {
-    if (!isConnected) {
-      alert("⚠️ Please connect your wallet to authorize the HTTP 402 micro-payment session.");
-      return;
-    }
+  // Base L2 On-Chain Transaction with ERC-8021 Builder Code Suffix & Backend Verification
+  const handleOnChainUnlock = async () => {
+    if (!window.ethereum) return alert("Please connect a Web3 wallet first.");
 
-    setIsProcessing402(true);
     try {
-      const response = await fetch("https://web3-social-connect.onrender.com/api/create-checkout-session", {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          itemName: 'Sovereign Minting Pass (75¢ Micro-Fee)',
-          amountInCents: 75,
-          walletAddress: address 
-        })
+      setTxPending(true);
+      setTxStatus("Simulating micro-transaction on Base L2...");
+
+      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      const fromAccount = address || accounts[0];
+
+      const rawCalldata = "0x" + BUILDER_CODE_SUFFIX;
+      setTxStatus("Confirm transaction in your wallet...");
+
+      const txHash = await window.ethereum.request({
+        method: 'eth_sendTransaction',
+        params: [{
+          from: fromAccount,
+          to: TARGET_CONTRACT,
+          value: '0x2A5A058FC2900', // ~0.00022 ETH ($0.75 USD)
+          data: rawCalldata
+        }]
       });
-      const session = await response.json();
-      if (session.url) {
-        window.location.href = session.url;
+
+      setTxStatus(`Submitted! Hash: ${txHash.slice(0, 10)}... Verifying on Native Backend...`);
+
+      // Verify receipt on local daemon
+      const verifyData = await Web3Backend.verifyTx(txHash);
+      if (verifyData.verified) {
+        setTxStatus("✅ Pass Unlocked & Verified on Base L2!");
       } else {
-        alert("⚠️ Payment gateway session initialization failed.");
+        setTxStatus(`⚠️ Transaction pending: ${verifyData.message || 'Confirming on-chain...'}`);
       }
     } catch (err) {
-      console.error("HTTP 402 Error:", err);
-      alert("Network error during micro-payment dispatch.");
+      console.error("Unlock error:", err);
+      setTxStatus(`❌ Error: ${err.message || 'Transaction canceled'}`);
     } finally {
-      setIsProcessing402(false);
+      setTxPending(false);
+    }
+  };
+
+  // Stripe Micro-Checkout via Native Backend
+  const handleStripeCheckout = async () => {
+    try {
+      setTxPending(true);
+      await Web3Backend.createGoldCheckout("Sovereign Minting Pass ($0.75 Micro-Fee)", 75);
+    } catch (err) {
+      alert("Stripe Checkout Error: " + err.message);
+    } finally {
+      setTxPending(false);
     }
   };
 
   return (
-    <div style={{ background: "#06080d", minHeight: "100vh", padding: "16px", color: "#f8fafc", fontFamily: "Inter, system-ui, sans-serif", boxSizing: "border-box", width: "100%", overflowX: "hidden", display: "flex", flexDirection: "column" }}>
+    <div style={{ background: "#06080d", minHeight: "100vh", padding: "16px", color: "#f8fafc", fontFamily: "Inter, system-ui, sans-serif", display: "flex", flexDirection: "column" }}>
       
-      {/* 🚀 Enterprise Moving Ticker / Marquee */}
+      {/* 🚀 Moving Ticker */}
       <div style={{ background: "#0f172a", borderBottom: "1px solid #1e293b", padding: "8px 0", fontSize: "12px", color: "#38bdf8", overflow: "hidden", whiteSpace: "nowrap", marginBottom: "16px", borderRadius: "4px" }}>
         <div style={{ display: "inline-block", animation: "marquee 25s linear infinite", paddingLeft: "100%" }}>
-          ⚡ BASE L2 MAINNET: ACTIVE &bull; GOLD RWA SPOT: $2,650.00/oz &bull; GAS: 0.001 GWEI &bull; SYSTEM STATUS: {serverStatus} &bull; RCS DISTRIBUTION & RETAIL, LLC — DETROIT, MI
+          ⚡ BASE L2 MAINNET: ACTIVE &bull; SPOT GOLD: $2,650/oz &bull; RUNTIME: {surface.toUpperCase()} &bull; DAEMON: {serverStatus} &bull; RCS DISTRIBUTION — DETROIT, MI
         </div>
       </div>
 
-      {/* 🛡️ Enterprise Header */}
-      <header style={{ 
-        display: "flex", 
-        justifyContent: "space-between", 
-        alignItems: "center", 
-        flexWrap: "wrap", 
-        gap: "16px", 
-        borderBottom: "1px solid #1e293b", 
-        paddingBottom: "18px", 
-        marginBottom: "24px" 
-      }}>
+      {/* 🛡️ Header & Sub-Components Navigation */}
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px", borderBottom: "1px solid #1e293b", paddingBottom: "18px", marginBottom: "24px" }}>
         <div>
-          <h1 style={{ color: "#38bdf8", margin: "0 0 4px 0", fontSize: "clamp(1.2rem, 3vw, 1.8rem)", fontWeight: "800", letterSpacing: "-0.025em" }}>
+          <h1 style={{ color: "#38bdf8", margin: "0 0 4px 0", fontSize: "clamp(1.2rem, 3vw, 1.8rem)", fontWeight: "800" }}>
             ⚡ Sovereign Hub &bull; Base L2 Terminal
           </h1>
           <p style={{ margin: 0, fontSize: "13px", color: "#94a3b8" }}>
-            Autonomous Web3 Social Connect &bull; Real-World Asset (RWA) Gold Tokenization
+            {fcContext?.user ? `Connected as @${fcContext.user.username || fcContext.user.fid}` : "Autonomous Web3 Social Connect & RWA Gold Tokenization"}
           </p>
         </div>
         
-        {/* Wallet Connect & Top-Right Gold Ticker (Starting at 50g) */}
         <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-          <div style={{ background: "#0f172a", border: "1px solid #fbbf2450", padding: "6px 12px", borderRadius: "8px", fontSize: "13px", boxShadow: "0 0 10px rgba(251,191,36,0.15)" }}>
-            <span style={{ color: "#fbbf24", fontWeight: "bold" }}>{goldBalance.toFixed(2)}g</span> Sandbox Gold
+          <div style={{ background: "#0f172a", border: "1px solid #fbbf2450", padding: "6px 12px", borderRadius: "8px", fontSize: "13px" }}>
+            <span style={{ color: "#fbbf24", fontWeight: "bold" }}>{goldBalance.toFixed(2)}g</span> Gold
           </div>
           <ConnectButton showBalance={false} chainStatus="icon" accountStatus="address" />
         </div>
       </header>
 
-      {/* 💳 HTTP 402 Sovereign Minting & Boost Gateway */}
-      <div style={{ background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)", border: "1px solid #fbbf2440", borderRadius: "12px", padding: "20px", marginBottom: "20px", textAlign: "center", boxShadow: "0 4px 20px rgba(0,0,0,0.5)" }}>
-        <h3 style={{ margin: "0 0 8px 0", color: "#fbbf24", fontSize: "1.1rem" }}>🔒 HTTP 402 Sovereign Minting &amp; Boost Gate</h3>
+      {/* 🎛️ Navigation Bar for Main Sections */}
+      <div style={{ display: "flex", gap: "10px", marginBottom: "20px" }}>
+        <button onClick={() => setActiveTab("dashboard")} style={{ flex: 1, padding: "12px", background: activeTab === "dashboard" ? "#0284c7" : "#0f172a", color: "#fff", border: "1px solid #38bdf8", borderRadius: "8px", cursor: "pointer", fontWeight: "bold" }}>
+          🏛️ Hub Modules
+        </button>
+        <button onClick={() => setActiveTab("storefront")} style={{ flex: 1, padding: "12px", background: activeTab === "storefront" ? "#0284c7" : "#0f172a", color: "#fff", border: "1px solid #38bdf8", borderRadius: "8px", cursor: "pointer", fontWeight: "bold" }}>
+          🛒 Gold Storefront
+        </button>
+      </div>
+
+      {/* 💳 Gateway Options */}
+      <div style={{ background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)", border: "1px solid #fbbf2440", borderRadius: "12px", padding: "20px", marginBottom: "20px", textAlign: "center" }}>
+        <h3 style={{ margin: "0 0 8px 0", color: "#fbbf24" }}>🔒 HTTP 402 Sovereign Minting &amp; Boost Gate</h3>
         <p style={{ margin: "0 0 16px 0", fontSize: "13px", color: "#94a3b8" }}>
-          Initialize a sub-$1 micro-payment or RWA minting pass to capitalize hub operations, secure Base L2 gas fulfillment, and unlock elite staking rewards.
+          Unlock pass via On-Chain ETH (Base L2) or Credit Card (Stripe Direct Pay).
         </p>
-        <button 
-          onClick={handle402MicroMint}
-          style={{
-            background: "linear-gradient(135deg, #fbbf24 0%, #d97706 100%)",
-            color: "#06080d",
-            border: "none",
-            padding: "12px 28px",
-            fontSize: "15px",
-            fontWeight: "bold",
-            borderRadius: "8px",
-            cursor: "pointer",
-            boxShadow: "0 0 15px rgba(251,191,36,0.3)",
-            transition: "all 0.15s ease"
-          }}
-        >
-          {isProcessing402 ? "⏳ AUTHORIZING 402 SESSION..." : "⚡ UNLOCK MINTING PASS ($0.75 Micro-Fee)"}
-        </button>
-        <div style={{ marginTop: "10px", fontSize: "11px", color: "#64748b" }}>
-          Protocol: HTTP 402 Payment Required &bull; Settlement via Base L2 / Stripe
+        
+        <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
+          <button onClick={handleOnChainUnlock} disabled={txPending} style={{ background: "linear-gradient(135deg, #00f0ff, #0284c7)", color: "#000", border: "none", padding: "12px 20px", fontWeight: "bold", borderRadius: "8px", cursor: "pointer" }}>
+            ⚡ Base L2 On-Chain ($0.75 ETH)
+          </button>
+          <button onClick={handleStripeCheckout} disabled={txPending} style={{ background: "linear-gradient(135deg, #fbbf24, #d97706)", color: "#000", border: "none", padding: "12px 20px", fontWeight: "bold", borderRadius: "8px", cursor: "pointer" }}>
+            💳 Stripe Direct Pay ($0.75)
+          </button>
         </div>
+
+        {txStatus && <p style={{ fontSize: "12px", color: "#38bdf8", marginTop: "12px" }}>{txStatus}</p>}
       </div>
 
-      {/* 🧪 Guest Mode / Test Sandbox Mining Terminal (Capped at 10 Taps) */}
-      <div style={{ background: "linear-gradient(135deg, #0f172a 0%, #090d16 100%)", border: "1px solid #38bdf830", borderRadius: "12px", padding: "20px", marginBottom: "24px", textAlign: "center", boxShadow: "0 4px 20px rgba(0,0,0,0.5)" }}>
-        <h3 style={{ margin: "0 0 8px 0", color: "#38bdf8", fontSize: "1.05rem" }}>🧪 Guest Mode &amp; Test Sandbox Terminal</h3>
-        <p style={{ margin: "0 0 14px 0", fontSize: "13px", color: "#94a3b8" }}>
-          Test the tap-to-earn mechanics instantly in guest mode. (Max {MAX_SANDBOX_CLICKS} free taps allowed).
-        </p>
-        <button 
-          onClick={handleGuestTapAction}
-          disabled={tapCount >= MAX_SANDBOX_CLICKS}
-          style={{
-            background: tapCount >= MAX_SANDBOX_CLICKS ? "#334155" : (isTapping ? "#38bdf8" : "linear-gradient(135deg, #00f0ff 0%, #0284c7 100%)"),
-            color: tapCount >= MAX_SANDBOX_CLICKS ? "#94a3b8" : "#06080d",
-            border: "none",
-            padding: "10px 24px",
-            fontSize: "14px",
-            fontWeight: "bold",
-            borderRadius: "8px",
-            cursor: tapCount >= MAX_SANDBOX_CLICKS ? "not-allowed" : "pointer",
-            boxShadow: tapCount >= MAX_SANDBOX_CLICKS ? "none" : "0 0 12px rgba(0,240,255,0.3)",
-            transform: isTapping ? "scale(0.96)" : "scale(1)",
-            transition: "all 0.15s ease"
-          }}
-        >
-          {tapCount >= MAX_SANDBOX_CLICKS ? "🔒 SANDBOX LIMIT REACHED (MAX 10)" : (isTapping ? "⛏️ SIMULATING TAP..." : `⛏️ TEST TAP (${tapCount}/${MAX_SANDBOX_CLICKS} Taps)`)}
+      {/* ⛏️ Tap-to-Earn Terminal */}
+      <div style={{ background: "#0f172a", border: "1px solid #38bdf830", borderRadius: "12px", padding: "20px", marginBottom: "24px", textAlign: "center" }}>
+        <h3 style={{ margin: "0 0 8px 0", color: "#38bdf8" }}>🧪 Tap-to-Earn Rewards</h3>
+        <button onClick={handleTapAction} disabled={tapCount >= MAX_SANDBOX_CLICKS} style={{ background: tapCount >= MAX_SANDBOX_CLICKS ? "#334155" : (isTapping ? "#38bdf8" : "#0284c7"), color: "#fff", border: "none", padding: "12px 28px", fontWeight: "bold", borderRadius: "8px", cursor: "pointer" }}>
+          {tapCount >= MAX_SANDBOX_CLICKS ? "🔒 MAX TAPS REACHED" : `⛏️ TAP TO EARN GOLD (${tapCount}/${MAX_SANDBOX_CLICKS})`}
         </button>
-        <div style={{ marginTop: "10px", fontSize: "11px", color: "#64748b" }}>
-          Sandbox Taps Recorded: <span style={{ color: "#f8fafc" }}>{tapCount} / {MAX_SANDBOX_CLICKS}</span> &bull; Baseline: <span style={{ color: "#fbbf24" }}>50.00g</span>
-        </div>
       </div>
 
-      {/* 🎛️ Main Dashboard Grid */}
-      <main style={{ 
-        display: "grid", 
-        gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", 
-        gap: "20px", 
-        width: "100%",
-        boxSizing: "border-box",
-        flex: "1"
-      }}>
-        <SovereignAncestryCard />
-        <SupplyChainHub />
-        <SovereignFeed />
-        <SovereignSettings />
-      </main>
+      {/* 🎛️ Active View Content (Bringing components back!) */}
+      {activeTab === "dashboard" && (
+        <main style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "20px" }}>
+          <SovereignAncestryCard />
+          <SupplyChainHub />
+          <SovereignFeed />
+          <SovereignSettings />
+        </main>
+      )}
+
+      {activeTab === "storefront" && (
+        <div style={{ background: "#0f172a", padding: "24px", borderRadius: "12px", border: "1px solid #38bdf850" }}>
+          <h2 style={{ color: "#fbbf24" }}>Physical Gold Bullion (1 Gram)</h2>
+          <p>Certified pure 1g gold bullion bar with NARA supply chain verification.</p>
+          <button onClick={() => Web3Backend.createGoldCheckout("Certified 1g Gold Bullion", 7500)} style={{ background: "#fbbf24", color: "#000", border: "none", padding: "14px 28px", fontSize: "16px", fontWeight: "bold", borderRadius: "8px", cursor: "pointer" }}>
+            Buy 1g Pure Gold Bar ($75.00)
+          </button>
+        </div>
+      )}
 
       {/* 🏛️ Enterprise Footer */}
-      <footer style={{ 
-        textAlign: "center", 
-        padding: "32px 0 16px 0", 
-        marginTop: "48px", 
-        borderTop: "1px solid #1e293b", 
-        fontSize: "13px", 
-        color: "#64748b" 
-      }}>
-        <p style={{ margin: "0 0 8px 0" }}>&copy; 2026 RCS DISTRIBUTION AND RETAIL, LLC. All rights reserved.</p>
-        <p style={{ margin: "0 0 12px 0" }}>Detroit, Michigan &bull; Secure Sovereign Node Infrastructure</p>
-        <nav>
-          <a href="/privacy.html" style={{ color: "#38bdf8", textDecoration: "none", margin: "0 8px" }}>Privacy Policy</a> | 
-          <a href="/terms.html" style={{ color: "#38bdf8", textDecoration: "none", margin: "0 8px" }}>Terms of Service</a> | 
-          <a href="/refund.html" style={{ color: "#38bdf8", textDecoration: "none", margin: "0 8px" }}>Refund Policy</a>
-        </nav>
+      <footer style={{ textAlign: "center", padding: "32px 0 16px 0", marginTop: "48px", borderTop: "1px solid #1e293b", fontSize: "13px", color: "#64748b" }}>
+        <p>&copy; 2026 RCS DISTRIBUTION AND RETAIL, LLC. Detroit, Michigan.</p>
       </footer>
     </div>
   );
