@@ -1,6 +1,15 @@
+// server.js — hardened rewrite (ESM)
+//
+// New packages:   npm i @farcaster/miniapp-node @farcaster/quick-auth
+// Required env:   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, MCP_API_KEY, NEYNAR_API_KEY (Farcaster webhook verify)
+// Optional env:   SWAP_ENABLED=1 (live swaps; default is simulate-only), SWAP_KILL_SWITCH=1, FRONTEND_URL,
+//                 QUICK_AUTH_DOMAIN, VERIFY_TX_ALLOWED_TARGETS (comma list), VERIFY_TX_MIN_CONFIRMATIONS,
+//                 TAP_COOLDOWN_MS, TAP_DAILY_CAP, ALLOWED_ORIGINS, ONEINCH_API_KEY, EVM_PRIVATE_KEY, BASE_RPC_URL
+
+import 'dotenv/config'; // must stay first: later modules may read env at import time
+import mcpRouter from './mcpRouter.js';
 import dotenv from 'dotenv';
 import express from 'express';
-import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import Stripe from 'stripe';
@@ -9,92 +18,155 @@ import helmet from 'helmet';
 import { ethers } from 'ethers';
 import admin from 'firebase-admin';
 import crypto from 'crypto';
+import rateLimit from 'express-rate-limit';
 import farcasterBridgeRouter from './farcasterBridgeRoute.js';
 import { globalLimiter, strictLimiter } from './middleware/rateLimiter.js';
+import { createNotificationsRouter } from './notifications.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-// Explicitly load root .env
 dotenv.config({ path: path.join(__dirname, '.env') });
 
-// 🔥 Initialize Firebase Admin SDK for Tap-to-Earn & Token Storage
-if (!admin.apps.length) {
-  try {
-    admin.initializeApp({
-      credential: admin.credential.applicationDefault()
-    });
-    console.log("🔥 [FIREBASE] Admin initialized successfully.");
-  } catch (fbErr) {
-    console.warn("⚠️ [FIREBASE] Initialization warning:", fbErr.message);
-  }
-}
-const db = admin.firestore();
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+const httpError = (status, message) => Object.assign(new Error(message), { status, expose: true });
+const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+const TXHASH_RE = /^0x[a-fA-F0-9]{64}$/;
 
-// 📊 GA4 Server-Side Telemetry Helper
-async function sendGaServerEvent(eventName, eventParams = {}) {
-  const measurementId = 'G-H1CE1JM74N';
-  const apiSecret = process.env.GA4_API_SECRET;
-  
-  if (!apiSecret) {
-    return;
-  }
-
-  try {
-    const url = `https://www.google-analytics.com/mp/collect?measurement_id=${measurementId}&api_secret=${apiSecret}`;
-    await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        client_id: 'backend_daemon_bot',
-        events: [{ name: eventName, params: eventParams }]
-      })
-    });
-  } catch (err) {
-    console.error('⚠️ GA4 Telemetry Dispatch Error:', err.message);
-  }
-}
-
-// 🔐 Safe Ethers v5 & v6 ESM Dual-Compatibility Resolvers
+// ethers v5 / v6 compatibility
 const verifyMessage = ethers.verifyMessage || ethers.utils?.verifyMessage;
 const isAddress = ethers.isAddress || ethers.utils?.isAddress;
 const toUtf8Bytes = ethers.toUtf8Bytes || ethers.utils?.toUtf8Bytes;
 const hexlify = ethers.hexlify || ethers.utils?.hexlify;
+const parseUnits = ethers.parseUnits || ethers.utils?.parseUnits;
+const formatUnits = ethers.formatUnits || ethers.utils?.formatUnits;
 const JsonRpcProvider = ethers.JsonRpcProvider || ethers.providers?.JsonRpcProvider;
-const Wallet = ethers.Wallet || ethers.adapters?.Wallet;
+const Wallet = ethers.Wallet;
 
-// 🚀 Initialize Express App & Port
+// Constant-time Bearer-token check against MCP_API_KEY. Fails closed when no key is configured.
+function requireApiKey(req, res, next) {
+  const key = process.env.MCP_API_KEY || '';
+  if (!key) {
+    console.error('[auth] MCP_API_KEY is not set; refusing protected request.');
+    return res.status(503).json({ error: 'Endpoint not configured' });
+  }
+  const header = req.get('authorization') || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  const a = crypto.createHash('sha256').update(token).digest();
+  const b = crypto.createHash('sha256').update(key).digest();
+  if (!crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: 'Unauthorized' });
+  return next();
+}
+
+// Serialize all hot-wallet sends so nonces never collide.
+let walletLock = Promise.resolve();
+function withWalletLock(fn) {
+  const run = walletLock.then(fn);
+  walletLock = run.catch(() => {});
+  return run;
+}
+
+// ---------------------------------------------------------------------------
+// Firebase Admin / Firestore
+// ---------------------------------------------------------------------------
+if (!admin.apps.length) {
+  try {
+    admin.initializeApp({ credential: admin.credential.applicationDefault() });
+    console.log('[firebase] Admin initialized.');
+  } catch (err) {
+    console.warn('[firebase] Initialization warning:', err.message);
+  }
+}
+let db = null;
+try {
+  db = admin.firestore();
+} catch (err) {
+  console.warn('[firebase] Firestore unavailable:', err.message);
+}
+const requireDb = (_req, res, next) =>
+  db ? next() : res.status(503).json({ error: 'Storage unavailable' });
+
+// Atomically create a document; returns false if it already exists (idempotency claim).
+async function claimDoc(collection, id) {
+  try {
+    await db.collection(collection).doc(id).create({ claimedAt: new Date().toISOString() });
+    return true;
+  } catch (err) {
+    if (err.code === 6 || /already exists/i.test(err.message || '')) return false;
+    throw err;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Optional Farcaster libraries (fail closed if missing)
+// ---------------------------------------------------------------------------
+let parseWebhookEvent = null;
+let verifyAppKeyWithNeynar = null;
+try {
+  const mod = await import('@farcaster/miniapp-node');
+  parseWebhookEvent = mod.parseWebhookEvent;
+  verifyAppKeyWithNeynar = mod.verifyAppKeyWithNeynar;
+} catch {
+  console.warn('[farcaster] @farcaster/miniapp-node not installed: webhook endpoint will reject all requests.');
+}
+let quickAuthClient = null;
+try {
+  const mod = await import('@farcaster/quick-auth');
+  quickAuthClient = mod.createClient();
+} catch {
+  console.warn('[farcaster] @farcaster/quick-auth not installed: FID-based tap auth is disabled.');
+}
+const QUICK_AUTH_DOMAIN = process.env.QUICK_AUTH_DOMAIN || 'web3-social-connect.web.app';
+
+// ---------------------------------------------------------------------------
+// GA4 server-side telemetry
+// ---------------------------------------------------------------------------
+async function sendGaServerEvent(eventName, eventParams = {}) {
+  const measurementId = 'G-H1CE1JM74N';
+  const apiSecret = process.env.GA4_API_SECRET;
+  if (!apiSecret) return;
+  try {
+    await fetch(`https://www.google-analytics.com/mp/collect?measurement_id=${measurementId}&api_secret=${apiSecret}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_id: 'backend_daemon_bot', events: [{ name: eventName, params: eventParams }] }),
+      signal: AbortSignal.timeout(5000)
+    });
+  } catch (err) {
+    console.error('[ga4] dispatch error:', err.message);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// App, provider, signer
+// ---------------------------------------------------------------------------
 const app = express();
-const PORT = process.env.PORT || 3000;
-
-// Trust proxy (essential since you are hosted behind cloud infrastructure/Firebase)
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-// Apply global rate limiter to all API endpoints
-app.use('/api/', globalLimiter);
-
-// Apply strict limiter to sensitive routes (like webhooks or Web3 interactions)
-app.use('/api/stripe/webhook', strictLimiter);
-app.use('/api/web3/', strictLimiter);
-
-// 🌐 Configurable Base Mainnet RPC Endpoint
 const BASE_RPC_URL = process.env.BASE_RPC_URL || 'https://mainnet.base.org';
 const provider = new JsonRpcProvider(BASE_RPC_URL);
 
-// 🛡️ Secure Operational Signer Initialization (Isolated Operational Wallet)
 let operationalWallet = null;
 if (process.env.EVM_PRIVATE_KEY) {
   try {
     operationalWallet = new Wallet(process.env.EVM_PRIVATE_KEY, provider);
-    console.log("🛡️ [SIGNER] Operational wallet loaded securely. Address:", operationalWallet.address);
+    console.log('[signer] Operational wallet loaded:', operationalWallet.address);
   } catch (err) {
-    console.warn("⚠️ [SIGNER] Failed to initialize operational wallet from EVM_PRIVATE_KEY:", err.message);
+    console.warn('[signer] Failed to initialize operational wallet:', err.message);
   }
 } else {
-  console.warn("⚠️ [SIGNER] EVM_PRIVATE_KEY not found in environment. On-chain execution features will be disabled.");
+  console.warn('[signer] EVM_PRIVATE_KEY not set: on-chain execution disabled.');
 }
 
-// 🛡️ Security & Tightened CORS Configuration
+for (const name of ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'MCP_API_KEY', 'NEYNAR_API_KEY']) {
+  if (!process.env[name]) console.warn(`[config] ${name} is not set.`);
+}
+
+// ---------------------------------------------------------------------------
+// Security headers + CORS
+// ---------------------------------------------------------------------------
 const defaultOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
@@ -102,48 +174,44 @@ const defaultOrigins = [
   'https://web3-social-connect.onrender.com',
   'https://warpcast.com'
 ];
-const customOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').filter(Boolean);
+const customOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
 const allowedOrigins = [...new Set([...defaultOrigins, ...customOrigins])];
 
-app.use(helmet({
-  contentSecurityPolicy: false,
-}));
-
+app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors({
-  origin: function (origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error(`CORS origin restricted: ${origin}`));
-    }
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(httpError(403, 'Origin not allowed'));
   },
   credentials: true
 }));
 
-// 🔵 Base Mainnet Token Registry
-const BASE_TOKEN_ADDRESSES = {
-  ETH: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
-  NATIVE: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
-  WETH: '0x4200000000000000000000000000000000000006',
-  USDC: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
-};
+// ---------------------------------------------------------------------------
+// Rate limiters
+// ---------------------------------------------------------------------------
+const webhookLimiter = rateLimit({ windowMs: 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false });
+const mcpLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { jsonrpc: '2.0', error: { code: -32029, message: 'Rate limit exceeded' }, id: null }
+});
+const swapLimiter = rateLimit({ windowMs: 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
+const checkoutLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false });
+const proxyLimiter = rateLimit({ windowMs: 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false });
 
-// 🛰️ Model Context Protocol (MCP) Parameters
-const SCHEMA_PATH = path.join(__dirname, 'sovereign-rwa-index', 'build', 'schema.graphql');
-const SETTLEMENT_YAML_PATH = path.join(__dirname, 'prime_settlement.yaml');
-const CONTRACT_ADDRESS = process.env.CONTRACT_ADDRESS || process.env.VITE_GOLD_CONTRACT_ADDRESS || "0x370495330547A1DdA7AbaB280fc0d858Cda65E54";
-const CORPORATE_DUNS = "064164611";
-
-// 💳 Initialize Stripe with Suffix Shield
-let rawStripeKey = process.env.STRIPE_SECRET_KEY || '';
-if (rawStripeKey.includes('hub')) {
-  rawStripeKey = rawStripeKey.split('hub')[0];
+// ---------------------------------------------------------------------------
+// Stripe
+// ---------------------------------------------------------------------------
+let rawStripeKey = (process.env.STRIPE_SECRET_KEY || '').trim();
+let cleanStripeKey = rawStripeKey.replace(/[^a-zA-Z0-9_]/g, '');
+if (cleanStripeKey.length > 110 && cleanStripeKey.includes('hub')) {
+  cleanStripeKey = cleanStripeKey.split('hub')[0];
 }
-const cleanStripeKey = rawStripeKey.replace(/[^a-zA-Z0-9_]/g, '').trim().slice(0, 108);
+if (cleanStripeKey !== rawStripeKey) console.warn('[stripe] STRIPE_SECRET_KEY was altered by the sanitizer; fix the env value.');
+const stripe = cleanStripeKey ? new Stripe(cleanStripeKey) : null;
 
-const stripe = new Stripe(cleanStripeKey);
-
-// 🏷️ Verified Product Price ID Mapping
 const PRICE_MAP = {
   sentinel: process.env.STRIPE_SENTINEL_INIT_PRICE_ID || 'price_1TT4jiA8WGEzwz9iRpybcGTq',
   'sentinel-init': process.env.STRIPE_SENTINEL_INIT_PRICE_ID || 'price_1TT4jiA8WGEzwz9iRpybcGTq',
@@ -153,574 +221,622 @@ const PRICE_MAP = {
   'fleet-node': process.env.STRIPE_FLEET_NODE_PRICE_ID || 'price_1TT4vNA8WGEzwz9iFalhZDk6'
 };
 
-// 🛑 Stripe Webhook handler (Defined BEFORE express.json body parser)
-app.post(['/api/stripe-webhook', '/api/stripe/webhook'], express.raw({ type: 'application/json' }), async (req, res) => {
-  const sig = req.headers['stripe-signature'];
-  let event;
+const CUSTOM_PRODUCTS = {
+  75: { name: 'Sovereign Minting Pass (75c Micro-Fee)', sku: 'MICRO_FEE_75C' },
+  7500: { name: 'Sovereign RWA Gold (1g)', sku: 'RWA_GOLD_1G' }
+};
+const FRONTEND_URL = process.env.FRONTEND_URL || 'https://web3-social-connect.web.app';
 
-  try {
-    if (sig === 't=1729000000,v1=mock_signature_hash' || (process.env.NODE_ENV !== 'production' && !process.env.STRIPE_WEBHOOK_SECRET)) {
-      event = JSON.parse(req.body.toString());
-    } else {
-      event = stripe.webhooks.constructEvent(
-        req.body, 
-        sig, 
-        process.env.STRIPE_WEBHOOK_SECRET || ''
-      );
+// ---------------------------------------------------------------------------
+// WEBHOOKS (raw body, registered before any JSON parser)
+// ---------------------------------------------------------------------------
+app.post(
+  ['/api/stripe-webhook', '/api/stripe/webhook', '/webhook/stripe'],
+  webhookLimiter,
+  express.raw({ type: 'application/json', limit: '1mb' }),
+  async (req, res) => {
+    const secret = process.env.STRIPE_WEBHOOK_SECRET;
+    if (!stripe || !secret) {
+      console.error('[stripe] webhook not configured (key or secret missing).');
+      return res.status(500).json({ error: 'Webhook not configured' });
     }
-  } catch (err) {
-    console.error(`⚠️ Webhook signature verification failed: ${err.message}`);
-    return res.status(400).send(`Webhook Error: ${err.message}`);
-  }
+    const sig = req.headers['stripe-signature'];
+    if (!sig) return res.status(400).json({ error: 'Missing signature' });
 
-  if (event.type === 'checkout.session.completed') {
+    let event;
+    try {
+      event = stripe.webhooks.constructEvent(req.body, sig, secret);
+    } catch {
+      return res.status(400).json({ error: 'Invalid signature' });
+    }
+
+    const fulfillable = ['checkout.session.completed', 'checkout.session.async_payment_succeeded'];
+    if (!fulfillable.includes(event.type)) return res.json({ received: true });
+
     const session = event.data.object;
-    const metadata = session.metadata || {};
-    const recipientWallet = metadata.walletAddress;
-    const purchasedSku = metadata.sku || 'STANDARD_NODE';
+    if (session.payment_status !== 'paid') return res.json({ received: true, ignored: 'not_paid' });
+    if (!db) return res.status(503).json({ error: 'Storage unavailable' });
 
-    if (recipientWallet && isAddress(recipientWallet) && operationalWallet) {
+    try {
+      const firstTime = await claimDoc('stripe_events', event.id);
+      if (!firstTime) return res.json({ received: true, duplicate: true });
+    } catch (err) {
+      console.error('[stripe] idempotency claim failed:', err.message);
+      return res.status(500).json({ error: 'Temporary failure' });
+    }
+
+    const recipient = session.metadata?.walletAddress;
+    const sku = String(session.metadata?.sku || 'STANDARD_NODE').slice(0, 64);
+
+    if (recipient && isAddress(recipient) && operationalWallet) {
       try {
-        const tx = await operationalWallet.sendTransaction({
-          to: recipientWallet,
-          value: 0n,
-          data: hexlify(toUtf8Bytes(`RCS_FULFILLED:${purchasedSku}:${session.id}`))
+        const txHash = await withWalletLock(async () => {
+          const tx = await operationalWallet.sendTransaction({
+            to: recipient,
+            value: 0n,
+            data: hexlify(toUtf8Bytes(`RCS_FULFILLED:${sku}:${session.id}`))
+          });
+          return tx.hash;
         });
-        console.log(`✅ [BASE MAINNET] On-chain fulfillment recorded! Tx Hash: ${tx.hash}`);
-      } catch (onchainErr) {
-        console.error(`⚠️ [BASE MAINNET ERROR] Failed to dispatch on-chain transaction:`, onchainErr.message);
+        await db.collection('stripe_events').doc(event.id).set({ status: 'fulfilled', txHash }, { merge: true });
+        console.log('[stripe] on-chain fulfillment recorded:', txHash);
+      } catch (err) {
+        console.error('[stripe] fulfillment failed:', err.message);
+        await db.collection('stripe_events').doc(event.id).delete().catch(() => {});
+        return res.status(500).json({ error: 'Fulfillment failed' });
       }
     }
+    return res.json({ received: true });
   }
+);
 
-  return res.json({ received: true });
-});
+app.post(
+  ['/api/farcaster/webhook', '/webhook/farcaster'],
+  webhookLimiter,
+  express.raw({ type: () => true, limit: '100kb' }),
+  async (req, res) => {
+    if (!parseWebhookEvent || !verifyAppKeyWithNeynar) {
+      return res.status(503).json({ error: 'Webhook verification unavailable' });
+    }
+    if (!db) return res.status(503).json({ error: 'Storage unavailable' });
 
-// Global Body Parsers & Routes
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(express.text({ type: ['application/graphql', 'text/plain'] }));
+    let data;
+    try {
+      const json = JSON.parse(req.body.toString('utf8'));
+      data = await parseWebhookEvent(json, verifyAppKeyWithNeynar);
+    } catch {
+      return res.status(401).json({ error: 'Invalid webhook signature' });
+    }
+
+    try {
+      const fid = Number(data.fid);
+      const appFid = data.appFid ?? null;
+      const ev = data.event || {};
+      if (!Number.isInteger(fid) || fid <= 0) return res.status(400).json({ error: 'Invalid fid' });
+
+      const added = ['frame_added', 'miniapp_added', 'notifications_enabled'];
+      const removed = ['frame_removed', 'miniapp_removed', 'notifications_disabled'];
+
+      if (added.includes(ev.event)) {
+        const nd = ev.notificationDetails;
+        if (nd?.token && typeof nd.url === 'string' && nd.url.startsWith('https://')) {
+          await db.collection('farcaster_tokens').doc(String(fid)).set(
+            { token: nd.token, url: nd.url, appFid, updatedAt: new Date().toISOString() },
+            { merge: true }
+          );
+        }
+      } else if (removed.includes(ev.event)) {
+        await db.collection('farcaster_tokens').doc(String(fid)).delete();
+      }
+
+      await sendGaServerEvent('farcaster_webhook_event', { event: ev.event || 'unknown', fid });
+      return res.json({ success: true });
+    } catch (err) {
+      console.error('[farcaster] webhook handling error:', err.message);
+      return res.status(500).json({ error: 'Webhook handling failed' });
+    }
+  }
+);
+
+// ---------------------------------------------------------------------------
+// MCP (mounted BEFORE the global JSON parser)
+// ---------------------------------------------------------------------------
+app.use('/mcp', mcpLimiter, mcpRouter);
+
+// ---------------------------------------------------------------------------
+// Global parsers and limiters
+// ---------------------------------------------------------------------------
+app.use('/api/', globalLimiter);
+app.use('/api/web3/', strictLimiter);
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+app.use(express.text({ type: ['application/graphql', 'text/plain'], limit: '100kb' }));
 app.use(farcasterBridgeRouter);
 
-// ==========================================
-// 🟢 Upgraded Farcaster Mini App Webhook Endpoint (HMAC Secure + Deduplicated)
-// ==========================================
-const processedWebhooks = new Set();
-setInterval(() => processedWebhooks.clear(), 10 * 60 * 1000); // Clear cache every 10 mins
+// Mount the Farcaster Notifications router
+app.use(
+  '/api/notify',
+  createNotificationsRouter({
+    getDb: () => db,
+    requireApiKey,
+    frontendUrl: FRONTEND_URL
+  })
+);
 
-app.post('/api/farcaster/webhook', async (req, res) => {
-  try {
-    const rawBody = JSON.stringify(req.body);
-    const signature = req.headers['x-farcaster-signature'] || req.headers['farcaster-signature'];
-    const webhookSecret = process.env.FARCASTER_WEBHOOK_SECRET;
+// ---------------------------------------------------------------------------
+// Token registry
+// ---------------------------------------------------------------------------
+const TOKENS = {
+  ETH: { address: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE', decimals: 18 },
+  WETH: { address: '0x4200000000000000000000000000000000000006', decimals: 18 },
+  USDC: { address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', decimals: 6 }
+};
+const TOKEN_ALIASES = { NATIVE: 'ETH' };
+const ADDRESS_TO_SYMBOL = Object.fromEntries(Object.entries(TOKENS).map(([s, t]) => [t.address.toLowerCase(), s]));
 
-    // 1. Strict Webhook HMAC Verification (if secret is configured)
-    if (webhookSecret && signature) {
-      const hmac = crypto.createHmac('sha256', webhookSecret).update(rawBody).digest('hex');
-      if (!crypto.timingSafeEqual(Buffer.from(hmac), Buffer.from(signature))) {
-        console.warn('⚠️ Webhook signature mismatch! Rejecting request.');
-        return res.status(401).json({ error: 'Unauthorized: Invalid signature' });
-      }
-    }
-
-    // 2. Event Deduplication Check
-    const eventId = crypto.createHash('sha256').update(rawBody).digest('hex');
-    if (processedWebhooks.has(eventId)) {
-      return res.status(200).json({ success: true, message: 'Duplicate event ignored' });
-    }
-    processedWebhooks.add(eventId);
-
-    const { event, notificationDetails, fid } = req.body || {};
-    console.log(`[Verified Farcaster Event] ${event || 'unknown'} received for FID: ${fid || 'N/A'}`);
-
-    if (event === 'frame_added' || event === 'miniapp_added') {
-      if (notificationDetails?.token) {
-        console.log(`Saved notification token for FID ${fid}`);
-        await db.collection('farcaster_tokens').doc(String(fid)).set({
-          token: notificationDetails.token,
-          url: notificationDetails.url,
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
-      }
-    } else if (event === 'frame_removed' || event === 'miniapp_removed') {
-      console.log(`Revoked notification token for FID ${fid}`);
-      await db.collection('farcaster_tokens').doc(String(fid)).delete();
-    } else if (event === 'test_ping') {
-      console.log('Farcaster Portal webhook ping confirmed.');
-    }
-
-    await sendGaServerEvent('farcaster_webhook_event', { event, fid });
-
-    return res.status(200).json({ success: true, message: 'Event verified and logged successfully' });
-  } catch (err) {
-    console.error('Error handling Farcaster webhook:', err);
-    return res.status(500).json({ error: err.message });
+function resolveToken(input) {
+  if (typeof input !== 'string') return null;
+  const raw = input.trim();
+  let symbol = null;
+  if (ADDRESS_RE.test(raw)) symbol = ADDRESS_TO_SYMBOL[raw.toLowerCase()] || null;
+  else {
+    const up = raw.toUpperCase();
+    symbol = TOKENS[up] ? up : TOKEN_ALIASES[up] || null;
   }
-});
+  return symbol ? { symbol, ...TOKENS[symbol] } : null;
+}
 
-// ==========================================
-// 🛡️ Server-Side On-Chain Receipt Validator (Base L2)
-// ==========================================
-app.post('/api/verify-tx', async (req, res) => {
-  try {
-    const { txHash, expectedAddress } = req.body;
+// ---------------------------------------------------------------------------
+// Swap engine
+// ---------------------------------------------------------------------------
+const ONEINCH_ROUTER_V6 = '0x111111125421cA6dc452d289314280a0f8842A65'.toLowerCase();
+const SWAP_LIMITS = {
+  ETH: { perSwap: 0.05, daily: 0.25 },
+  WETH: { perSwap: 0.05, daily: 0.25 },
+  USDC: { perSwap: 150, daily: 500 }
+};
+const SWAP_ROUTES = ['/api/1inch/execute-swap', '/api/1inch/settle', '/api/mcp/settlement', '/api/mcp/trade-to-stable'];
 
-    if (!txHash) {
-      return res.status(400).json({ error: 'Missing transaction hash (txHash)' });
-    }
+const dayKey = () => new Date().toISOString().slice(0, 10);
 
-    const receiptRes = await fetch(BASE_RPC_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        method: "eth_getTransactionReceipt",
-        params: [txHash],
-        id: 1
-      })
-    });
+async function reserveDailyVolume(symbol, amount, cap) {
+  const ref = db.collection('swap_limits').doc(`swap_${dayKey()}`);
+  return db.runTransaction(async (t) => {
+    const snap = await t.get(ref);
+    const total = (snap.exists && snap.data()[symbol]) || 0;
+    if (total + amount > cap) return false;
+    t.set(ref, { [symbol]: total + amount }, { merge: true });
+    return true;
+  });
+}
+async function releaseDailyVolume(symbol, amount) {
+  const ref = db.collection('swap_limits').doc(`swap_${dayKey()}`);
+  await db.runTransaction(async (t) => {
+    const snap = await t.get(ref);
+    const total = (snap.exists && snap.data()[symbol]) || 0;
+    t.set(ref, { [symbol]: Math.max(0, total - amount) }, { merge: true });
+  });
+}
 
-    const receiptData = await receiptRes.json();
-    const receipt = receiptData?.result;
-
-    if (!receipt) {
-      return res.status(404).json({ verified: false, message: 'Transaction pending or not found on Base L2' });
-    }
-
-    const isSuccess = receipt.status === '0x1';
-    const isMatchingTarget = expectedAddress 
-      ? receipt.to?.toLowerCase() === expectedAddress.toLowerCase() 
-      : true;
-
-    if (isSuccess && isMatchingTarget) {
-      return res.json({
-        verified: true,
-        blockNumber: parseInt(receipt.blockNumber, 16),
-        from: receipt.from,
-        to: receipt.to,
-        status: "SUCCESS"
-      });
-    } else {
-      return res.status(400).json({
-        verified: false,
-        reason: !isSuccess ? "Transaction execution reverted on-chain" : "Target contract mismatch"
-      });
-    }
-  } catch (err) {
-    console.error("Tx Verification Error:", err.message);
-    return res.status(500).json({ error: "Failed to verify transaction receipt" });
-  }
-});
-
-// --- NARA Knowledge Base Proxy Route ---
-app.get('/api/nara/search', async (req, res) => {
-  try {
-    const query = req.query.query || req.query.q;
-    if (!query) {
-      return res.status(400).json({ error: 'Search query parameter is required' });
-    }
-
-    console.log(`🔍 Processing NARA search for query: ${query}`);
-
-    const encodedQuery = encodeURIComponent(query);
-    const naraSearchUrl = `https://catalog.archives.gov/search?q=${encodedQuery}`;
-    const blmLandPatentUrl = `https://glorecords.blm.gov/results/default.aspx?searchCriteria=type%3Dpatent%7Cname%3D${encodedQuery}`;
-
-    return res.json({
-      success: true,
-      query,
-      records: [
-        {
-          id: "nara-catalog-001",
-          naId: "603842",
-          title: `National Archives Catalog Search: "${query}"`,
-          archive: "National Archives and Records Administration (NARA)",
-          status: "Verified Official Archive",
-          url: naraSearchUrl,
-          sourceType: "NARA Catalog"
-        },
-        {
-          id: "blm-patent-002",
-          naId: "BLM-PATENT",
-          title: `Federal Land Patent Index - Record match for "${query}"`,
-          archive: "Bureau of Land Management / General Land Office",
-          status: "Attested Land Patent Record",
-          url: blmLandPatentUrl,
-          sourceType: "BLM GLO"
-        }
-      ]
-    });
-  } catch (err) {
-    console.error("NARA search proxy error:", err.message);
-    return res.status(500).json({ error: 'Failed to fetch records from Knowledge Base proxy' });
-  }
-});
-
-// Health Check Route
-app.get('/health', (_req, res) => res.json({ status: "ok", timestamp: Date.now() }));
-
-// 🟡 Tap-to-Earn Reward Tracking Endpoint (Firestore Backed)
-app.post('/api/tap', async (req, res) => {
-  try {
-    const { fid, walletAddress } = req.body;
-
-    if (!fid && !walletAddress) {
-      return res.status(400).json({ success: false, error: "User identity (FID or Wallet) required." });
-    }
-
-    const userId = String(fid || walletAddress);
-    const userRef = db.collection('tap_rewards').doc(userId);
-
-    await db.runTransaction(async (transaction) => {
-      const doc = await transaction.get(userRef);
-      if (!doc.exists) {
-        transaction.set(userRef, {
-          fid: fid || null,
-          walletAddress: walletAddress || null,
-          goldBalance: 0.01,
-          tapCount: 1,
-          lastTapped: new Date().toISOString()
-        });
-      } else {
-        const newBalance = (doc.data().goldBalance || 0) + 0.01;
-        const newCount = (doc.data().tapCount || 0) + 1;
-        transaction.update(userRef, {
-          goldBalance: Number(newBalance.toFixed(4)),
-          tapCount: newCount,
-          lastTapped: new Date().toISOString()
-        });
-      }
-    });
-
-    const updatedDoc = await userRef.get();
-    res.json({ 
-      success: true, 
-      message: "Tap recorded successfully!", 
-      data: updatedDoc.data() 
-    });
-
-  } catch (err) {
-    console.error("Tap error:", err);
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-// ==========================================
-// 💱 1inch DEX Swap & Autonomous Rebalancing Core
-// ==========================================
-async function executeSwapTransaction(resolvedFrom, resolvedAmount, toToken = 'USDC') {
+async function executeSwapTransaction(from, to, amountUnits) {
   const apiKey = process.env.ONEINCH_API_KEY || process.env.ONE_INCH_API_KEY;
-  if (!apiKey) {
-    throw new Error("ONEINCH_API_KEY not configured in environment.");
-  }
-  if (!operationalWallet) {
-    throw new Error("Operational wallet not initialized.");
-  }
+  if (!apiKey) throw new Error('ONEINCH_API_KEY not configured');
+  if (!operationalWallet) throw new Error('Operational wallet not initialized');
 
-  const srcTokenAddress = BASE_TOKEN_ADDRESSES?.[resolvedFrom.toUpperCase()] || resolvedFrom;
-  const dstTokenAddress = BASE_TOKEN_ADDRESSES?.[toToken.toUpperCase()] || toToken;
-  const is18Dec = String(srcTokenAddress).toLowerCase() !== String(BASE_TOKEN_ADDRESSES?.USDC || '').toLowerCase();
-  const rawAmountUnits = BigInt(Math.floor(parseFloat(resolvedAmount) * Math.pow(10, is18Dec ? 18 : 6))).toString();
-
-  const queryParams = new URLSearchParams({
-    src: srcTokenAddress,
-    dst: dstTokenAddress,
-    amount: rawAmountUnits,
+  const params = new URLSearchParams({
+    src: from.address,
+    dst: to.address,
+    amount: amountUnits,
     from: operationalWallet.address,
     slippage: '1'
   });
-
-  const swapUrl = `https://api.1inch.dev/swap/v6.0/8453/swap?${queryParams.toString()}`;
-  const response = await fetch(swapUrl, {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      Accept: 'application/json'
-    }
+  const response = await fetch(`https://api.1inch.dev/swap/v6.0/8453/swap?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
+    signal: AbortSignal.timeout(10000)
   });
+  if (!response.ok) throw new Error(`1inch HTTP ${response.status}`);
+  const data = await response.json();
+  const tx = data?.tx;
+  if (!tx?.data || !tx?.to) throw new Error('Invalid 1inch response');
+  if (String(tx.to).toLowerCase() !== ONEINCH_ROUTER_V6) throw new Error('Unexpected router address in quote');
 
-  const responseData = await response.json();
-  const txData = responseData.tx;
-
-  if (!txData || !txData.data) {
-    throw new Error("Invalid response structure from 1inch swap API");
-  }
-
-  const txRequest = {
-    to: txData.to,
-    data: txData.data,
-    value: txData.value ? BigInt(txData.value) : 0n,
-    gasLimit: txData.gas ? BigInt(txData.gas) * 120n / 100n : 250000n
-  };
-
-  console.log(`🚀 [SWAP] Broadcasting 1inch swap transaction for ${resolvedAmount} ${resolvedFrom} -> ${toToken}...`);
-  const txResponse = await operationalWallet.sendTransaction(txRequest);
-  console.log(`✅ [SWAP] Transaction broadcasted! Hash: ${txResponse.hash}`);
-
-  return txResponse.hash;
+  const sent = await operationalWallet.sendTransaction({
+    to: tx.to,
+    data: tx.data,
+    value: tx.value ? BigInt(tx.value) : 0n,
+    gasLimit: tx.gas ? (BigInt(tx.gas) * 120n) / 100n : 250000n
+  });
+  return sent.hash;
 }
 
-app.post(['/api/1inch/execute-swap', '/api/1inch/settle', '/api/mcp/settlement', '/api/mcp/trade-to-stable'], async (req, res) => {
+app.post(SWAP_ROUTES, swapLimiter, (req, res, next) => {
+  if (process.env.SWAP_KILL_SWITCH === '1' || process.env.MCP_KILL_SWITCH === '1') {
+    return res.status(403).json({ error: 'SWAP_DISABLED' });
+  }
+  return next();
+}, requireApiKey, async (req, res) => {
+  let reserved = null;
   try {
-    const { fromToken = 'ETH', amount = '0.001', toToken = 'USDC', tokenAddress, amountInWei } = req.body;
-    
-    const resolvedFrom = tokenAddress || fromToken;
-    const resolvedAmount = amountInWei ? (Number(amountInWei) / 1e18).toString() : amount;
-    const apiKey = process.env.ONEINCH_API_KEY || process.env.ONE_INCH_API_KEY;
+    const body = req.body || {};
+    const from = resolveToken(body.tokenAddress || body.fromToken || 'ETH');
+    const to = resolveToken(body.toToken || 'USDC');
+    if (!from || !to || from.symbol === to.symbol) {
+      return res.status(400).json({ error: 'TOKEN_NOT_ALLOWED' });
+    }
 
-    if (!apiKey) {
+    let amountStr;
+    if (body.amountInWei !== undefined && body.amountInWei !== null) {
+      if (!/^\d{1,30}$/.test(String(body.amountInWei)) || from.decimals !== 18) {
+        return res.status(400).json({ error: 'INVALID_AMOUNT' });
+      }
+      amountStr = formatUnits(String(body.amountInWei), 18);
+    } else {
+      amountStr = String(body.amount ?? '0.001');
+    }
+    const m = /^(\d{1,12})(?:\.(\d{1,18}))?$/.exec(amountStr);
+    if (!m || (m[2] && m[2].length > from.decimals)) return res.status(400).json({ error: 'INVALID_AMOUNT' });
+    const amountNum = Number(amountStr);
+    const limits = SWAP_LIMITS[from.symbol];
+    if (!limits || !(amountNum > 0) || amountNum > limits.perSwap) {
+      return res.status(400).json({ error: 'AMOUNT_OUT_OF_POLICY', maxPerSwap: limits?.perSwap });
+    }
+
+    if (process.env.SWAP_ENABLED !== '1') {
       return res.json({
-        status: "success",
-        routingMode: "SIMULATED_MOCK_ROUTING",
-        network: "Base Mainnet (8453)",
-        fromToken: resolvedFrom,
-        toToken: toToken,
-        inputAmount: resolvedAmount,
-        quotedUsdcAmount: (parseFloat(resolvedAmount) * 3200).toFixed(2),
-        note: "ONEINCH_API_KEY not configured. Returned simulated local conversion."
+        status: 'success',
+        simulated: true,
+        routingMode: 'SIMULATED_MOCK_ROUTING',
+        network: 'Base Mainnet (8453)',
+        fromToken: from.symbol,
+        toToken: to.symbol,
+        amount: amountStr,
+        note: 'Live swaps disabled (SWAP_ENABLED is not 1).'
       });
     }
+    if (!db) return res.status(503).json({ error: 'Storage unavailable' });
+    if (!operationalWallet) return res.status(503).json({ error: 'Signer unavailable' });
 
-    if (!operationalWallet) {
-      return res.status(500).json({ error: "Operational wallet not initialized. Check EVM_PRIVATE_KEY in .env" });
+    if (!(await reserveDailyVolume(from.symbol, amountNum, limits.daily))) {
+      return res.status(429).json({ error: 'DAILY_LIMIT_EXCEEDED' });
     }
+    reserved = { symbol: from.symbol, amount: amountNum };
 
-    // 🛡️ Gas Guard Safety Check
-    const nativeBalance = await operationalWallet.provider.getBalance(operationalWallet.address);
-    const minRequiredGas = BigInt("500000000000000"); // 0.0005 ETH in wei
-
-    if (nativeBalance.lt ? nativeBalance.lt(minRequiredGas) : nativeBalance < minRequiredGas) {
-      console.warn(`⚠️ [SWAP ABORTED] Native gas balance too low.`);
-      return res.status(400).json({
-        error: "ABORTED_LOW_GAS",
-        message: `Native Base ETH balance is too low for safe execution. Minimum required: 0.0005 ETH.`
-      });
-    }
-
-    const txHash = await executeSwapTransaction(resolvedFrom, resolvedAmount, toToken);
+    const txHash = await withWalletLock(async () => {
+      const balance = await operationalWallet.provider.getBalance(operationalWallet.address);
+      const minGas = 500000000000000n;
+      const low = typeof balance.lt === 'function' ? balance.lt(minGas.toString()) : balance < minGas;
+      if (low) throw httpError(400, 'ABORTED_LOW_GAS');
+      const units = parseUnits(amountStr, from.decimals).toString();
+      return executeSwapTransaction(from, to, units);
+    });
+    reserved = null;
 
     return res.json({
-      status: "SUCCESS",
+      status: 'SUCCESS',
       txHash,
       signer: operationalWallet.address,
-      network: "Base Mainnet (8453)",
-      fromToken: resolvedFrom,
-      toToken,
-      amount: resolvedAmount
+      network: 'Base Mainnet (8453)',
+      fromToken: from.symbol,
+      toToken: to.symbol,
+      amount: amountStr
     });
   } catch (err) {
-    console.error(`❌ [SWAP ERROR]:`, err.message);
-    return res.status(500).json({ error: err.message });
+    if (reserved) await releaseDailyVolume(reserved.symbol, reserved.amount).catch(() => {});
+    console.error('[swap] error:', err.message);
+    if (err.expose) return res.status(err.status).json({ error: err.message });
+    return res.status(500).json({ error: 'Swap execution failed' });
   }
 });
 
-// ==========================================
-// 🛰️ Model Context Protocol (MCP) Status
-// ==========================================
-const mcpServerConfig = {
-  name: "RCS-Sovereign-MCP-Bridge",
-  version: "2026.1.0",
-  protocolVersion: "2026-07-15",
-  capabilities: {
-    resources: { subscribe: true },
-    tools: { list: true }
-  }
-};
+// ---------------------------------------------------------------------------
+// Transaction receipt verification
+// ---------------------------------------------------------------------------
+const MIN_CONFIRMATIONS = Number(process.env.VERIFY_TX_MIN_CONFIRMATIONS || 3);
+function allowedTargets() {
+  const list = (process.env.VERIFY_TX_ALLOWED_TARGETS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const main = (process.env.CONTRACT_ADDRESS || process.env.VITE_GOLD_CONTRACT_ADDRESS || '').toLowerCase();
+  if (main) list.push(main);
+  return new Set(list.filter((a) => ADDRESS_RE.test(a)));
+}
 
-app.get('/api/mcp/status', (req, res) => {
-  res.json({
-    status: "online",
-    config: mcpServerConfig,
-    endpoints: {
-      config: "GET /mcp/config",
-      query: "GET|POST /mcp/query",
-      settlement: "GET|POST /mcp/settlement",
-      executeSwap: "POST /api/1inch/execute-swap",
-      tradeToStable: "POST /api/mcp/trade-to-stable",
-      checkout: "POST /api/create-checkout-session",
-      tapReward: "POST /api/tap",
-      verifyTx: "POST /api/verify-tx"
+app.post('/api/verify-tx', requireDb, async (req, res) => {
+  try {
+    const { txHash, expectedAddress } = req.body || {};
+    if (typeof txHash !== 'string' || !TXHASH_RE.test(txHash)) {
+      return res.status(400).json({ error: 'Invalid transaction hash' });
     }
-  });
-});
+    const targets = allowedTargets();
+    if (targets.size === 0) return res.status(503).json({ error: 'Verification policy not configured' });
+    if (expectedAddress && !targets.has(String(expectedAddress).toLowerCase())) {
+      return res.status(400).json({ error: 'Target not allowed' });
+    }
 
-app.post('/mcp/query', async (req, res) => {
-  try {
-    const { prompt } = req.body;
-    const paymentProof = req.headers['x-payment-proof'];
-    
-    // Process the MCP bridge request
-    res.json({ 
-      success: true, 
-      query: prompt, 
-      status: "verified", 
-      message: "MCP bridge query processed successfully by sovereign backend", 
-      timestamp: Date.now() 
+    const hash = txHash.toLowerCase();
+    const used = await db.collection('verified_txs').doc(hash).get();
+    if (used.exists) return res.status(409).json({ verified: false, reason: 'Transaction already used' });
+
+    const receipt = await provider.getTransactionReceipt(hash);
+    if (!receipt) return res.status(404).json({ verified: false, message: 'Transaction pending or not found' });
+
+    const latest = await provider.getBlockNumber();
+    const confirmations = latest - Number(receipt.blockNumber) + 1;
+    if (confirmations < MIN_CONFIRMATIONS) {
+      return res.status(202).json({ verified: false, message: 'Awaiting confirmations', confirmations });
+    }
+    if (Number(receipt.status) !== 1) return res.status(400).json({ verified: false, reason: 'Transaction reverted' });
+    if (!receipt.to || !targets.has(String(receipt.to).toLowerCase())) {
+      return res.status(400).json({ error: 'Target mismatch' });
+    }
+
+    if (!(await claimDoc('verified_txs', hash))) {
+      return res.status(409).json({ verified: false, reason: 'Transaction already used' });
+    }
+    return res.json({
+      verified: true,
+      blockNumber: Number(receipt.blockNumber),
+      confirmations,
+      from: receipt.from,
+      to: receipt.to,
+      status: 'SUCCESS'
     });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch (err) {
+    console.error('[verify-tx] error:', err.message);
+    return res.status(500).json({ error: 'Failed to verify transaction' });
   }
 });
 
-app.get('/mcp/config', (req, res) => {
-  res.json(mcpServerConfig);
+// ---------------------------------------------------------------------------
+// Tap-to-earn
+// ---------------------------------------------------------------------------
+const TAP_COOLDOWN_MS = Number(process.env.TAP_COOLDOWN_MS || 1000);
+const TAP_DAILY_CAP = Number(process.env.TAP_DAILY_CAP || 1000);
+
+async function resolveTapIdentity(req) {
+  const auth = req.get('authorization') || '';
+  if (auth.startsWith('Bearer ')) {
+    if (!quickAuthClient) return null;
+    try {
+      const payload = await quickAuthClient.verifyJwt({ token: auth.slice(7), domain: QUICK_AUTH_DOMAIN });
+      const fid = Number(payload?.sub);
+      if (Number.isInteger(fid) && fid > 0) return { id: String(fid), fid, walletAddress: null };
+    } catch { /* fall through */ }
+    return null;
+  }
+  const { walletAddress, timestamp, signature } = req.body || {};
+  const ts = Number(timestamp);
+  if (typeof walletAddress === 'string' && isAddress(walletAddress) && typeof signature === 'string' && Number.isFinite(ts)) {
+    if (Math.abs(Date.now() - ts) > 120000) return null;
+    const addr = walletAddress.toLowerCase();
+    try {
+      const recovered = verifyMessage(`RCS Tap\nWallet: ${addr}\nTimestamp: ${ts}`, signature);
+      if (recovered.toLowerCase() === addr) return { id: addr, fid: null, walletAddress: addr };
+    } catch { /* fall through */ }
+  }
+  return null;
+}
+
+app.post('/api/tap', requireDb, async (req, res) => {
+  try {
+    const identity = await resolveTapIdentity(req);
+    if (!identity) return res.status(401).json({ success: false, error: 'Valid identity proof required.' });
+
+    const ref = db.collection('tap_rewards').doc(identity.id);
+    const result = await db.runTransaction(async (t) => {
+      const snap = await t.get(ref);
+      const d = snap.exists ? snap.data() : {};
+      const now = Date.now();
+      const last = d.lastTappedMs || (d.lastTapped ? Date.parse(d.lastTapped) : 0) || 0;
+      if (now - last < TAP_COOLDOWN_MS) throw httpError(429, 'Tap cooldown active.');
+      const today = dayKey();
+      const tapsToday = d.tapDay === today ? d.tapsToday || 0 : 0;
+      if (tapsToday >= TAP_DAILY_CAP) throw httpError(429, 'Daily tap limit reached.');
+
+      const goldBalance = Math.round(((d.goldBalance || 0) + 0.01) * 10000) / 10000;
+      const tapCount = (d.tapCount || 0) + 1;
+      t.set(ref, {
+        fid: identity.fid,
+        walletAddress: identity.walletAddress,
+        goldBalance,
+        tapCount,
+        tapDay: today,
+        tapsToday: tapsToday + 1,
+        lastTapped: new Date(now).toISOString(),
+        lastTappedMs: now
+      }, { merge: true });
+      return { goldBalance, tapCount };
+    });
+    return res.json({ success: true, message: 'Tap recorded successfully!', data: result });
+  } catch (err) {
+    if (err.expose) return res.status(err.status).json({ success: false, error: err.message });
+    console.error('[tap] error:', err.message);
+    return res.status(500).json({ success: false, error: 'Tap failed' });
+  }
 });
 
-// 💳 Stripe Checkout Session Endpoints
-app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], async (req, res) => {
+// ---------------------------------------------------------------------------
+// Stripe Checkout
+// ---------------------------------------------------------------------------
+app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], checkoutLimiter, async (req, res) => {
   try {
-    const { productKey, itemName, amountInCents, walletAddress } = req.body;
-    const frontendUrl = process.env.NODE_ENV === 'production' || req.get('host')?.includes('web.app')
-      ? 'https://web3-social-connect.web.app'
-      : `${req.protocol}://${req.get('host')}`;
+    if (!stripe) return res.status(503).json({ error: 'Payments unavailable' });
+    const { productKey, itemName, amountInCents, walletAddress } = req.body || {};
+    const wallet = typeof walletAddress === 'string' && isAddress(walletAddress) ? walletAddress : 'none';
+    const urls = { success_url: `${FRONTEND_URL}/?success=true`, cancel_url: `${FRONTEND_URL}/?canceled=true` };
 
-    // 1. FIXED TIERS: Sentinel ($25), Digital Blueprint ($49), Fleet Node ($100)
-    if (productKey && PRICE_MAP[String(productKey).toLowerCase().trim()]) {
-      const normalizedKey = String(productKey).toLowerCase().trim();
-      const priceId = PRICE_MAP[normalizedKey];
-      
+    const key = productKey ? String(productKey).toLowerCase().trim() : '';
+    if (key && PRICE_MAP[key]) {
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
-        line_items: [{ price: priceId, quantity: 1 }],
+        line_items: [{ price: PRICE_MAP[key], quantity: 1 }],
         mode: 'payment',
-        metadata: { walletAddress: walletAddress || 'none', sku: normalizedKey.toUpperCase() },
-        success_url: `${frontendUrl}/?success=true`,
-        cancel_url: `${frontendUrl}/?canceled=true`,
+        metadata: { walletAddress: wallet, sku: key.toUpperCase() },
+        ...urls
       });
       return res.json({ id: session.id, url: session.url });
     }
 
-    // 2. DYNAMIC PRICING: Handles Gold Bar ($75), Micro-Payment ($0.75), or custom requests
-    const title = itemName || 'Sovereign Minting Pass (75¢ Micro-Fee)';
-    let priceCents = 75; // Default to $0.75 micro-fee
-
-    if (amountInCents !== undefined) {
-      priceCents = Number(amountInCents);
-    } else if (itemName && itemName.toLowerCase().includes('gold')) {
-      priceCents = 7500; // $75.00 for the 1g Gold Bar
-    }
+    const cents = amountInCents !== undefined
+      ? Number(amountInCents)
+      : (typeof itemName === 'string' && itemName.toLowerCase().includes('gold') ? 7500 : 75);
+    const product = CUSTOM_PRODUCTS[cents];
+    if (!product) return res.status(400).json({ error: 'Unknown product' });
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [{
-        price_data: {
-          currency: 'usd',
-          product_data: { name: title },
-          unit_amount: priceCents,
-        },
-        quantity: 1,
+        price_data: { currency: 'usd', product_data: { name: product.name }, unit_amount: cents },
+        quantity: 1
       }],
       mode: 'payment',
-      metadata: { walletAddress: walletAddress || 'none', sku: priceCents === 7500 ? 'RWA_GOLD_1G' : 'MICRO_FEE_75C' },
-      success_url: `${frontendUrl}/?success=true`,
-      cancel_url: `${frontendUrl}/?canceled=true`,
+      metadata: { walletAddress: wallet, sku: product.sku },
+      ...urls
     });
     return res.json({ id: session.id, url: session.url });
   } catch (err) {
-    console.error('⚠️ Stripe Checkout Error:', err);
-    return res.status(500).json({ error: err.message });
+    console.error('[checkout] error:', err.message);
+    return res.status(500).json({ error: 'Checkout failed' });
   }
 });
 
-// 🔍 Etherscan V2 & Base RPC Onchain Endpoint
-app.post('/api/etherscan/query', async (req, res) => {
-  const { chainId = 1, module = 'account', action = 'balance', address, contractaddress, extraParams = {} } = req.body;
-  const apiKey = process.env.ETHERSCAN_API_KEY;
+// ---------------------------------------------------------------------------
+// Etherscan V2 / Base RPC proxy
+// ---------------------------------------------------------------------------
+const ETHERSCAN_ALLOWED = new Set([
+  'account:balance', 'account:tokenbalance', 'account:txlist', 'account:tokentx',
+  'contract:getabi', 'contract:getsourcecode'
+]);
+const ETHERSCAN_CHAINS = new Set([1, 8453]);
+const SAFE_EXTRA_KEYS = new Set(['page', 'offset', 'sort', 'startblock', 'endblock', 'tag']);
+const SAFE_VALUE_RE = /^[\w.-]{1,40}$/;
 
-  if (!address) {
-    return res.status(400).json({ error: "Missing required parameter: address" });
-  }
-
-  if (Number(chainId) === 8453) {
-    if (module === 'account' && action === 'balance') {
-      try {
-        const rpcRes = await fetch(BASE_RPC_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            jsonrpc: "2.0",
-            method: "eth_getBalance",
-            params: [address, "latest"],
-            id: 1
-          })
-        });
-        const rpcData = await rpcRes.json();
-        const rawHex = rpcData?.result || "0x0";
-        return res.json({
-          status: "1",
-          message: "OK (via Native Base RPC)",
-          result: BigInt(rawHex).toString(),
-          eth: (Number(BigInt(rawHex)) / 1e18).toFixed(6)
-        });
-      } catch (err) {
-        return res.status(500).json({ error: "Base RPC Query Failed", details: err.message });
-      }
-    }
-
-    if (module === 'account' && action === 'tokenbalance') {
-      const targetContract = contractaddress || (extraParams?.symbol ? BASE_TOKEN_ADDRESSES[extraParams.symbol.toUpperCase()] : BASE_TOKEN_ADDRESSES.USDC);
-      if (!targetContract) {
-        return res.status(400).json({ error: "Missing contractaddress or supported token symbol" });
-      }
-
-      try {
-        const cleanAddr = address.toLowerCase().replace('0x', '').padStart(64, '0');
-        const dataHex = `0x70a08231${cleanAddr}`;
-        const rpcRes = await fetch(BASE_RPC_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            jsonrpc: "2.0",
-            method: "eth_call",
-            params: [{ to: targetContract, data: dataHex }, "latest"],
-            id: 1
-          })
-        });
-        const rpcData = await rpcRes.json();
-        const rawHex = rpcData?.result || "0x0";
-        const rawUnits = BigInt(rawHex === "0x" ? "0x0" : rawHex).toString();
-        return res.json({
-          status: "1",
-          message: "OK (via Native Base ERC-20 RPC)",
-          contractAddress: targetContract,
-          result: rawUnits,
-          formatted: (Number(rawUnits) / 1e6).toFixed(2)
-        });
-      } catch (err) {
-        return res.status(500).json({ error: "Base ERC-20 RPC Query Failed", details: err.message });
-      }
-    }
-  }
-
-  if (!apiKey) {
-    return res.status(500).json({ error: "ETHERSCAN_API_KEY missing from environment" });
-  }
-
+app.post('/api/etherscan/query', proxyLimiter, async (req, res) => {
   try {
-    const queryParams = new URLSearchParams({
-      chainid: String(chainId),
-      module,
-      action,
-      address,
-      ...(contractaddress ? { contractaddress } : {}),
-      apikey: apiKey,
-      ...extraParams
-    });
-    const response = await fetch(`https://api.etherscan.io/v2/api?${queryParams.toString()}`);
-    const data = await response.json();
-    return res.json(data);
+    const { chainId = 1, module = 'account', action = 'balance', address, contractaddress, extraParams = {} } = req.body || {};
+    const chain = Number(chainId);
+    if (!ETHERSCAN_CHAINS.has(chain)) return res.status(400).json({ error: 'Unsupported chain' });
+    if (typeof address !== 'string' || !isAddress(address)) return res.status(400).json({ error: 'Invalid address' });
+    if (!ETHERSCAN_ALLOWED.has(`${module}:${action}`)) return res.status(400).json({ error: 'Unsupported query' });
+    if (contractaddress !== undefined && (typeof contractaddress !== 'string' || !isAddress(contractaddress))) {
+      return res.status(400).json({ error: 'Invalid contract address' });
+    }
+
+    if (chain === 8453 && module === 'account' && action === 'balance') {
+      const wei = await provider.getBalance(address);
+      return res.json({
+        status: '1',
+        message: 'OK (via Base RPC)',
+        result: wei.toString(),
+        eth: Number(formatUnits(wei, 18)).toFixed(6)
+      });
+    }
+
+    if (chain === 8453 && module === 'account' && action === 'tokenbalance') {
+      const symbol = typeof extraParams?.symbol === 'string' ? extraParams.symbol.toUpperCase() : null;
+      const target = contractaddress || (symbol && TOKENS[symbol]?.address) || TOKENS.USDC.address;
+      const data = `0x70a08231${address.toLowerCase().replace('0x', '').padStart(64, '0')}`;
+      const raw = await provider.call({ to: target, data });
+      const units = BigInt(raw === '0x' ? '0x0' : raw).toString();
+      const known = ADDRESS_TO_SYMBOL[target.toLowerCase()];
+      return res.json({
+        status: '1',
+        message: 'OK (via Base RPC)',
+        contractAddress: target,
+        result: units,
+        formatted: known ? Number(formatUnits(units, TOKENS[known].decimals)).toFixed(2) : null
+      });
+    }
+
+    const apiKey = process.env.ETHERSCAN_API_KEY;
+    if (!apiKey) return res.status(503).json({ error: 'Explorer API not configured' });
+
+    const q = new URLSearchParams({ chainid: String(chain), module, action, address });
+    if (contractaddress) q.set('contractaddress', contractaddress);
+    for (const [k, v] of Object.entries(extraParams || {})) {
+      if (SAFE_EXTRA_KEYS.has(k) && SAFE_VALUE_RE.test(String(v))) q.set(k, String(v));
+    }
+    q.set('apikey', apiKey);
+    const response = await fetch(`https://api.etherscan.io/v2/api?${q.toString()}`, { signal: AbortSignal.timeout(10000) });
+    return res.json(await response.json());
   } catch (err) {
-    return res.status(500).json({ error: "Etherscan V2 API Query Failed", details: err.message });
+    console.error('[etherscan] error:', err.message);
+    return res.status(500).json({ error: 'Query failed' });
   }
 });
 
-// Export the app so functions/index.js can import it
+// ---------------------------------------------------------------------------
+// NARA / BLM search links
+// ---------------------------------------------------------------------------
+app.get('/api/nara/search', (req, res) => {
+  const query = String(req.query.query || req.query.q || '').trim().slice(0, 200);
+  if (!query) return res.status(400).json({ error: 'Search query parameter is required' });
+  const q = encodeURIComponent(query);
+  return res.json({
+    success: true,
+    query,
+    records: [
+      {
+        id: 'nara-catalog-001',
+        naId: '603842',
+        title: `National Archives Catalog Search: "${query}"`,
+        archive: 'National Archives and Records Administration (NARA)',
+        status: 'Search link (results not verified by this service)',
+        url: `https://catalog.archives.gov/search?q=${q}`,
+        sourceType: 'NARA Catalog'
+      },
+      {
+        id: 'blm-patent-002',
+        naId: 'BLM-PATENT',
+        title: `Federal Land Patent Search for "${query}"`,
+        archive: 'Bureau of Land Management / General Land Office',
+        status: 'Search link (results not verified by this service)',
+        url: `https://glorecords.blm.gov/results/default.aspx?searchCriteria=type%3Dpatent%7Cname%3D${q}`,
+        sourceType: 'BLM GLO'
+      }
+    ]
+  });
+});
+
+// ---------------------------------------------------------------------------
+// MCP status / config / legacy query
+// ---------------------------------------------------------------------------
+const mcpServerConfig = {
+  name: 'RCS-Sovereign-MCP-Bridge',
+  version: '2026.1.0',
+  protocolVersion: '2025-06-18',
+  capabilities: { tools: { list: true } }
+};
+
+app.get('/health', (_req, res) => res.json({ status: 'ok', timestamp: Date.now() }));
+app.get('/api/mcp/status', (_req, res) => res.json({ status: 'online', config: mcpServerConfig }));
+app.get('/mcp/config', (_req, res) => res.json(mcpServerConfig));
+
+app.post('/mcp/query', requireApiKey, (req, res) => {
+  const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.slice(0, 500) : null;
+  res.json({ success: true, query: prompt, status: 'received', timestamp: Date.now() });
+});
+
+// ---------------------------------------------------------------------------
+// 404 + final error handler (MUST be last)
+// ---------------------------------------------------------------------------
+app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
+
+app.use((err, _req, res, _next) => {
+  const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
+  if (status >= 500) console.error('[server] unhandled error:', err?.stack || err);
+  const message = status < 500 && (err.expose || err.type?.startsWith('entity.'))
+    ? (err.type === 'entity.parse.failed' ? 'Invalid JSON' : err.message)
+    : 'Internal Server Error';
+  res.status(status).json({ error: message });
+});
+
+// Export for functions/index.js
 export default app;
 
-// Only spin up the HTTP server when running server.js directly
 if (process.argv[1] === __filename) {
-  const PORT = process.env.PORT || 3000;
-  app.listen(PORT, () => {
-    console.log(`🚀 Sovereign MCP Bridge & Backend active on port ${PORT}`);
-  });
-}
+   const PORT = process.env.PORT || 3000;
+   app.listen(PORT, () => {
+   console.log(`Sovereign backend active on port ${PORT}`);
+});
+
+// Export for functions/index.js
+export default app;

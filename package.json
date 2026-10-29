@@ -11,7 +11,8 @@
     "server": "node --env-file=.env server.js",
     "mcp-bridge": "node mcpDataBridge.js",
     "mcp-test": "node mcpDataBridge.js 'verify contract parameters'",
-    "clean": "rm -rf dist public node_modules/.vite"
+    "clean": "rm -rf dist public node_modules/.vite",
+    "mcp-suite": "node scripts/mcp-client-suite.cjs"
   },
   "keywords": [],
   "author": "",
