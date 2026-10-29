@@ -1,14 +1,25 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <!-- Google Tag Manager / Analytics -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-H1CE1JM74N"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-H1CE1JM74N');
-    </script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-H1CE1JM74N"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  // Only initialize analytics on official production domains
+  const allowedHostnames = [
+    'web3-social-connect.web.app',
+    'geminidappcompanion.blogspot.com'
+  ];
+
+  if (allowedHostnames.includes(window.location.hostname)) {
+    gtag('config', 'G-H1CE1JM74N');
+  } else {
+    console.warn('Google Analytics suppressed on unofficial host:', window.location.hostname);
+  }
+</script>
 
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

@@ -5,12 +5,19 @@ import { createPublicClient, createWalletClient, http, parseAbi } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { base } from 'viem/chains';
 import { ethers } from 'ethers';
+import { globalLimiter, strictLimiter } from './middleware/rateLimiter.js';
 
 dotenv.config();
 
 const app = express();
+app.set('trust proxy', 1);
+
 app.use(cors());
 app.use(express.json());
+
+// Apply rate limiters to protect the MCP bridge endpoints
+app.use('/api/', globalLimiter);
+app.use('/mcp/', strictLimiter);
 
 // -------------------------------------------------------------
 // CONFIGURATION & CONSTANTS
@@ -316,60 +323,3 @@ app.post('/mcp/eas', verifyPayment, (req, res) => {
 app.post('/mcp/schema', verifyPayment, (req, res) => {
   res.json({
     status: 'SUCCESS',
-    payment: req.paymentInfo,
-    mcpVersion: '1.0.0',
-    tools: [
-      {
-        name: 'get_nara_provenance',
-        description: 'Fetch archival allotment record provenance from NARA',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            recordGroup: { type: 'string' },
-            allotmentNumber: { type: 'string' }
-          },
-          required: ['recordGroup', 'allotmentNumber']
-        }
-      },
-      {
-        name: 'mint_eas_attestation',
-        description: 'Generate on-chain EAS attestation payload for Base',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            recipient: { type: 'string' },
-            schemaUID: { type: 'string' }
-          },
-          required: ['recipient']
-        }
-      }
-    ],
-    timestamp: new Date().toISOString()
-  });
-});
-
-app.post('/mcp/revenue', verifyPayment, (req, res) => {
-  res.json({
-    status: 'SUCCESS',
-    payment: req.paymentInfo,
-    analytics: {
-      totalSettlements: '1000000',
-      currency: 'USDC',
-      chain: 'Base Mainnet (8453)',
-      treasuryWallet: PAYEE_WALLET,
-      status: 'HEALTHY_BRIDGE_FLOW'
-    },
-    timestamp: new Date().toISOString()
-  });
-});
-
-// Fallback catch-all for unmatched routes
-app.use((req, res) => {
-  res.status(404).json({ error: 'API Endpoint Not Found on MCP Server' });
-});
-
-app.listen(PORT, () => {
-  console.log(`🚀 [x402-MCP-SERVER] Running on port ${PORT}`);
-  console.log(`💳 Payee Wallet: ${PAYEE_WALLET}`);
-  console.log(`🔒 Paywalled Endpoints (x402 Active): /mcp/query, /mcp/schema, /mcp/revenue, /mcp/nara, /mcp/eas`);
-});

@@ -82,21 +82,32 @@ export default function App() {
     }
   };
 
-  // Base L2 On-Chain Transaction with ERC-8021 Builder Code Suffix & Backend Verification
+// Base L2 On-Chain Transaction with ERC-8021 Builder Code Suffix & Backend Verification
   const handleOnChainUnlock = async () => {
-    if (!window.ethereum) return alert("Please connect a Web3 wallet first.");
-
     try {
       setTxPending(true);
       setTxStatus("Simulating micro-transaction on Base L2...");
 
-      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
-      const fromAccount = address || accounts[0];
+      // Use Wagmi's connected address first, or check window.ethereum / request accounts
+      let fromAccount = address;
+      
+      if (!fromAccount) {
+        if (window.ethereum) {
+          const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+          fromAccount = accounts[0];
+        } else {
+          throw new Error("No Web3 provider found. Please connect your wallet.");
+        }
+      }
 
       const rawCalldata = "0x" + BUILDER_CODE_SUFFIX;
       setTxStatus("Confirm transaction in your wallet...");
 
-      const txHash = await window.ethereum.request({
+      // Support both window.ethereum or provider requests
+      const provider = window.ethereum;
+      if (!provider) throw new Error("Wallet provider not available.");
+
+      const txHash = await provider.request({
         method: 'eth_sendTransaction',
         params: [{
           from: fromAccount,
@@ -118,6 +129,7 @@ export default function App() {
     } catch (err) {
       console.error("Unlock error:", err);
       setTxStatus(`❌ Error: ${err.message || 'Transaction canceled'}`);
+      alert(`Error: ${err.message || 'Transaction canceled'}`);
     } finally {
       setTxPending(false);
     }

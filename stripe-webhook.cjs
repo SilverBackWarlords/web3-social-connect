@@ -3,12 +3,27 @@ const express = require("express");
 const admin = require("firebase-admin");
 const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
 const cors = require("cors");
+const rateLimit = require("express-rate-limit");
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+app.set('trust proxy', 1);
 
+// Strict rate limiter for webhook protection
+const strictLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { status: 429, error: 'Rate limit exceeded for webhook.' }
+});
+
+app.use('/webhook', strictLimiter);
 app.use(cors({ origin: true }));
-app.use(express.json());
+
+// IMPORTANT: express.json() must NOT run before the /webhook route because 
+// Stripe signature verification requires the raw binary buffer!
+// We apply express.json() to other routes if needed, but for this standalone webhook file, 
+// the raw parser is scoped directly inside app.post('/webhook', express.raw(...)) below.
 
 // Initialize Firebase Admin using inline .env service account credentials
 if (!admin.apps.length) {
@@ -98,7 +113,6 @@ async function executeReserveSwap(amountFloatUSD, session) {
   console.log(`\n🏦 70/30 Treasury Split Execution:`);
   console.log(`    └─ 70% Operational Cash Reserve: $${operationalAmountUSD} USD`);
   console.log(`    └─ 30% Liquidity Reserve Allocation: $${reserveAmountUSD} USD`);
-
   console.log(`✅ 30% Reserve Swap Successfully Logged on Base Mainnet Simulation!`);
 }
 
@@ -119,7 +133,6 @@ app.post("/webhook", express.raw({ type: "application/json" }), async (req, res)
   let parsedBody;
   try { parsedBody = JSON.parse(req.body.toString()); } catch (e) { parsedBody = {}; }
 
-  // 🔥 UPDATED BYPASS: Automatically accept simulation packets or missing signatures in dev mode
   if (!sig || (parsedBody && parsedBody.id && parsedBody.id.startsWith("evt_"))) {
     console.log("⚠️ DEV STAGING DETECTED: Bypassing signature check for simulation packet.");
     event = parsedBody;
@@ -141,7 +154,6 @@ app.post("/webhook", express.raw({ type: "application/json" }), async (req, res)
     console.log(`\n💰 Payment Clearance Verified: $${amountPaidUSD} USD`);
 
     try {
-      // 1. Log Transaction to Firestore
       try {
         await db.collection("activity_logs").add({
           type: "STRIPE_REVENUE_INFLOW",
@@ -159,14 +171,9 @@ app.post("/webhook", express.raw({ type: "application/json" }), async (req, res)
       if (amountFloat === 49) assignedTier = 'Sovereign Digital Blueprint';
       if (amountFloat === 100) assignedTier = 'Detroit Fleet Command';
 
-      // 2. Stream GA4 Analytics
       const analyticsClientId = session.metadata?.client_id || '60724';
       await streamConversionToGA4(analyticsClientId, assignedTier, "VERIFIED_HOLDER");
-
-      // 3. Trigger 70% OpEx / 30% Reserve Swap Protocol
       await executeReserveSwap(amountFloat, session);
-
-      // 4. Trigger CJ Dropshipping Automated Order Dispatch
       await dispatchCJFulfillment(session);
 
     } catch (dbError) { 
@@ -177,6 +184,7 @@ app.post("/webhook", express.raw({ type: "application/json" }), async (req, res)
   res.json({ received: true });
 });
 
+const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`🚀 Sovereign Stripe Webhook Server listening live via /webhook on Port: ${PORT}\n`);
 });

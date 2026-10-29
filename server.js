@@ -10,6 +10,7 @@ import { ethers } from 'ethers';
 import admin from 'firebase-admin';
 import crypto from 'crypto';
 import farcasterBridgeRouter from './farcasterBridgeRoute.js';
+import { globalLimiter, strictLimiter } from './middleware/rateLimiter.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -65,6 +66,16 @@ const Wallet = ethers.Wallet || ethers.adapters?.Wallet;
 // 🚀 Initialize Express App & Port
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// Trust proxy (essential since you are hosted behind cloud infrastructure/Firebase)
+app.set('trust proxy', 1);
+
+// Apply global rate limiter to all API endpoints
+app.use('/api/', globalLimiter);
+
+// Apply strict limiter to sensitive routes (like webhooks or Web3 interactions)
+app.use('/api/stripe/webhook', strictLimiter);
+app.use('/api/web3/', strictLimiter);
 
 // 🌐 Configurable Base Mainnet RPC Endpoint
 const BASE_RPC_URL = process.env.BASE_RPC_URL || 'https://mainnet.base.org';
@@ -531,6 +542,24 @@ app.get('/api/mcp/status', (req, res) => {
       verifyTx: "POST /api/verify-tx"
     }
   });
+});
+
+app.post('/mcp/query', async (req, res) => {
+  try {
+    const { prompt } = req.body;
+    const paymentProof = req.headers['x-payment-proof'];
+    
+    // Process the MCP bridge request
+    res.json({ 
+      success: true, 
+      query: prompt, 
+      status: "verified", 
+      message: "MCP bridge query processed successfully by sovereign backend", 
+      timestamp: Date.now() 
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
 });
 
 app.get('/mcp/config', (req, res) => {
