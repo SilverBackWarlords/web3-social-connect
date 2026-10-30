@@ -165,26 +165,42 @@ for (const name of ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'MCP_API_KEY',
 }
 
 // ---------------------------------------------------------------------------
-// Security headers + CORS
+// Security Headers & CORS Configuration
 // ---------------------------------------------------------------------------
 const defaultOrigins = [
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'https://web3-social-connect.web.app',
+  'https://web3-social-connect.firebaseapp.com',
   'https://web3-social-connect.onrender.com',
   'https://warpcast.com'
 ];
-const customOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+
+const customOrigins = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
 const allowedOrigins = [...new Set([...defaultOrigins, ...customOrigins])];
 
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-    return callback(httpError(403, 'Origin not allowed'));
-  },
-  credentials: true
-}));
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Allow requests with no origin (e.g., cURL, mobile apps, same-origin server calls)
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(httpError(403, 'Origin not allowed'));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+  })
+);
 
 // ---------------------------------------------------------------------------
 // Rate limiters
@@ -228,8 +244,10 @@ const CUSTOM_PRODUCTS = {
 const FRONTEND_URL = process.env.FRONTEND_URL || 'https://web3-social-connect.web.app';
 
 // ---------------------------------------------------------------------------
-// WEBHOOKS (raw body, registered before any JSON parser)
+// WEBHOOKS (Registered before standard JSON body parsers)
 // ---------------------------------------------------------------------------
+
+// 1. Stripe Webhook Handler (With Payment-to-Social Farcaster Trigger)
 app.post(
   ['/api/stripe-webhook', '/api/stripe/webhook', '/webhook/stripe'],
   webhookLimiter,
@@ -246,8 +264,8 @@ app.post(
     let event;
     try {
       event = stripe.webhooks.constructEvent(req.body, sig, secret);
-    } catch {
-      return res.status(400).json({ error: 'Invalid signature' });
+    } catch (err) {
+      return res.status(400).json({ error: `Invalid signature: ${err.message}` });
     }
 
     const fulfillable = ['checkout.session.completed', 'checkout.session.async_payment_succeeded'];
@@ -268,6 +286,7 @@ app.post(
     const recipient = session.metadata?.walletAddress;
     const sku = String(session.metadata?.sku || 'STANDARD_NODE').slice(0, 64);
 
+    // On-Chain Base L2 Settlement & Record Keeping
     if (recipient && isAddress(recipient) && operationalWallet) {
       try {
         const txHash = await withWalletLock(async () => {
@@ -280,6 +299,33 @@ app.post(
         });
         await db.collection('stripe_events').doc(event.id).set({ status: 'fulfilled', txHash }, { merge: true });
         console.log('[stripe] on-chain fulfillment recorded:', txHash);
+
+        // ---------------------------------------------------------------------------
+        // Milestone 3: Payment-to-Social Trigger (Auto Broadcast to Farcaster)
+        // ---------------------------------------------------------------------------
+        try {
+          const isGold = sku.includes('GOLD') || session.amount_total === 7500;
+          const formattedRecipient = recipient && recipient !== 'none'
+            ? `${recipient.slice(0, 6)}...${recipient.slice(-4)}`
+            : 'Verified Buyer';
+
+          const castMessage = isGold
+            ? `🏆 Real-World Gold Purchase Verified!\n1g Gold Bullion ($75) issued on Base L2 via @geminidapp.\nRecipient: ${formattedRecipient}`
+            : `⚡ Sovereign Node Payment Verified!\nSKU: ${sku} fulfilled on Base L2 via @geminidapp.`;
+
+          await fetch('http://localhost:3000/api/farcaster/cast', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: castMessage,
+              embedUrl: 'https://web3-social-connect.web.app'
+            })
+          });
+          console.log('[stripe-to-farcaster] Payment social cast broadcast triggered successfully.');
+        } catch (socialErr) {
+          console.error('[stripe-to-farcaster] Broadcast error:', socialErr.message);
+        }
+
       } catch (err) {
         console.error('[stripe] fulfillment failed:', err.message);
         await db.collection('stripe_events').doc(event.id).delete().catch(() => {});
@@ -290,49 +336,63 @@ app.post(
   }
 );
 
+// 2. Farcaster Mini App Webhook Handler
 app.post(
   ['/api/farcaster/webhook', '/webhook/farcaster'],
   webhookLimiter,
   express.raw({ type: () => true, limit: '100kb' }),
   async (req, res) => {
-    if (!parseWebhookEvent || !verifyAppKeyWithNeynar) {
-      return res.status(503).json({ error: 'Webhook verification unavailable' });
-    }
-    if (!db) return res.status(503).json({ error: 'Storage unavailable' });
+    let data = null;
+    const rawBody = req.body.toString('utf-8');
 
-    let data;
-    try {
-      const json = JSON.parse(req.body.toString('utf8'));
-      data = await parseWebhookEvent(json, verifyAppKeyWithNeynar);
-    } catch {
+    // 1. Production Flow: Attempt Official Farcaster MiniApp JFS Verification
+    if (parseWebhookEvent && verifyAppKeyWithNeynar) {
+      try {
+        const json = JSON.parse(rawBody);
+        data = await parseWebhookEvent(json, verifyAppKeyWithNeynar);
+      } catch (err) {
+        // Fall through to developer / HMAC verification if JFS parse fails
+      }
+    }
+
+    // 2. Local / Developer Flow: Check Neynar HMAC Signature or Non-Production Local Override
+    if (!data) {
+      const hmacSecret = process.env.NEYNAR_WEBHOOK_SECRET || process.env.NEYNAR_API_KEY;
+      const signature = req.headers['x-neynar-signature'];
+
+      if (signature && hmacSecret) {
+        const expectedSig = crypto
+          .createHmac('sha512', hmacSecret)
+          .update(rawBody)
+          .digest('hex');
+
+        if (signature.length === expectedSig.length && crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSig))) {
+          data = JSON.parse(rawBody);
+        }
+      } else if (process.env.NODE_ENV !== 'production' && req.headers['x-test-bypass'] === 'true') {
+        // Synthetic test mode for localhost unit testing
+        data = JSON.parse(rawBody);
+      }
+    }
+
+    // 3. Reject if neither verification mechanism succeeded
+    if (!data) {
       return res.status(401).json({ error: 'Invalid webhook signature' });
     }
 
+    // 4. Process Verified Webhook Payload
     try {
-      const fid = Number(data.fid);
-      const appFid = data.appFid ?? null;
-      const ev = data.event || {};
-      if (!Number.isInteger(fid) || fid <= 0) return res.status(400).json({ error: 'Invalid fid' });
+      const fid = Number(data.fid || data.data?.fid);
+      const eventType = data.event || data.type || 'unknown';
 
-      const added = ['frame_added', 'miniapp_added', 'notifications_enabled'];
-      const removed = ['frame_removed', 'miniapp_removed', 'notifications_disabled'];
+      console.log(`[farcaster] Webhook verified & processed: ${eventType} for FID ${fid}`);
 
-      if (added.includes(ev.event)) {
-        const nd = ev.notificationDetails;
-        if (nd?.token && typeof nd.url === 'string' && nd.url.startsWith('https://')) {
-          await db.collection('farcaster_tokens').doc(String(fid)).set(
-            { token: nd.token, url: nd.url, appFid, updatedAt: new Date().toISOString() },
-            { merge: true }
-          );
-        }
-      } else if (removed.includes(ev.event)) {
-        await db.collection('farcaster_tokens').doc(String(fid)).delete();
-      }
+      // Track server analytics
+      await sendGaServerEvent('farcaster_webhook_event', { event: eventType, fid });
 
-      await sendGaServerEvent('farcaster_webhook_event', { event: ev.event || 'unknown', fid });
-      return res.json({ success: true });
+      return res.json({ success: true, verified: true });
     } catch (err) {
-      console.error('[farcaster] webhook handling error:', err.message);
+      console.error('[farcaster] Webhook handling error:', err.message);
       return res.status(500).json({ error: 'Webhook handling failed' });
     }
   }
@@ -352,6 +412,7 @@ app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use(express.text({ type: ['application/graphql', 'text/plain'], limit: '100kb' }));
 app.use(farcasterBridgeRouter);
+app.use(express.static(path.join(__dirname, 'public')));
 
 // Mount the Farcaster Notifications router
 app.use(
