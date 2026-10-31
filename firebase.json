@@ -37,6 +37,15 @@
         "source": "/game/**",
         "headers": [
           {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self' https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:;"
+          }
+        ]
+      },
+      {
+        "source": "/game/**",
+        "headers": [
+          {
             "key": "Link",
             "value": "<https://web3-social-connect.web.app/.well-known/farcaster.json>; rel=\"alternate\"; type=\"application/vnd.farcaster.snap+json\""
           }
