@@ -34,6 +34,15 @@
     ],
     "headers": [
       {
+        "source": "/game/**",
+        "headers": [
+          {
+            "key": "Link",
+            "value": "<https://web3-social-connect.web.app/.well-known/farcaster.json>; rel=\"alternate\"; type=\"application/vnd.farcaster.snap+json\""
+          }
+        ]
+      },
+      {
         "source": "**",
         "headers": [
           {
@@ -50,6 +59,7 @@
           }
         ]
       }
-    ]
+    ],
+    "trailingSlash": true
   }
 }
