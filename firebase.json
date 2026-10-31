@@ -16,6 +16,14 @@
     ],
     "rewrites": [
       {
+        "source": "/game",
+        "destination": "/game/index.html"
+      },
+      {
+        "source": "/game/**",
+        "destination": "/game/index.html"
+      },
+      {
         "source": "/@(terms|privacy|refund).html",
         "destination": "/$1.html"
       },

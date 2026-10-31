@@ -1,27 +1,24 @@
 {
-  "frame": {
-    "version": "next",
-    "name": "Gemini DApp Companion",
-    "iconUrl": "https://web3-social-connect.web.app/icon.png",
-    "homeUrl": "https://web3-social-connect.web.app",
-    "imageUrl": "https://web3-social-connect.web.app/splash.png",
-    "buttonTitle": "Launch Companion",
-    "splashImageUrl": "https://web3-social-connect.web.app/splash.png",
-    "splashBackgroundColor": "#000000",
-    "webhookUrl": "https://web3-social-connect.onrender.com/api/farcaster/webhook",
-    "subtitle": "Sovereign Web3 Hub on Base L2",
-    "description": "Autonomous real-world asset (RWA) gold tokenization and secure Web3 social integration.",
-    "primaryCategory": "finance",
-    "tags": [
-      "base",
-      "rwa",
-      "gold",
-      "web3"
-    ]
-  },
   "accountAssociation": {
-    "header": "eyJmaWQiOjMzNDIzMjUsInR5cGUiOiJjdXN0b2R5Iiwia2V5IjoiMHhDRUJEZjk2ZjZCNjY3NzNmMmE4NWRCYjZBYzFhYThjMTkyN2I4MmVGIn0",
+    "header": "eyJmaWQiOjMzNDIzMjUsImRvbWFpbiI6IndlYjMtc29jaWFsLWNvbm5lY3Qud2ViLmFwcCJ9",
     "payload": "eyJkb21haW4iOiJ3ZWIzLXNvY2lhbC1jb25uZWN0LndlYi5hcHAifQ",
-    "signature": "OpTdtNZA4NISKdy3xtjpOGly8mIm5Bspzi45wwh8Gw9hwY8q26+oTDTd/dKI54h2SX3IJb4DXtZheT5WyY/CPhw="
+    "signature": "MHhj..."
+  },
+  "frame": {
+    "version": "1",
+    "name": "Sovereign Corridor 3D",
+    "iconUrl": "https://web3-social-connect.web.app/game/icon.png",
+    "homeUrl": "https://web3-social-connect.web.app/game/",
+    "imageUrl": "https://web3-social-connect.web.app/game/splash.png",
+    "button": {
+      "title": "Enter Trade Corridor",
+      "action": {
+        "type": "launch_miniapp",
+        "name": "Sovereign Corridor 3D",
+        "url": "https://web3-social-connect.web.app/game/",
+        "splashImageUrl": "https://web3-social-connect.web.app/game/splash.png",
+        "splashBackgroundColor": "#05070f"
+      }
+    }
   }
 }
