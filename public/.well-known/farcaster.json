@@ -20,5 +20,7 @@
         "splashBackgroundColor": "#05070f"
       }
     }
-  }
+  },
+  "homeUrl": "https://web3-social-connect.web.app/game/",
+  "startUrl": "https://web3-social-connect.web.app/game/"
 }
