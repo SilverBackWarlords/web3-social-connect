@@ -21,6 +21,8 @@
   "license": "ISC",
   "dependencies": {
     "@farcaster/frame-sdk": "^0.2.0",
+    "@farcaster/miniapp-node": "^0.2.1",
+    "@farcaster/quick-auth": "^0.0.8",
     "@neynar/nodejs-sdk": "^3.177.0",
     "@pinata/sdk": "^2.1.0",
     "@rainbow-me/rainbowkit": "^2.2.11",

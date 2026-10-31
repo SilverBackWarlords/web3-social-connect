@@ -4,28 +4,27 @@
 // Required env:   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, MCP_API_KEY, NEYNAR_API_KEY (Farcaster webhook verify)
 // Optional env:   SWAP_ENABLED=1 (live swaps; default is simulate-only), SWAP_KILL_SWITCH=1, FRONTEND_URL,
 //                 QUICK_AUTH_DOMAIN, VERIFY_TX_ALLOWED_TARGETS (comma list), VERIFY_TX_MIN_CONFIRMATIONS,
-//                 TAP_COOLDOWN_MS, TAP_DAILY_CAP, ALLOWED_ORIGINS, ONEINCH_API_KEY, EVM_PRIVATE_KEY, BASE_RPC_URL
+//                 TAP_COOLDOWN_MS, TAP_DAILY_CAP, ALLOWED_ORIGINS, ONEINCH_API_KEY, EVM_PRIVATE_KEY, OPERATIONAL_PRIVATE_KEY, BASE_RPC_URL
 
 import 'dotenv/config'; // must stay first: later modules may read env at import time
-import mcpRouter from './mcpRouter.js';
-import dotenv from 'dotenv';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import Stripe from 'stripe';
 import cors from 'cors';
 import helmet from 'helmet';
-import { ethers } from 'ethers';
 import admin from 'firebase-admin';
 import crypto from 'crypto';
 import rateLimit from 'express-rate-limit';
+import { ethers } from 'ethers';
+
+import mcpRouter from './mcpRouter.js';
 import farcasterBridgeRouter from './farcasterBridgeRoute.js';
 import { globalLimiter, strictLimiter } from './middleware/rateLimiter.js';
 import { createNotificationsRouter } from './notifications.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-dotenv.config({ path: path.join(__dirname, '.env') });
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -139,29 +138,44 @@ async function sendGaServerEvent(eventName, eventParams = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// App, provider, signer
+// App Express Initialization, Base L2 RPC Provider & Signer
 // ---------------------------------------------------------------------------
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-const BASE_RPC_URL = process.env.BASE_RPC_URL || 'https://mainnet.base.org';
-const provider = new JsonRpcProvider(BASE_RPC_URL);
+// 1. Resilient Base L2 RPC Provider Chain
+const RPC_ENDPOINTS = [
+  process.env.BASE_RPC_URL,
+  process.env.ALCHEMY_BASE_URL,
+  'https://mainnet.base.org',
+  'https://base.publicnode.com'
+].filter(Boolean);
 
+const providers = RPC_ENDPOINTS.map((url) => new ethers.JsonRpcProvider(url));
+const provider = new ethers.FallbackProvider([...]);
+  providers.map((p, index) => ({
+    provider: p,
+    priority: index + 1,
+    weight: 1,
+    stallTimeout: 2000
+  }))
+);
+
+// 2. Dual Private Key Resolution & Operational Wallet Loading
 let operationalWallet = null;
-if (process.env.EVM_PRIVATE_KEY) {
+const rawPrivateKey = (process.env.OPERATIONAL_PRIVATE_KEY || process.env.EVM_PRIVATE_KEY || '').trim();
+
+if (rawPrivateKey) {
   try {
-    operationalWallet = new Wallet(process.env.EVM_PRIVATE_KEY, provider);
-    console.log('[signer] Operational wallet loaded:', operationalWallet.address);
+    const formattedKey = rawPrivateKey.startsWith('0x') ? rawPrivateKey : `0x${rawPrivateKey}`;
+    operationalWallet = new Wallet(formattedKey, provider);
+    console.log('[signer] Operational wallet loaded on multi-tier RPC chain:', operationalWallet.address);
   } catch (err) {
     console.warn('[signer] Failed to initialize operational wallet:', err.message);
   }
 } else {
-  console.warn('[signer] EVM_PRIVATE_KEY not set: on-chain execution disabled.');
-}
-
-for (const name of ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'MCP_API_KEY', 'NEYNAR_API_KEY']) {
-  if (!process.env[name]) console.warn(`[config] ${name} is not set.`);
+  console.warn('[signer] Neither OPERATIONAL_PRIVATE_KEY nor EVM_PRIVATE_KEY set: on-chain execution disabled.');
 }
 
 // ---------------------------------------------------------------------------
@@ -247,25 +261,43 @@ const FRONTEND_URL = process.env.FRONTEND_URL || 'https://web3-social-connect.we
 // WEBHOOKS (Registered before standard JSON body parsers)
 // ---------------------------------------------------------------------------
 
-// 1. Stripe Webhook Handler (With Payment-to-Social Farcaster Trigger)
+// 1. Stripe Webhook Handler (Dual-Mode Verification & Payment-to-Social Trigger)
 app.post(
   ['/api/stripe-webhook', '/api/stripe/webhook', '/webhook/stripe'],
   webhookLimiter,
   express.raw({ type: 'application/json', limit: '1mb' }),
   async (req, res) => {
-    const secret = process.env.STRIPE_WEBHOOK_SECRET;
-    if (!stripe || !secret) {
-      console.error('[stripe] webhook not configured (key or secret missing).');
-      return res.status(500).json({ error: 'Webhook not configured' });
+    if (!stripe) {
+      console.error('[stripe] Webhook received but Stripe client is uninitialized.');
+      return res.status(500).json({ error: 'Stripe integration disabled' });
     }
+
     const sig = req.headers['stripe-signature'];
     if (!sig) return res.status(400).json({ error: 'Missing signature' });
 
-    let event;
-    try {
-      event = stripe.webhooks.constructEvent(req.body, sig, secret);
-    } catch (err) {
-      return res.status(400).json({ error: `Invalid signature: ${err.message}` });
+    // Collect configured secrets dynamically from ENV without hardcoding
+    const secrets = [
+      process.env.STRIPE_WEBHOOK_SECRET,
+      process.env.STRIPE_WEBHOOK_SECRET_TEST
+    ].filter(Boolean);
+
+    if (secrets.length === 0) {
+      console.error('[stripe] Neither STRIPE_WEBHOOK_SECRET nor STRIPE_WEBHOOK_SECRET_TEST is configured.');
+      return res.status(500).json({ error: 'Webhook not configured' });
+    }
+
+    let event = null;
+    for (const secret of secrets) {
+      try {
+        event = stripe.webhooks.constructEvent(req.body, sig, secret);
+        break; // Successfully verified signature
+      } catch (err) {
+        // Continue checking next configured secret (e.g. test secret)
+      }
+    }
+
+    if (!event) {
+      return res.status(400).json({ error: 'Invalid webhook signature' });
     }
 
     const fulfillable = ['checkout.session.completed', 'checkout.session.async_payment_succeeded'];
@@ -279,7 +311,7 @@ app.post(
       const firstTime = await claimDoc('stripe_events', event.id);
       if (!firstTime) return res.json({ received: true, duplicate: true });
     } catch (err) {
-      console.error('[stripe] idempotency claim failed:', err.message);
+      console.error('[stripe] Idempotency claim failed:', err.message);
       return res.status(500).json({ error: 'Temporary failure' });
     }
 
@@ -287,21 +319,22 @@ app.post(
     const sku = String(session.metadata?.sku || 'STANDARD_NODE').slice(0, 64);
 
     // On-Chain Base L2 Settlement & Record Keeping
-    if (recipient && isAddress(recipient) && operationalWallet) {
+    if (recipient && ethers.isAddress(recipient) && operationalWallet) {
       try {
         const txHash = await withWalletLock(async () => {
           const tx = await operationalWallet.sendTransaction({
             to: recipient,
             value: 0n,
-            data: hexlify(toUtf8Bytes(`RCS_FULFILLED:${sku}:${session.id}`))
+            data: ethers.hexlify(ethers.toUtf8Bytes(`RCS_FULFILLED:${sku}:${session.id}`))
           });
           return tx.hash;
         });
+
         await db.collection('stripe_events').doc(event.id).set({ status: 'fulfilled', txHash }, { merge: true });
-        console.log('[stripe] on-chain fulfillment recorded:', txHash);
+        console.log('[stripe] On-chain fulfillment recorded:', txHash);
 
         // ---------------------------------------------------------------------------
-        // Milestone 3: Payment-to-Social Trigger (Auto Broadcast to Farcaster)
+        // Payment-to-Social Trigger (Auto Broadcast to Farcaster)
         // ---------------------------------------------------------------------------
         try {
           const isGold = sku.includes('GOLD') || session.amount_total === 7500;
@@ -313,12 +346,13 @@ app.post(
             ? `🏆 Real-World Gold Purchase Verified!\n1g Gold Bullion ($75) issued on Base L2 via @geminidapp.\nRecipient: ${formattedRecipient}`
             : `⚡ Sovereign Node Payment Verified!\nSKU: ${sku} fulfilled on Base L2 via @geminidapp.`;
 
-          await fetch('http://localhost:3000/api/farcaster/cast', {
+          const baseUrl = process.env.BACKEND_URL || `${req.protocol}://${req.get('host')}`;
+          await fetch(`${baseUrl}/api/farcaster/cast`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               text: castMessage,
-              embedUrl: 'https://web3-social-connect.web.app'
+              embedUrl: process.env.FRONTEND_URL || 'https://web3-social-connect.web.app'
             })
           });
           console.log('[stripe-to-farcaster] Payment social cast broadcast triggered successfully.');
@@ -327,7 +361,7 @@ app.post(
         }
 
       } catch (err) {
-        console.error('[stripe] fulfillment failed:', err.message);
+        console.error('[stripe] Fulfillment failed:', err.message);
         await db.collection('stripe_events').doc(event.id).delete().catch(() => {});
         return res.status(500).json({ error: 'Fulfillment failed' });
       }

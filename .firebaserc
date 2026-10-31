@@ -1,6 +1,7 @@
 {
   "projects": {
-    "default": "web3-social-connect"
+    "default": "web3-social-connect",
+    "alias": "web3-social-connect"
   },
   "targets": {
     "web3-social-connect": {
@@ -10,5 +11,6 @@
         ]
       }
     }
-  }
+  },
+  "etags": {}
 }
