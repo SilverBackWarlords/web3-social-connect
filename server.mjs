@@ -764,6 +764,23 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], checko
     const urls = { success_url: `${FRONTEND_URL}/?success=true`, cancel_url: `${FRONTEND_URL}/?canceled=true` };
 
     const key = productKey ? String(productKey).toLowerCase().trim() : '';
+    if (key === "rwa_gold_1g") {
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ["card"],
+        line_items: [{
+          price_data: {
+            currency: "usd",
+            product_data: { name: "1g Physical Gold Bullion (XAU) - Sovereign Mint" },
+            unit_amount: 7500
+          },
+          quantity: 1
+        }],
+        mode: "payment",
+        metadata: { walletAddress: wallet, sku: "RWA_GOLD_1G" },
+        ...urls
+      });
+      return res.json({ id: session.id, url: session.url });
+    }
     if (key && PRICE_MAP[key]) {
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
