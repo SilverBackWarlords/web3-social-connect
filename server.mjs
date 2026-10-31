@@ -153,14 +153,20 @@ const RPC_ENDPOINTS = [
 ].filter(Boolean);
 
 const providers = RPC_ENDPOINTS.map((url) => new ethers.JsonRpcProvider(url));
-const provider = new ethers.FallbackProvider([...]);
-  providers.map((p, index) => ({
-    provider: p,
-    priority: index + 1,
+const provider = new ethers.FallbackProvider([
+  {
+    provider: new ethers.JsonRpcProvider(process.env.BASE_RPC_URL || 'https://mainnet.base.org'),
+    priority: 1,
     weight: 1,
     stallTimeout: 2000
-  }))
-);
+  },
+  {
+    provider: new ethers.JsonRpcProvider('https://rpc.ankr.com/base'),
+    priority: 2,
+    weight: 1,
+    stallTimeout: 2000
+  }
+]);
 
 // 2. Dual Private Key Resolution & Operational Wallet Loading
 let operationalWallet = null;
@@ -275,16 +281,17 @@ app.post(
     const sig = req.headers['stripe-signature'];
     if (!sig) return res.status(400).json({ error: 'Missing signature' });
 
-    // Collect configured secrets dynamically from ENV without hardcoding
+    // Determine active secret based on STRIPE_MODE or fallback to available secrets
+    const stripeMode = process.env.STRIPE_MODE || 'test';
+    const activeSecret = stripeMode === 'live' 
+      ? process.env.STRIPE_WEBHOOK_SECRET 
+      : process.env.STRIPE_WEBHOOK_SECRET_TEST;
+
     const secrets = [
+      activeSecret,
       process.env.STRIPE_WEBHOOK_SECRET,
       process.env.STRIPE_WEBHOOK_SECRET_TEST
     ].filter(Boolean);
-
-    if (secrets.length === 0) {
-      console.error('[stripe] Neither STRIPE_WEBHOOK_SECRET nor STRIPE_WEBHOOK_SECRET_TEST is configured.');
-      return res.status(500).json({ error: 'Webhook not configured' });
-    }
 
     let event = null;
     for (const secret of secrets) {
@@ -292,7 +299,7 @@ app.post(
         event = stripe.webhooks.constructEvent(req.body, sig, secret);
         break; // Successfully verified signature
       } catch (err) {
-        // Continue checking next configured secret (e.g. test secret)
+        // Try next candidate secret
       }
     }
 
@@ -404,7 +411,6 @@ app.post(
           data = JSON.parse(rawBody);
         }
       } else if (process.env.NODE_ENV !== 'production' && req.headers['x-test-bypass'] === 'true') {
-        // Synthetic test mode for localhost unit testing
         data = JSON.parse(rawBody);
       }
     }
@@ -421,7 +427,6 @@ app.post(
 
       console.log(`[farcaster] Webhook verified & processed: ${eventType} for FID ${fid}`);
 
-      // Track server analytics
       await sendGaServerEvent('farcaster_webhook_event', { event: eventType, fid });
 
       return res.json({ success: true, verified: true });
