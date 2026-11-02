@@ -1,0 +1,34 @@
+[
+  {
+    "success": true,
+    "invoiceId": "INV-201231",
+    "clientName": "Sovereign Ledger Inc",
+    "description": "Enterprise Node License",
+    "currency": "USDC",
+    "network": "base",
+    "amountDue": 2500,
+    "receivingAddress": "0x370495330547A1DdA7AbaB280fc0d858Cda65E54",
+    "status": "pending_payment",
+    "splitPreview": {
+      "operationalSpend70": 1750,
+      "realEstateReserve30": 750
+    },
+    "createdAt": "2026-11-01T23:36:41.231Z"
+  },
+  {
+    "success": true,
+    "invoiceId": "INV-719349",
+    "clientName": "Sovereign Nodes LLC",
+    "description": "RWA Node Allocations",
+    "currency": "USDC",
+    "network": "base",
+    "amountDue": 500,
+    "receivingAddress": "0x370495330547A1DdA7AbaB280fc0d858Cda65E54",
+    "status": "pending_payment",
+    "splitPreview": {
+      "operationalSpend70": 350,
+      "realEstateReserve30": 150
+    },
+    "createdAt": "2026-11-02T01:41:59.350Z"
+  }
+]

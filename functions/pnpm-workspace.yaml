@@ -1,5 +1,0 @@
-allowBuilds:
-  '@firebase/util': false
-  '@google/genai': false
-  aws-sdk: false
-  protobufjs: false

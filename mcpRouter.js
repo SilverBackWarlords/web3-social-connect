@@ -3,7 +3,6 @@ import crypto from "node:crypto";
 
 const router = express.Router();
 
-const API_KEY = process.env.MCP_API_KEY || "";            // set this in .env; auth is enforced when present
 const ETHERSCAN_KEY = process.env.ETHERSCAN_API_KEY || "";
 const SERVER_INFO = { name: "sovereign-rwa-mcp-bridge", version: "1.0.0" };
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
@@ -16,14 +15,23 @@ const toolResult = (obj, isError = false) => ({
   ...(isError ? { isError: true } : {}),
 });
 
-// ---- Auth (constant-time compare) -------------------------------------------
+// ---- Auth (fail closed, constant-time compare) ------------------------------
+// If MCP_API_KEY is not configured, every request is refused (previously it was left open).
+// Local development without a key: set ALLOW_LOCAL_BYPASS=1 and NODE_ENV!=production.
+const sha256 = (s) => crypto.createHash("sha256").update(s).digest();
+
 function authorized(req) {
-  if (!API_KEY) return true; // no key configured: open (dev only!)
+  const devBypass =
+    process.env.NODE_ENV !== "production" &&
+    process.env.ALLOW_LOCAL_BYPASS === "1" &&
+    ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
+  if (devBypass) return true;
+
+  const key = (process.env.MCP_API_KEY || "").trim();
+  if (!key) return false;
   const h = req.get("authorization") || "";
-  const token = h.startsWith("Bearer ") ? h.slice(7) : "";
-  const a = Buffer.from(token);
-  const b = Buffer.from(API_KEY);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  const token = h.startsWith("Bearer ") ? h.slice(7).trim() : "";
+  return Boolean(token) && crypto.timingSafeEqual(sha256(token), sha256(key));
 }
 
 // ---- Tool registry ----------------------------------------------------------

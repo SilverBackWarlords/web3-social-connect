@@ -5,9 +5,31 @@
     "ignore": [
       "firebase.json",
       "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "**/treasury.html",
+      "**/treasury.js"
     ],
     "redirects": [
+      {
+        "source": "/invoice",
+        "destination": "https://web3-social-connect.onrender.com/invoice",
+        "type": 307
+      },
+      {
+        "source": "/invoice/",
+        "destination": "https://web3-social-connect.onrender.com/invoice",
+        "type": 307
+      },
+      {
+        "source": "/treasury",
+        "destination": "https://web3-social-connect.onrender.com/treasury",
+        "type": 307
+      },
+      {
+        "source": "/treasury/",
+        "destination": "https://web3-social-connect.onrender.com/treasury",
+        "type": 307
+      },
       {
         "source": "/api/:path*",
         "destination": "https://web3-social-connect.onrender.com/api/:path*",
@@ -49,6 +71,13 @@
             "key": "Link",
             "value": "<https://web3-social-connect.web.app/.well-known/farcaster.json>; rel=\"alternate\"; type=\"application/vnd.farcaster.snap+json\""
           }
+        ]
+      },
+      {
+        "source": "/client-invoice.html",
+        "headers": [
+          { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+          { "key": "Referrer-Policy", "value": "no-referrer" }
         ]
       },
       {

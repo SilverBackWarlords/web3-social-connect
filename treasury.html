@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RCS Distribution & Retail | Treasury Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+    <div class="max-w-6xl mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-slate-800 pb-6 mb-8 gap-4">
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight text-white">RCS SOVEREIGN TREASURY</h1>
+                <p class="text-sm text-slate-400 mt-1">B2B Invoice Lifecycle & 70/30 RWA Split Engine (Base Mainnet)</p>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 px-4 py-2 rounded-lg text-xs font-mono text-emerald-400">
+                Wallet: 0x3704...65E54
+            </div>
+        </header>
+
+        <!-- Treasury Summary Metric Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-lg">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Invoiced Volume</div>
+                <div id="statTotalVolume" class="text-2xl font-bold font-mono text-white mt-1">$0 USDC</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-lg">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Operational Pool (70%)</div>
+                <div id="statOperational" class="text-2xl font-bold font-mono text-emerald-400 mt-1">$0 USDC</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-lg">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">RWA Reserve Pool (30%)</div>
+                <div id="statRWA" class="text-2xl font-bold font-mono text-amber-400 mt-1">$0 USDC</div>
+            </div>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Create Invoice Form -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-xl lg:col-span-1">
+                <h2 class="text-lg font-semibold mb-4 text-emerald-400 flex items-center gap-2">
+                    <span>⚡</span> Mint New Invoice
+                </h2>
+                <form id="invoiceForm" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-1">Client / Partner Name</label>
+                        <input type="text" id="clientName" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" placeholder="e.g. Acme Node Corp">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-1">Amount Due (USDC)</label>
+                        <input type="number" id="amount" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" placeholder="1000">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-1">Description / License</label>
+                        <input type="text" id="description" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" placeholder="Q4 Infrastructure License">
+                    </div>
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-semibold py-2.5 rounded-lg text-sm transition-colors shadow-lg shadow-emerald-950/50">
+                        Generate Invoice & Split Track
+                    </button>
+                </form>
+
+                <div id="latestResult" class="mt-6 hidden border-t border-slate-800 pt-4">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Active Minted Record</h3>
+                    <div id="resultContent" class="bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-300 overflow-x-auto"></div>
+                </div>
+            </div>
+
+            <!-- Ledger & Verification Panel -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-xl lg:col-span-2">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold text-emerald-400 flex items-center gap-2">
+                        <span>📊</span> Persistent Invoice Ledger & Settlement Watcher
+                    </h2>
+                    <button onclick="refreshAll()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs px-3 py-1.5 rounded-lg transition-colors">
+                        Refresh Ledger
+                    </button>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-950 text-slate-400 text-xs uppercase tracking-wider border-b border-slate-800">
+                            <tr>
+                                <th class="p-3">Invoice ID</th>
+                                <th class="p-3">Client</th>
+                                <th class="p-3">Amount</th>
+                                <th class="p-3">70/30 Split (Op / RWA)</th>
+                                <th class="p-3">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ledgerTable" class="divide-y divide-slate-800 text-slate-300">
+                            <tr>
+                                <td colspan="5" class="p-4 text-center text-slate-500 italic">Loading ledger records...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = "";
+        const API_KEY = localStorage.getItem("MCP_API_KEY") || prompt("Enter Enterprise API Key:");
+        if (API_KEY) localStorage.setItem("MCP_API_KEY", API_KEY);
+
+        async function loadSummary() {
+            try {
+                const res = await fetch(`${API_BASE}/api/treasury/summary`, {
+                    headers: { "Authorization": `Bearer ${API_KEY}` }
+                });
+                const data = await res.json();
+                if (data.success) {
+                    document.getElementById("statTotalVolume").textContent = `$${data.totalVolume} USDC`;
+                    document.getElementById("statOperational").textContent = `$${data.totalOperational} USDC`;
+                    document.getElementById("statRWA").textContent = `$${data.totalRWA} USDC`;
+                }
+            } catch (err) {
+                console.error("Failed to load summary stats:", err);
+            }
+        }
+
+        document.getElementById("invoiceForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const clientName = document.getElementById("clientName").value;
+            const amount = Number(document.getElementById("amount").value);
+            const description = document.getElementById("description").value;
+
+            try {
+                const res = await fetch(`${API_BASE}/api/invoice/create`, {
+                    method: "POST",
+                    headers: { 
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${API_KEY}`
+                    },
+                    body: JSON.stringify({ clientName, amount, description })
+                });
+                const data = await res.json();
+                
+                const resultDiv = document.getElementById("latestResult");
+                const contentDiv = document.getElementById("resultContent");
+                resultDiv.classList.remove("hidden");
+                contentDiv.textContent = JSON.stringify(data, null, 2);
+
+                refreshAll();
+            } catch (err) {
+                alert("Error creating invoice: " + err.message);
+            }
+        });
+
+        async function loadLedger() {
+            try {
+                const res = await fetch(`${API_BASE}/api/invoices/list`, {
+                    headers: { "Authorization": `Bearer ${API_KEY}` }
+                });
+                const data = await res.json();
+                const tbody = document.getElementById("ledgerTable");
+                
+                if (!data.invoices || data.invoices.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-500 italic">No invoices found in local ledger.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = data.invoices.map(inv => `
+                    <tr class="hover:bg-slate-950/50 transition-colors">
+                        <td class="p-3 font-mono text-emerald-400 text-xs">${inv.invoiceId}</td>
+                        <td class="p-3">
+                            <div class="font-medium">${inv.clientName}</div>
+                            <div class="text-xs text-slate-400">${inv.description || "N/A"}</div>
+                        </td>
+                        <td class="p-3 font-mono">$${inv.amountDue} USDC</td>
+                        <td class="p-3 font-mono text-xs text-slate-400">
+                            Op: $${inv.splitPreview?.operationalSpend70 || 0}<br>
+                            RWA: $${inv.splitPreview?.realEstateReserve30 || 0}
+                        </td>
+                        <td class="p-3">
+                            <span class="px-2 py-1 rounded text-xs font-mono uppercase ${
+                                inv.status === 'paid_and_split' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-amber-950 text-amber-400 border border-amber-800'
+                            }">
+                                ${inv.status}
+                            </span>
+                        </td>
+                    </tr>
+                `).reverse().join("");
+            } catch (err) {
+                console.error("Failed to load ledger:", err);
+            }
+        }
+
+        function refreshAll() {
+            loadSummary();
+            loadLedger();
+        }
+
+        refreshAll();
+    </script>
+</body>
+</html>

@@ -2,12 +2,21 @@
 //
 // Packages:  express cors helmet express-rate-limit stripe ethers firebase-admin dotenv
 //            @farcaster/miniapp-node @farcaster/quick-auth
+//
+// Two separate API keys:
+//   MCP_API_KEY    machine routes: swaps, fulfill-mint, farcaster cast, notify, /mcp/query, /mcp
+//   ADMIN_API_KEY  dashboard routes: invoice create/list/settle/execute-split, treasury summary/CSV
+//   (Never reuse one value for both. Neither key unlocks the other's routes.)
+//
 // Required env:  STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (live) and/or STRIPE_WEBHOOK_SECRET_TEST (test),
-//                MCP_API_KEY, NEYNAR_API_KEY (Farcaster webhook verification)
+//                MCP_API_KEY, ADMIN_API_KEY, NEYNAR_API_KEY (Farcaster webhook verification),
+//                NODE_ENV=production
 // Optional env:  SWAP_ENABLED=1 (live swaps; default simulate-only), SWAP_KILL_SWITCH=1, STRIPE_AUTO_CAST=1,
 //                FRONTEND_URL, QUICK_AUTH_DOMAIN, VERIFY_TX_ALLOWED_TARGETS, VERIFY_TX_MIN_CONFIRMATIONS,
 //                TAP_COOLDOWN_MS, TAP_DAILY_CAP, ALLOWED_ORIGINS, ONEINCH_API_KEY, OPERATIONAL_PRIVATE_KEY
-//                (or EVM_PRIVATE_KEY), BASE_RPC_URL, ALCHEMY_BASE_URL, PORT
+//                (or EVM_PRIVATE_KEY), BASE_RPC_URL, ALCHEMY_BASE_URL, PORT, RECEIVING_ADDRESS,
+//                FULFILL_MAX_ETH, SPLIT_ONCHAIN=1, RWA_RESERVE_ADDRESS, SPLIT_MAX_USDC,
+//                TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, ALLOW_LOCAL_BYPASS=1 (local dev only, never on Render)
 
 import 'dotenv/config'; // must stay first: later modules may read env at import time
 import express from 'express';
@@ -23,7 +32,7 @@ import rateLimit from 'express-rate-limit';
 import { ethers } from 'ethers';
 
 import mcpRouter from './mcpRouter.js';
-import farcasterBridgeRouter from './farcasterBridgeRoute.js';
+import createFarcasterBridgeRouter from './farcasterBridgeRoute.js';
 import { globalLimiter, strictLimiter } from './middleware/rateLimiter.js';
 import { createNotificationsRouter } from './notifications.js';
 import { createLock } from './firestoreLock.js';
@@ -47,43 +56,79 @@ const hexlify = ethers.hexlify || ethers.utils?.hexlify;
 const parseUnits = ethers.parseUnits || ethers.utils?.parseUnits;
 const formatUnits = ethers.formatUnits || ethers.utils?.formatUnits;
 
-// Constant-time Bearer-token check against MCP_API_KEY. Fails closed when no key is configured.
-function requireApiKey(req, res, next) {
-  const devBypass =
-    process.env.NODE_ENV !== "production" &&
-    process.env.ALLOW_LOCAL_BYPASS === "1";
-  if (devBypass) return next();
+// ---------------------------------------------------------------------------
+// API key guards (constant-time compare, fail closed, failed-attempt throttle)
+// ---------------------------------------------------------------------------
+const AUTH_FAIL_WINDOW_MS = 15 * 60 * 1000;
+const AUTH_FAIL_MAX = 10;
+const authFailures = new Map(); // ip -> { count, resetAt }
 
-  const key = (process.env.MCP_API_KEY || "").trim();
-  if (!key) {
-    return res.status(503).json({ error: "Endpoint not configured (Missing MCP_API_KEY)" });
-  }
-
-  const header = req.get("authorization") || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  
-  if (!token) {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
-
-  try {
-    const a = crypto.createHash("sha256").update(token).digest();
-    const b = crypto.createHash("sha256").update(key).digest();
-    
-    if (crypto.timingSafeEqual(a, b)) {
-      return next();
-    }
-  } catch (err) {}
-
-  return res.status(401).json({ error: "Unauthorized" });
+function authThrottled(ip) {
+  const rec = authFailures.get(ip);
+  if (!rec) return 0;
+  if (rec.resetAt <= Date.now()) { authFailures.delete(ip); return 0; }
+  return rec.count >= AUTH_FAIL_MAX ? Math.ceil((rec.resetAt - Date.now()) / 1000) : 0;
 }
+function noteAuthFailure(ip) {
+  const now = Date.now();
+  const rec = authFailures.get(ip);
+  if (!rec || rec.resetAt <= now) authFailures.set(ip, { count: 1, resetAt: now + AUTH_FAIL_WINDOW_MS });
+  else rec.count += 1;
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, rec] of authFailures) if (rec.resetAt <= now) authFailures.delete(ip);
+}, 5 * 60 * 1000).unref();
+
+const sha256 = (s) => crypto.createHash('sha256').update(s).digest();
+
+function makeKeyGuard(envName) {
+  return function keyGuard(req, res, next) {
+    // Dev-only bypass: never in production, only for a true loopback TCP peer (Host header is NOT consulted).
+    const devBypass =
+      process.env.NODE_ENV !== 'production' &&
+      process.env.ALLOW_LOCAL_BYPASS === '1' &&
+      ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+    if (devBypass) return next();
+
+    const key = (process.env[envName] || '').trim();
+    if (!key) {
+      console.error(`[auth] ${envName} is not configured; refusing request.`);
+      return res.status(503).json({ error: 'Endpoint not configured' });
+    }
+
+    const wait = authThrottled(req.ip);
+    if (wait) {
+      res.set('Retry-After', String(wait));
+      return res.status(429).json({ error: 'Too many failed attempts' });
+    }
+
+    const header = req.get('authorization') || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+    if (token && crypto.timingSafeEqual(sha256(token), sha256(key))) return next();
+
+    noteAuthFailure(req.ip);
+    return res.status(401).json({ error: 'Unauthorized' });
+  };
+}
+const requireApiKey = makeKeyGuard('MCP_API_KEY');     // machine routes
+const requireAdminKey = makeKeyGuard('ADMIN_API_KEY'); // dashboard routes
 
 // ---------------------------------------------------------------------------
-// Treasury Constants & Base L2 Verifications
+// Treasury constants
 // ---------------------------------------------------------------------------
 const RECEIVING_ADDRESS = process.env.RECEIVING_ADDRESS || '0x370495330547A1DdA7AbaB280fc0d858Cda65E54';
 const USDC_UNITS_PER_CENT = 10000n; // USDC has 6 decimals: 1 cent = 10,000 units
 const TRANSFER_TOPIC = ethers.id('Transfer(address,address,uint256)');
+const FULFILL_MAX_ETH = Number(process.env.FULFILL_MAX_ETH || 0.01);
+
+const SPLIT_ONCHAIN = process.env.SPLIT_ONCHAIN === '1';
+const RWA_RESERVE_ADDRESS = (process.env.RWA_RESERVE_ADDRESS || '').trim();
+const SPLIT_MAX_USDC = Number(process.env.SPLIT_MAX_USDC || 5000);
+const ERC20_ABI = [
+  'function transfer(address to, uint256 value) returns (bool)',
+  'function balanceOf(address owner) view returns (uint256)'
+];
 
 // ---------------------------------------------------------------------------
 // Firebase Admin / Firestore
@@ -198,6 +243,8 @@ async function sendGaServerEvent(eventName, eventParams = {}) {
 // ---------------------------------------------------------------------------
 // Telegram Alert Helper
 // ---------------------------------------------------------------------------
+const mdSafe = (s) => String(s ?? '').replace(/[_*`\[\]]/g, ' ');
+
 async function sendTelegramAlert(message) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
@@ -258,8 +305,25 @@ if (rawPrivateKey) {
   console.warn('[signer] No OPERATIONAL_PRIVATE_KEY / EVM_PRIVATE_KEY set: on-chain execution disabled.');
 }
 
-for (const name of ['STRIPE_SECRET_KEY', 'MCP_API_KEY', 'NEYNAR_API_KEY']) {
+// ---------------------------------------------------------------------------
+// Startup configuration checks (warnings only; routes fail closed on their own)
+// ---------------------------------------------------------------------------
+for (const name of ['STRIPE_SECRET_KEY', 'MCP_API_KEY', 'ADMIN_API_KEY', 'NEYNAR_API_KEY']) {
   if (!process.env[name]) console.warn(`[config] ${name} is not set.`);
+}
+if (process.env.NODE_ENV !== 'production') console.warn('[config] NODE_ENV is not "production".');
+if (process.env.ALLOW_LOCAL_BYPASS === '1') console.warn('[config] ALLOW_LOCAL_BYPASS=1 (local dev only; ignored when NODE_ENV=production).');
+if (process.env.MCP_API_KEY && process.env.MCP_API_KEY === process.env.ADMIN_API_KEY) {
+  console.warn('[config] MCP_API_KEY and ADMIN_API_KEY are identical; use two different values.');
+}
+if (process.env.ADMIN_API_KEY && process.env.ADMIN_API_KEY.length < 24) {
+  console.warn('[config] ADMIN_API_KEY is short; use at least 32 random characters (openssl rand -hex 32).');
+}
+if (SPLIT_ONCHAIN && !ADDRESS_RE.test(RWA_RESERVE_ADDRESS)) {
+  console.warn('[config] SPLIT_ONCHAIN=1 but RWA_RESERVE_ADDRESS is missing/invalid: execute-split will refuse.');
+}
+if (SPLIT_ONCHAIN && operationalWallet && operationalWallet.address.toLowerCase() !== RECEIVING_ADDRESS.toLowerCase()) {
+  console.warn('[config] SPLIT_ONCHAIN=1 but the operational wallet is not RECEIVING_ADDRESS: execute-split will refuse.');
 }
 
 // ---------------------------------------------------------------------------
@@ -303,6 +367,10 @@ const mcpLimiter = rateLimit({
 const swapLimiter = rateLimit({ windowMs: 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
 const checkoutLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false });
 const proxyLimiter = rateLimit({ windowMs: 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false });
+const adminLimiter = rateLimit({ windowMs: 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false });
+const publicInvoiceLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false });
+// Taps are also capped per identity in Firestore (cooldown + daily cap); this only bounds raw request volume per IP.
+const tapLimiter = rateLimit({ windowMs: 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false });
 
 // ---------------------------------------------------------------------------
 // Stripe
@@ -481,7 +549,8 @@ app.use('/api/web3/', strictLimiter);
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use(express.text({ type: ['application/graphql', 'text/plain'], limit: '100kb' }));
-app.use(farcasterBridgeRouter);
+// The cast route authenticates inside the router (MCP key) and is rate limited here.
+app.use(createFarcasterBridgeRouter({ requireApiKey, rateLimiter: proxyLimiter }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/api/notify', createNotificationsRouter({ getDb: () => db, requireApiKey, frontendUrl: FRONTEND_URL }));
 
@@ -738,7 +807,7 @@ async function resolveTapIdentity(req) {
   return null;
 }
 
-app.post('/api/tap', requireDb, async (req, res) => {
+app.post('/api/tap', tapLimiter, requireDb, async (req, res) => {
   try {
     const identity = await resolveTapIdentity(req);
     if (!identity) return res.status(401).json({ success: false, error: 'Valid identity proof required.' });
@@ -939,26 +1008,26 @@ app.post('/mcp/query', requireApiKey, (req, res) => {
 });
 
 // =========================================================================
-// CUSTOM TREASURY & SOVEREIGN HUB ROUTES
+// TREASURY & INVOICE ROUTES  (admin routes use ADMIN_API_KEY)
 // =========================================================================
 
-// 1. Treasury Dashboard UI
+// 1. Treasury Dashboard UI (page is static; every data call it makes requires the admin key)
 app.get('/treasury', (_req, res) => {
   const tPath = path.join(__dirname, 'public', 'treasury.html');
   if (!fs.existsSync(tPath)) return res.status(404).json({ error: 'treasury.html not found' });
-  res.set('X-Robots-Tag', 'noindex');
+  res.set({ 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
   return res.sendFile(tPath);
 });
 
-// 2. Treasury 70/30 Split Utility Endpoint
+// 2. Treasury 70/30 Split Calculator (pure math, no state)
 app.post('/api/treasury/split', (req, res) => {
   try {
     const payload = req.body || {};
     const amount = Number(payload.amount);
-    const token = payload.token || "USDC";
+    const token = typeof payload.token === 'string' ? payload.token.slice(0, 16) : 'USDC';
 
     if (!amount || isNaN(amount) || amount <= 0) {
-      return res.status(400).json({ error: "Invalid or missing payment amount" });
+      return res.status(400).json({ error: 'Invalid or missing payment amount' });
     }
 
     const totalCents = Math.round(amount * 100);
@@ -966,39 +1035,46 @@ app.post('/api/treasury/split', (req, res) => {
 
     return res.json({
       success: true,
-      entity: "RCS DISTRIBUTION AND RETAIL, LLC",
-      token: token,
+      entity: 'RCS DISTRIBUTION AND RETAIL, LLC',
+      token,
       totalAmount: amount,
       allocations: {
         operationalSpend: {
-          percentage: "70%",
+          percentage: '70%',
           amount: opCents / 100,
-          purpose: "E-commerce fulfillment, server operations & CJ Dropshipping inventory"
+          purpose: 'E-commerce fulfillment, server operations & CJ Dropshipping inventory'
         },
         realEstateReserve: {
-          percentage: "30%",
+          percentage: '30%',
           amount: rwaCents / 100,
-          purpose: "Sovereign treasury accumulation & RWA real estate expansion"
+          purpose: 'Sovereign treasury accumulation & RWA real estate expansion'
         }
       },
       timestamp: new Date().toISOString()
     });
-  } catch (err) {
-    return res.status(400).json({ error: "Invalid JSON payload", details: err.message });
+  } catch {
+    return res.status(400).json({ error: 'Invalid request' });
   }
 });
 
 // 3. Create Invoice (Firestore Transaction + Gapless Counter + Idempotency + Integer Cents)
-app.post('/api/invoice/create', requireApiKey, requireDb, async (req, res) => {
+app.post('/api/invoice/create', adminLimiter, requireAdminKey, requireDb, async (req, res) => {
   try {
     const { clientName, amount, description, idempotencyKey } = req.body || {};
     const numAmount = Number(amount);
 
-    if (!numAmount || isNaN(numAmount) || numAmount <= 0) {
+    if (!numAmount || isNaN(numAmount) || numAmount <= 0 || numAmount > 10000000) {
       return res.status(400).json({ success: false, error: 'Valid invoice amount is required' });
     }
 
-    const idempKey = idempotencyKey || crypto.createHash('sha256').update(`${clientName}-${numAmount}-${Date.now()}`).digest('hex');
+    const cleanClient = String(clientName || 'Anonymous').trim().slice(0, 200);
+    const cleanDesc = String(description || '').trim().slice(0, 500);
+
+    // The key becomes a Firestore document ID, so only accept a safe shape; otherwise derive one.
+    const idempKey = (typeof idempotencyKey === 'string' && /^[A-Za-z0-9_-]{8,100}$/.test(idempotencyKey))
+      ? idempotencyKey
+      : crypto.createHash('sha256').update(`${cleanClient}-${numAmount}-${Date.now()}`).digest('hex');
+
     const amountCents = Math.round(numAmount * 100);
     const { opCents, rwaCents } = calculateSplitCents(amountCents);
     const receivingAddress = RECEIVING_ADDRESS;
@@ -1022,13 +1098,13 @@ app.post('/api/invoice/create', requireApiKey, requireDb, async (req, res) => {
 
       const invoiceRecord = {
         invoiceId,
-        clientName: String(clientName || "Anonymous").trim(),
-        description: String(description || "").trim(),
-        currency: "USDC",
+        clientName: cleanClient,
+        description: cleanDesc,
+        currency: 'USDC',
         amountDue: numAmount,
         amountCents,
         receivingAddress,
-        status: "pending_payment",
+        status: 'pending_payment',
         publicToken: crypto.randomBytes(16).toString('hex'),
         splitPreview: {
           operationalSpend70: opCents / 100,
@@ -1045,11 +1121,11 @@ app.post('/api/invoice/create', requireApiKey, requireDb, async (req, res) => {
       return responsePayload;
     });
 
-    await logAuditEvent('INVOICE_CREATED', 'API_USER', result.invoiceId, result, { required: true });
+    await logAuditEvent('INVOICE_CREATED', 'ADMIN', result.invoiceId, result, { required: true });
     sendTelegramAlert(
       '📄 *New Invoice Created*\n' +
       '• ID: `' + result.invoiceId + '`\n' +
-      '• Client: *' + result.clientName + '*\n' +
+      '• Client: *' + mdSafe(result.clientName) + '*\n' +
       '• Amount: *' + result.amountDue + ' USDC*'
     );
     return res.json(result);
@@ -1059,12 +1135,12 @@ app.post('/api/invoice/create', requireApiKey, requireDb, async (req, res) => {
   }
 });
 
-// 4. List Invoices Ledger Route
-app.get('/api/invoices/list', requireApiKey, requireDb, async (req, res) => {
+// 4. List Invoices Ledger Route (admin)
+app.get('/api/invoices/list', adminLimiter, requireAdminKey, requireDb, async (req, res) => {
   try {
     const snapshot = await db.collection('invoices').orderBy('createdAt', 'desc').get();
     const invoices = [];
-    snapshot.forEach(doc => invoices.push(doc.data()));
+    snapshot.forEach((doc) => invoices.push(doc.data()));
     return res.json({ success: true, count: invoices.length, invoices });
   } catch (err) {
     console.error('[invoices-list] error:', err.message);
@@ -1072,8 +1148,8 @@ app.get('/api/invoices/list', requireApiKey, requireDb, async (req, res) => {
   }
 });
 
-// 4.5 Public Token-Based Invoice Lookup
-app.get('/api/invoices/public/:token', requireDb, async (req, res) => {
+// 4.5 Public Token-Based Invoice Lookup (no auth; allowlisted fields only)
+app.get('/api/invoices/public/:token', publicInvoiceLimiter, requireDb, async (req, res) => {
   try {
     const token = String(req.params.token || '');
     if (!/^[a-f0-9]{32}$/.test(token)) return res.status(400).json({ error: 'invalid_token' });
@@ -1082,7 +1158,8 @@ app.get('/api/invoices/public/:token', requireDb, async (req, res) => {
     if (snap.empty) return res.status(404).json({ error: 'not_found' });
 
     const inv = snap.docs[0].data();
-    const settled = ['SETTLED', 'SPLIT_EXECUTED'].includes(String(inv.status).toUpperCase());
+    // SPLIT_PENDING means payment was already verified; clients must never see it flip back to pending.
+    const settled = ['SETTLED', 'SPLIT_PENDING', 'SPLIT_EXECUTED'].includes(String(inv.status).toUpperCase());
     const iso = (ts) => (ts && typeof ts.toDate === 'function' ? ts.toDate().toISOString() : undefined);
 
     res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
@@ -1104,7 +1181,7 @@ app.get('/api/invoices/public/:token', requireDb, async (req, res) => {
 });
 
 // 4.6 Admin-Only On-Chain USDC Settlement Route
-app.post('/api/invoice/settle', requireApiKey, requireDb, async (req, res) => {
+app.post('/api/invoice/settle', adminLimiter, requireAdminKey, requireDb, async (req, res) => {
   try {
     const { invoiceId, txHash } = req.body || {};
     if (typeof invoiceId !== 'string' || !/^INV-\d{4}-\d{4,}$/.test(invoiceId)) {
@@ -1169,11 +1246,11 @@ app.post('/api/invoice/settle', requireApiKey, requireDb, async (req, res) => {
         });
       });
     } catch (err) {
-      await db.collection('verified_txs').doc(hash).delete().catch(() => {});
+      await db.collection('verified_txs').doc(hash).delete().catch(() => {}); // release the claim
       throw err;
     }
 
-    await logAuditEvent('INVOICE_SETTLED', 'API_USER', invoiceId, { txHash: hash, received: received.toString() }, { required: true });
+    await logAuditEvent('INVOICE_SETTLED', 'ADMIN', invoiceId, { txHash: hash, received: received.toString() }, { required: true });
     return res.json({ success: true, invoiceId, status: 'SETTLED', txHash: hash });
   } catch (err) {
     if (err.expose) return res.status(err.status).json({ error: err.message });
@@ -1182,8 +1259,114 @@ app.post('/api/invoice/settle', requireApiKey, requireDb, async (req, res) => {
   }
 });
 
-// 5. Formula-Injection-Safe CSV Export Endpoint
-app.get('/api/treasury/export/csv', requireApiKey, requireDb, async (req, res) => {
+// 4.7 Admin-Only 70/30 Split Execution
+// State machine:  SETTLED -> SPLIT_PENDING -> SPLIT_EXECUTED
+//  - Only SETTLED invoices can be split; the move to SPLIT_PENDING is one Firestore transaction,
+//    so a double click or two workers cannot both run it.
+//  - A failure BEFORE anything is broadcast puts the invoice back to SETTLED.
+//  - Once a send was attempted the invoice stays SPLIT_PENDING for manual review and is never
+//    retried automatically (an RPC timeout can hide a transaction that did broadcast).
+//  - Default mode is LEDGER_ONLY (records the split, moves no funds).
+//    SPLIT_ONCHAIN=1 sends the 30% RWA share in USDC from the operational wallet to
+//    RWA_RESERVE_ADDRESS; it requires the operational wallet to be the invoice's receiving address.
+app.post('/api/invoice/execute-split', adminLimiter, requireAdminKey, requireDb, async (req, res) => {
+  let invoiceId = '';
+  let claimed = false;
+  let attempted = false;
+  try {
+    invoiceId = req.body?.invoiceId;
+    if (typeof invoiceId !== 'string' || !/^INV-\d{4}-\d{4,}$/.test(invoiceId)) {
+      return res.status(400).json({ error: 'Invalid invoiceId' });
+    }
+    const invRef = db.collection('invoices').doc(invoiceId);
+
+    const inv = await db.runTransaction(async (t) => {
+      const snap = await t.get(invRef);
+      if (!snap.exists) throw httpError(404, 'Invoice not found');
+      const d = snap.data();
+      if (String(d.status).toUpperCase() !== 'SETTLED') throw httpError(409, 'invoice_not_settled');
+      t.update(invRef, { status: 'SPLIT_PENDING', splitStartedAt: admin.firestore.FieldValue.serverTimestamp() });
+      return d;
+    });
+    claimed = true;
+
+    const rwaCents = inv.split?.rwaCents ?? Math.round((inv.splitPreview?.realEstateReserve30 || 0) * 100);
+    if (!Number.isSafeInteger(rwaCents) || rwaCents <= 0) throw httpError(400, 'invalid_split_data');
+
+    // ---- Ledger-only mode ----
+    if (!SPLIT_ONCHAIN) {
+      await invRef.update({
+        status: 'SPLIT_EXECUTED',
+        splitMode: 'LEDGER_ONLY',
+        splitExecutedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      claimed = false;
+      await logAuditEvent('SPLIT_EXECUTED', 'ADMIN', invoiceId, { mode: 'LEDGER_ONLY', rwaCents }, { required: true });
+      return res.json({ success: true, invoiceId, mode: 'LEDGER_ONLY', status: 'SPLIT_EXECUTED' });
+    }
+
+    // ---- On-chain mode ----
+    if (!operationalWallet) throw httpError(503, 'Signer unavailable');
+    if (!ADDRESS_RE.test(RWA_RESERVE_ADDRESS)) throw httpError(503, 'RWA_RESERVE_ADDRESS not configured');
+    const payTo = String(inv.receivingAddress || RECEIVING_ADDRESS).toLowerCase();
+    if (operationalWallet.address.toLowerCase() !== payTo) throw httpError(409, 'signer_is_not_receiving_wallet');
+    if (rwaCents / 100 > SPLIT_MAX_USDC) throw httpError(400, 'SPLIT_OUT_OF_POLICY');
+
+    const units = BigInt(rwaCents) * USDC_UNITS_PER_CENT;
+    const usdc = new ethers.Contract(TOKENS.USDC.address, ERC20_ABI, operationalWallet);
+
+    const txHash = await withWalletLock(async ({ assertOwner }) => {
+      const [eth, bal] = await Promise.all([
+        operationalWallet.provider.getBalance(operationalWallet.address),
+        usdc.balanceOf(operationalWallet.address)
+      ]);
+      if (eth < 500000000000000n) throw httpError(400, 'ABORTED_LOW_GAS');
+      if (bal < units) throw httpError(400, 'INSUFFICIENT_USDC');
+      await assertOwner();
+      attempted = true; // from here on, never auto-revert
+      const tx = await usdc.transfer(RWA_RESERVE_ADDRESS, units);
+      await invRef.update({ splitTxHash: tx.hash }).catch((e) => console.error('[split] could not record tx hash:', tx.hash, e.message));
+      return tx.hash;
+    });
+
+    let receipt = null;
+    try { receipt = await provider.waitForTransaction(txHash, 1, 60000); } catch { /* handled below */ }
+
+    if (receipt && Number(receipt.status) === 1) {
+      await invRef.update({
+        status: 'SPLIT_EXECUTED',
+        splitMode: 'ONCHAIN',
+        splitTxHash: txHash,
+        splitExecutedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      await logAuditEvent('SPLIT_EXECUTED', 'ADMIN', invoiceId, { mode: 'ONCHAIN', rwaCents, txHash }, { required: true });
+      return res.json({ success: true, invoiceId, mode: 'ONCHAIN', status: 'SPLIT_EXECUTED', txHash });
+    }
+
+    sendTelegramAlert('⚠️ Split for ' + invoiceId + ' needs manual review. Tx: ' + txHash);
+    return res.status(202).json({
+      success: false,
+      invoiceId,
+      txHash,
+      message: 'Split transaction submitted but not confirmed. Invoice stays SPLIT_PENDING; check BaseScan.'
+    });
+  } catch (err) {
+    if (claimed && !attempted) {
+      await db.collection('invoices').doc(invoiceId).update({ status: 'SETTLED' }).catch(() => {});
+    }
+    if (attempted) sendTelegramAlert('⚠️ Split error after send attempt for ' + invoiceId + '. Manual review needed.');
+    if (err.name === 'LockTimeoutError') {
+      res.set('Retry-After', '5');
+      return res.status(503).json({ error: 'Busy, retry shortly' });
+    }
+    if (err.expose) return res.status(err.status).json({ error: err.message });
+    console.error('[invoice-split] error:', err.message);
+    return res.status(500).json({ error: 'Split failed' });
+  }
+});
+
+// 5. Formula-Injection-Safe CSV Export Endpoint (admin)
+app.get('/api/treasury/export/csv', adminLimiter, requireAdminKey, requireDb, async (req, res) => {
   try {
     const snapshot = await db.collection('invoices').orderBy('createdAt', 'desc').get();
     const sanitizeCSV = (field) => {
@@ -1192,8 +1375,8 @@ app.get('/api/treasury/export/csv', requireApiKey, requireDb, async (req, res) =
       return `"${str}"`;
     };
 
-    let csvLines = ["Invoice ID,Client Name,Description,Amount USDC,70% Op (USDC),30% RWA (USDC),Status"];
-    snapshot.forEach(doc => {
+    const csvLines = ['Invoice ID,Client Name,Description,Amount USDC,70% Op (USDC),30% RWA (USDC),Status'];
+    snapshot.forEach((doc) => {
       const inv = doc.data();
       csvLines.push([
         sanitizeCSV(inv.invoiceId),
@@ -1203,29 +1386,29 @@ app.get('/api/treasury/export/csv', requireApiKey, requireDb, async (req, res) =
         ((inv.split?.opCents || (inv.splitPreview?.operationalSpend70 * 100) || 0) / 100).toFixed(2),
         ((inv.split?.rwaCents || (inv.splitPreview?.realEstateReserve30 * 100) || 0) / 100).toFixed(2),
         sanitizeCSV(inv.status)
-      ].join(","));
+      ].join(','));
     });
 
-    res.writeHead(200, {
-      "Content-Type": "text/csv",
-      "Content-Disposition": `attachment; filename="treasury-ledger-${Date.now()}.csv"`
+    res.set({
+      'Content-Type': 'text/csv',
+      'Content-Disposition': `attachment; filename="treasury-ledger-${Date.now()}.csv"`
     });
-    return res.end(csvLines.join("\n"));
+    return res.send(csvLines.join('\n'));
   } catch (err) {
     console.error('[treasury-csv] error:', err.message);
     return res.status(500).json({ error: 'Internal Server Error' });
   }
 });
 
-// 6. Treasury Summary Aggregator
-app.get('/api/treasury/summary', requireApiKey, requireDb, async (req, res) => {
+// 6. Treasury Summary Aggregator (admin)
+app.get('/api/treasury/summary', adminLimiter, requireAdminKey, requireDb, async (req, res) => {
   try {
     const snapshot = await db.collection('invoices').get();
     let totalVolumeCents = 0;
     let totalOpCents = 0;
     let totalRwaCents = 0;
 
-    snapshot.forEach(doc => {
+    snapshot.forEach((doc) => {
       const inv = doc.data();
       if (inv.status !== 'void') {
         totalVolumeCents += inv.amountCents || Math.round((inv.amountDue || 0) * 100);
@@ -1247,9 +1430,7 @@ app.get('/api/treasury/summary', requireApiKey, requireDb, async (req, res) => {
   }
 });
 
-// 7. Locked On-Chain Fulfillment Route
-const FULFILL_MAX_ETH = Number(process.env.FULFILL_MAX_ETH || 0.01);
-
+// 7. Locked On-Chain Fulfillment Route (machine route: MCP key)
 app.post('/api/fulfill-mint', requireApiKey, requireDb, async (req, res) => {
   try {
     const { recipientAddress, amountInEther, sessionId: customSessionId } = req.body || {};
@@ -1290,6 +1471,7 @@ app.post('/api/fulfill-mint', requireApiKey, requireDb, async (req, res) => {
 
 // ---------------------------------------------------------------------------
 // Client Invoice & Receipt View
+// ---------------------------------------------------------------------------
 app.get('/invoice', (_req, res) => {
   res.set({ 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' });
   res.sendFile(path.join(__dirname, 'public', 'client-invoice.html'));
