@@ -18,6 +18,7 @@ allowBuilds:
   lmdb: false
   msgpackr-extract: false
   protobufjs: false
+  puppeteer: false
   re2: false
   secp256k1: false
   sharp: false

@@ -1,14 +1,18 @@
-// server.js — hardened rewrite (ESM)
+// server.mjs — hardened, fully merged version (ESM)
 //
-// New packages:   npm i @farcaster/miniapp-node @farcaster/quick-auth
-// Required env:   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, MCP_API_KEY, NEYNAR_API_KEY (Farcaster webhook verify)
-// Optional env:   SWAP_ENABLED=1 (live swaps; default is simulate-only), SWAP_KILL_SWITCH=1, FRONTEND_URL,
-//                 QUICK_AUTH_DOMAIN, VERIFY_TX_ALLOWED_TARGETS (comma list), VERIFY_TX_MIN_CONFIRMATIONS,
-//                 TAP_COOLDOWN_MS, TAP_DAILY_CAP, ALLOWED_ORIGINS, ONEINCH_API_KEY, EVM_PRIVATE_KEY, OPERATIONAL_PRIVATE_KEY, BASE_RPC_URL
+// Packages:  express cors helmet express-rate-limit stripe ethers firebase-admin dotenv
+//            @farcaster/miniapp-node @farcaster/quick-auth
+// Required env:  STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (live) and/or STRIPE_WEBHOOK_SECRET_TEST (test),
+//                MCP_API_KEY, NEYNAR_API_KEY (Farcaster webhook verification)
+// Optional env:  SWAP_ENABLED=1 (live swaps; default simulate-only), SWAP_KILL_SWITCH=1, STRIPE_AUTO_CAST=1,
+//                FRONTEND_URL, QUICK_AUTH_DOMAIN, VERIFY_TX_ALLOWED_TARGETS, VERIFY_TX_MIN_CONFIRMATIONS,
+//                TAP_COOLDOWN_MS, TAP_DAILY_CAP, ALLOWED_ORIGINS, ONEINCH_API_KEY, OPERATIONAL_PRIVATE_KEY
+//                (or EVM_PRIVATE_KEY), BASE_RPC_URL, ALCHEMY_BASE_URL, PORT
 
 import 'dotenv/config'; // must stay first: later modules may read env at import time
 import express from 'express';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import Stripe from 'stripe';
 import cors from 'cors';
@@ -22,6 +26,7 @@ import mcpRouter from './mcpRouter.js';
 import farcasterBridgeRouter from './farcasterBridgeRoute.js';
 import { globalLimiter, strictLimiter } from './middleware/rateLimiter.js';
 import { createNotificationsRouter } from './notifications.js';
+import { createLock } from './firestoreLock.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -32,39 +37,53 @@ const __dirname = path.dirname(__filename);
 const httpError = (status, message) => Object.assign(new Error(message), { status, expose: true });
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const TXHASH_RE = /^0x[a-fA-F0-9]{64}$/;
+const dayKey = () => new Date().toISOString().slice(0, 10);
 
-// ethers v5 / v6 compatibility
+// ethers v6 helpers (v5 fallbacks kept for pure functions)
 const verifyMessage = ethers.verifyMessage || ethers.utils?.verifyMessage;
 const isAddress = ethers.isAddress || ethers.utils?.isAddress;
 const toUtf8Bytes = ethers.toUtf8Bytes || ethers.utils?.toUtf8Bytes;
 const hexlify = ethers.hexlify || ethers.utils?.hexlify;
 const parseUnits = ethers.parseUnits || ethers.utils?.parseUnits;
 const formatUnits = ethers.formatUnits || ethers.utils?.formatUnits;
-const JsonRpcProvider = ethers.JsonRpcProvider || ethers.providers?.JsonRpcProvider;
-const Wallet = ethers.Wallet || ethers.providers?.Wallet;
 
 // Constant-time Bearer-token check against MCP_API_KEY. Fails closed when no key is configured.
 function requireApiKey(req, res, next) {
-  const key = process.env.MCP_API_KEY || '';
+  const devBypass =
+    process.env.NODE_ENV !== "production" &&
+    process.env.ALLOW_LOCAL_BYPASS === "1";
+  if (devBypass) return next();
+
+  const key = (process.env.MCP_API_KEY || "").trim();
   if (!key) {
-    console.error('[auth] MCP_API_KEY is not set; refusing protected request.');
-    return res.status(503).json({ error: 'Endpoint not configured' });
+    return res.status(503).json({ error: "Endpoint not configured (Missing MCP_API_KEY)" });
   }
-  const header = req.get('authorization') || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  const a = crypto.createHash('sha256').update(token).digest();
-  const b = crypto.createHash('sha256').update(key).digest();
-  if (!crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: 'Unauthorized' });
-  return next();
+
+  const header = req.get("authorization") || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  
+  if (!token) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+
+  try {
+    const a = crypto.createHash("sha256").update(token).digest();
+    const b = crypto.createHash("sha256").update(key).digest();
+    
+    if (crypto.timingSafeEqual(a, b)) {
+      return next();
+    }
+  } catch (err) {}
+
+  return res.status(401).json({ error: "Unauthorized" });
 }
 
-// Serialize all hot-wallet sends so nonces never collide.
-let walletLock = Promise.resolve();
-function withWalletLock(fn) {
-  const run = walletLock.then(fn);
-  walletLock = run.catch(() => {});
-  return run;
-}
+// ---------------------------------------------------------------------------
+// Treasury Constants & Base L2 Verifications
+// ---------------------------------------------------------------------------
+const RECEIVING_ADDRESS = process.env.RECEIVING_ADDRESS || '0x370495330547A1DdA7AbaB280fc0d858Cda65E54';
+const USDC_UNITS_PER_CENT = 10000n; // USDC has 6 decimals: 1 cent = 10,000 units
+const TRANSFER_TOPIC = ethers.id('Transfer(address,address,uint256)');
 
 // ---------------------------------------------------------------------------
 // Firebase Admin / Firestore
@@ -94,6 +113,45 @@ async function claimDoc(collection, id) {
   } catch (err) {
     if (err.code === 6 || /already exists/i.test(err.message || '')) return false;
     throw err;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Distributed hot-wallet lock (shared by all PM2 workers).
+// ---------------------------------------------------------------------------
+const walletLockImpl = db ? createLock(db) : null;
+function withWalletLock(fn, opts = {}) {
+  if (!walletLockImpl) return Promise.reject(new Error('Wallet lock unavailable (Firestore not initialized)'));
+  return walletLockImpl('hot-wallet', fn, { ttlMs: 60000, acquireTimeoutMs: 30000, ...opts });
+}
+
+// ---------------------------------------------------------------------------
+// Treasury math and audit helpers (integer cents)
+// ---------------------------------------------------------------------------
+function calculateSplitCents(totalCents) {
+  if (!Number.isSafeInteger(totalCents) || totalCents <= 0 || totalCents > Number.MAX_SAFE_INTEGER / 30) {
+    throw new Error('totalCents must be a positive safe integer');
+  }
+  const rwaCents = Math.floor((totalCents * 30) / 100);
+  const opCents = totalCents - rwaCents;
+  return { opCents, rwaCents };
+}
+
+async function logAuditEvent(action, performedBy, targetId, details = {}, { required = false } = {}) {
+  try {
+    if (!db) throw new Error('Storage unavailable');
+    await db.collection('audit_logs').add({
+      action,
+      performedBy,
+      targetId,
+      details,
+      timestamp: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return true;
+  } catch (err) {
+    console.error('[audit] write failed:', err.message);
+    if (required) throw err;
+    return false;
   }
 }
 
@@ -138,54 +196,74 @@ async function sendGaServerEvent(eventName, eventParams = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// App Express Initialization, Base L2 RPC Provider & Signer
+// Telegram Alert Helper
+// ---------------------------------------------------------------------------
+async function sendTelegramAlert(message) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) return; // Non-blocking skip if not configured
+
+  try {
+    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: `🏛️ *RCS TREASURY ALERT*\n\n${message}`,
+        parse_mode: 'Markdown'
+      }),
+      signal: AbortSignal.timeout(5000)
+    });
+  } catch (err) {
+    console.error('[telegram] notification dispatch failed:', err.message);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// App, RPC providers, signer
 // ---------------------------------------------------------------------------
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-// 1. Resilient Base L2 RPC Provider Chain
-const RPC_ENDPOINTS = [
+const makeRpc = (url) => new ethers.JsonRpcProvider(url, 8453, { staticNetwork: true });
+
+const PRIMARY_RPC = process.env.BASE_RPC_URL || process.env.ALCHEMY_BASE_URL || 'https://mainnet.base.org';
+const signerProvider = makeRpc(PRIMARY_RPC);
+
+const readUrls = [...new Set([
   process.env.BASE_RPC_URL,
   process.env.ALCHEMY_BASE_URL,
   'https://mainnet.base.org',
-  'https://base.publicnode.com'
-].filter(Boolean);
+  'https://base-rpc.publicnode.com'
+].filter(Boolean))];
+const provider = readUrls.length > 1
+  ? new ethers.FallbackProvider(
+      readUrls.map((url, i) => ({ provider: makeRpc(url), priority: i + 1, weight: 1, stallTimeout: 2000 })),
+      8453,
+      { quorum: 1 }
+    )
+  : signerProvider;
 
-const providers = RPC_ENDPOINTS.map((url) => new ethers.JsonRpcProvider(url));
-const provider = new ethers.FallbackProvider([
-  {
-    provider: new ethers.JsonRpcProvider(process.env.BASE_RPC_URL || 'https://mainnet.base.org'),
-    priority: 1,
-    weight: 1,
-    stallTimeout: 2000
-  },
-  {
-    provider: new ethers.JsonRpcProvider('https://rpc.ankr.com/base'),
-    priority: 2,
-    weight: 1,
-    stallTimeout: 2000
-  }
-]);
-
-// 2. Dual Private Key Resolution & Operational Wallet Loading
 let operationalWallet = null;
 const rawPrivateKey = (process.env.OPERATIONAL_PRIVATE_KEY || process.env.EVM_PRIVATE_KEY || '').trim();
-
 if (rawPrivateKey) {
   try {
-    const formattedKey = rawPrivateKey.startsWith('0x') ? rawPrivateKey : `0x${rawPrivateKey}`;
-    operationalWallet = new Wallet(formattedKey, provider);
-    console.log('[signer] Operational wallet loaded on multi-tier RPC chain:', operationalWallet.address);
+    operationalWallet = new ethers.Wallet(rawPrivateKey.startsWith('0x') ? rawPrivateKey : `0x${rawPrivateKey}`, signerProvider);
+    console.log('[signer] Operational wallet loaded:', operationalWallet.address);
   } catch (err) {
     console.warn('[signer] Failed to initialize operational wallet:', err.message);
   }
 } else {
-  console.warn('[signer] Neither OPERATIONAL_PRIVATE_KEY nor EVM_PRIVATE_KEY set: on-chain execution disabled.');
+  console.warn('[signer] No OPERATIONAL_PRIVATE_KEY / EVM_PRIVATE_KEY set: on-chain execution disabled.');
+}
+
+for (const name of ['STRIPE_SECRET_KEY', 'MCP_API_KEY', 'NEYNAR_API_KEY']) {
+  if (!process.env[name]) console.warn(`[config] ${name} is not set.`);
 }
 
 // ---------------------------------------------------------------------------
-// Security Headers & CORS Configuration
+// Security headers + CORS
 // ---------------------------------------------------------------------------
 const defaultOrigins = [
   'http://localhost:3000',
@@ -197,30 +275,19 @@ const defaultOrigins = [
   'https://web3-social-connect.onrender.com',
   'https://warpcast.com'
 ];
-
-const customOrigins = (process.env.ALLOWED_ORIGINS || '')
-  .split(',')
-  .map((s) => s.trim())
-  .filter(Boolean);
-
+const customOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
 const allowedOrigins = [...new Set([...defaultOrigins, ...customOrigins])];
 
 app.use(helmet({ contentSecurityPolicy: false }));
-
-app.use(
-  cors({
-    origin(origin, callback) {
-      // Allow requests with no origin (e.g., cURL, mobile apps, same-origin server calls)
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      return callback(httpError(403, 'Origin not allowed'));
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
-  })
-);
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(httpError(403, 'Origin not allowed'));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+}));
 
 // ---------------------------------------------------------------------------
 // Rate limiters
@@ -240,13 +307,17 @@ const proxyLimiter = rateLimit({ windowMs: 60 * 1000, max: 30, standardHeaders: 
 // ---------------------------------------------------------------------------
 // Stripe
 // ---------------------------------------------------------------------------
-let rawStripeKey = (process.env.STRIPE_SECRET_KEY || '').trim();
+const rawStripeKey = (process.env.STRIPE_SECRET_KEY || '').trim();
 let cleanStripeKey = rawStripeKey.replace(/[^a-zA-Z0-9_]/g, '');
-if (cleanStripeKey.length > 110 && cleanStripeKey.includes('hub')) {
-  cleanStripeKey = cleanStripeKey.split('hub')[0];
-}
+if (cleanStripeKey.length > 110 && cleanStripeKey.includes('hub')) cleanStripeKey = cleanStripeKey.split('hub')[0];
 if (cleanStripeKey !== rawStripeKey) console.warn('[stripe] STRIPE_SECRET_KEY was altered by the sanitizer; fix the env value.');
 const stripe = cleanStripeKey ? new Stripe(cleanStripeKey) : null;
+
+const STRIPE_LIVE = /^(sk|rk)_live_/.test(cleanStripeKey);
+const STRIPE_WEBHOOK_SECRET = STRIPE_LIVE
+  ? process.env.STRIPE_WEBHOOK_SECRET
+  : (process.env.STRIPE_WEBHOOK_SECRET_TEST || process.env.STRIPE_WEBHOOK_SECRET);
+console.log(`[stripe] mode: ${STRIPE_LIVE ? 'LIVE' : 'test'}`);
 
 const PRICE_MAP = {
   sentinel: process.env.STRIPE_SENTINEL_INIT_PRICE_ID || 'price_1TT4jiA8WGEzwz9iRpybcGTq',
@@ -256,56 +327,50 @@ const PRICE_MAP = {
   fleet: process.env.STRIPE_FLEET_NODE_PRICE_ID || 'price_1TT4vNA8WGEzwz9iFalhZDk6',
   'fleet-node': process.env.STRIPE_FLEET_NODE_PRICE_ID || 'price_1TT4vNA8WGEzwz9iFalhZDk6'
 };
-
 const CUSTOM_PRODUCTS = {
   75: { name: 'Sovereign Minting Pass (75c Micro-Fee)', sku: 'MICRO_FEE_75C' },
   7500: { name: 'Sovereign RWA Gold (1g)', sku: 'RWA_GOLD_1G' }
 };
 const FRONTEND_URL = process.env.FRONTEND_URL || 'https://web3-social-connect.web.app';
 
-// ---------------------------------------------------------------------------
-// WEBHOOKS (Registered before standard JSON body parsers)
-// ---------------------------------------------------------------------------
+async function postPurchaseCast({ sku, isGold }) {
+  const text = isGold
+    ? 'Gold purchase fulfilled on Base L2 via @geminidapp.'
+    : `Payment fulfilled on Base L2 via @geminidapp. SKU: ${sku}`;
+  const headers = { 'Content-Type': 'application/json' };
+  if (process.env.MCP_API_KEY) headers.Authorization = `Bearer ${process.env.MCP_API_KEY}`;
+  const r = await fetch(`http://127.0.0.1:${process.env.PORT || 3000}/api/farcaster/cast`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ text, embedUrl: FRONTEND_URL }),
+    signal: AbortSignal.timeout(5000)
+  });
+  if (!r.ok) throw new Error(`cast endpoint responded ${r.status}`);
+}
 
-// 1. Stripe Webhook Handler (Dual-Mode Verification & Payment-to-Social Trigger)
+// ---------------------------------------------------------------------------
+// WEBHOOKS
+// ---------------------------------------------------------------------------
 app.post(
   ['/api/stripe-webhook', '/api/stripe/webhook', '/webhook/stripe'],
   webhookLimiter,
   express.raw({ type: 'application/json', limit: '1mb' }),
   async (req, res) => {
-    if (!stripe) {
-      console.error('[stripe] Webhook received but Stripe client is uninitialized.');
-      return res.status(500).json({ error: 'Stripe integration disabled' });
+    if (!stripe || !STRIPE_WEBHOOK_SECRET) {
+      console.error('[stripe] webhook not configured (key or webhook secret missing).');
+      return res.status(500).json({ error: 'Webhook not configured' });
     }
-
     const sig = req.headers['stripe-signature'];
     if (!sig) return res.status(400).json({ error: 'Missing signature' });
 
-    // Determine active secret based on STRIPE_MODE or fallback to available secrets
-    const stripeMode = process.env.STRIPE_MODE || 'test';
-    const activeSecret = stripeMode === 'live' 
-      ? process.env.STRIPE_WEBHOOK_SECRET 
-      : process.env.STRIPE_WEBHOOK_SECRET_TEST;
-
-    const secrets = [
-      activeSecret,
-      process.env.STRIPE_WEBHOOK_SECRET,
-      process.env.STRIPE_WEBHOOK_SECRET_TEST
-    ].filter(Boolean);
-
-    let event = null;
-    for (const secret of secrets) {
-      try {
-        event = stripe.webhooks.constructEvent(req.body, sig, secret);
-        break; // Successfully verified signature
-      } catch (err) {
-        // Try next candidate secret
-      }
+    let event;
+    try {
+      event = stripe.webhooks.constructEvent(req.body, sig, STRIPE_WEBHOOK_SECRET);
+    } catch {
+      return res.status(400).json({ error: 'Invalid signature' });
     }
 
-    if (!event) {
-      return res.status(400).json({ error: 'Invalid webhook signature' });
-    }
+    if (Boolean(event.livemode) !== STRIPE_LIVE) return res.json({ received: true, ignored: 'mode_mismatch' });
 
     const fulfillable = ['checkout.session.completed', 'checkout.session.async_payment_succeeded'];
     if (!fulfillable.includes(event.type)) return res.json({ received: true });
@@ -315,136 +380,102 @@ app.post(
     if (!db) return res.status(503).json({ error: 'Storage unavailable' });
 
     try {
-      const firstTime = await claimDoc('stripe_events', event.id);
-      if (!firstTime) return res.json({ received: true, duplicate: true });
+      if (!(await claimDoc('stripe_events', event.id))) return res.json({ received: true, duplicate: true });
     } catch (err) {
-      console.error('[stripe] Idempotency claim failed:', err.message);
+      console.error('[stripe] idempotency claim failed:', err.message);
       return res.status(500).json({ error: 'Temporary failure' });
     }
 
     const recipient = session.metadata?.walletAddress;
     const sku = String(session.metadata?.sku || 'STANDARD_NODE').slice(0, 64);
 
-    // On-Chain Base L2 Settlement & Record Keeping
-    if (recipient && ethers.isAddress(recipient) && operationalWallet) {
+    if (recipient && isAddress(recipient) && operationalWallet) {
+      let txHash;
       try {
-        const txHash = await withWalletLock(async () => {
+        txHash = await withWalletLock(async ({ assertOwner }) => {
+          await assertOwner();
           const tx = await operationalWallet.sendTransaction({
             to: recipient,
             value: 0n,
-            data: ethers.hexlify(ethers.toUtf8Bytes(`RCS_FULFILLED:${sku}:${session.id}`))
+            data: hexlify(toUtf8Bytes(`RCS_FULFILLED:${sku}:${session.id}`))
           });
           return tx.hash;
         });
-
-        await db.collection('stripe_events').doc(event.id).set({ status: 'fulfilled', txHash }, { merge: true });
-        console.log('[stripe] On-chain fulfillment recorded:', txHash);
-
-        // ---------------------------------------------------------------------------
-        // Payment-to-Social Trigger (Auto Broadcast to Farcaster)
-        // ---------------------------------------------------------------------------
-        try {
-          const isGold = sku.includes('GOLD') || session.amount_total === 7500;
-          const formattedRecipient = recipient && recipient !== 'none'
-            ? `${recipient.slice(0, 6)}...${recipient.slice(-4)}`
-            : 'Verified Buyer';
-
-          const castMessage = isGold
-            ? `🏆 Real-World Gold Purchase Verified!\n1g Gold Bullion ($75) issued on Base L2 via @geminidapp.\nRecipient: ${formattedRecipient}`
-            : `⚡ Sovereign Node Payment Verified!\nSKU: ${sku} fulfilled on Base L2 via @geminidapp.`;
-
-          const baseUrl = process.env.BACKEND_URL || `${req.protocol}://${req.get('host')}`;
-          await fetch(`${baseUrl}/api/farcaster/cast`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              text: castMessage,
-              embedUrl: process.env.FRONTEND_URL || 'https://web3-social-connect.web.app'
-            })
-          });
-          console.log('[stripe-to-farcaster] Payment social cast broadcast triggered successfully.');
-        } catch (socialErr) {
-          console.error('[stripe-to-farcaster] Broadcast error:', socialErr.message);
-        }
-
       } catch (err) {
-        console.error('[stripe] Fulfillment failed:', err.message);
+        console.error('[stripe] fulfillment failed:', err.message);
         await db.collection('stripe_events').doc(event.id).delete().catch(() => {});
         return res.status(500).json({ error: 'Fulfillment failed' });
+      }
+
+      try {
+        await db.collection('stripe_events').doc(event.id).set({ status: 'fulfilled', txHash }, { merge: true });
+      } catch (err) {
+        console.error('[stripe] could not record fulfillment status (tx already sent):', txHash, err.message);
+      }
+      console.log('[stripe] on-chain fulfillment recorded:', txHash);
+
+      if (process.env.STRIPE_AUTO_CAST === '1') {
+        const isGold = sku.includes('GOLD') || session.amount_total === 7500;
+        postPurchaseCast({ sku, isGold }).catch((err) => console.error('[stripe-cast] failed:', err.message));
       }
     }
     return res.json({ received: true });
   }
 );
 
-// 2. Farcaster Mini App Webhook Handler
 app.post(
   ['/api/farcaster/webhook', '/webhook/farcaster'],
   webhookLimiter,
   express.raw({ type: () => true, limit: '100kb' }),
   async (req, res) => {
-    let data = null;
-    const rawBody = req.body.toString('utf-8');
-
-    // 1. Production Flow: Attempt Official Farcaster MiniApp JFS Verification
-    if (parseWebhookEvent && verifyAppKeyWithNeynar) {
-      try {
-        const json = JSON.parse(rawBody);
-        data = await parseWebhookEvent(json, verifyAppKeyWithNeynar);
-      } catch (err) {
-        // Fall through to developer / HMAC verification if JFS parse fails
-      }
+    if (!parseWebhookEvent || !verifyAppKeyWithNeynar) {
+      return res.status(503).json({ error: 'Webhook verification unavailable' });
     }
+    if (!db) return res.status(503).json({ error: 'Storage unavailable' });
 
-    // 2. Local / Developer Flow: Check Neynar HMAC Signature or Non-Production Local Override
-    if (!data) {
-      const hmacSecret = process.env.NEYNAR_WEBHOOK_SECRET || process.env.NEYNAR_API_KEY;
-      const signature = req.headers['x-neynar-signature'];
-
-      if (signature && hmacSecret) {
-        const expectedSig = crypto
-          .createHmac('sha512', hmacSecret)
-          .update(rawBody)
-          .digest('hex');
-
-        if (signature.length === expectedSig.length && crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSig))) {
-          data = JSON.parse(rawBody);
-        }
-      } else if (process.env.NODE_ENV !== 'production' && req.headers['x-test-bypass'] === 'true') {
-        data = JSON.parse(rawBody);
-      }
-    }
-
-    // 3. Reject if neither verification mechanism succeeded
-    if (!data) {
+    let data;
+    try {
+      const json = JSON.parse(req.body.toString('utf8'));
+      data = await parseWebhookEvent(json, verifyAppKeyWithNeynar);
+    } catch {
       return res.status(401).json({ error: 'Invalid webhook signature' });
     }
 
-    // 4. Process Verified Webhook Payload
     try {
-      const fid = Number(data.fid || data.data?.fid);
-      const eventType = data.event || data.type || 'unknown';
+      const fid = Number(data.fid);
+      const appFid = data.appFid ?? null;
+      const ev = data.event || {};
+      if (!Number.isInteger(fid) || fid <= 0) return res.status(400).json({ error: 'Invalid fid' });
 
-      console.log(`[farcaster] Webhook verified & processed: ${eventType} for FID ${fid}`);
+      const added = ['frame_added', 'miniapp_added', 'notifications_enabled'];
+      const removed = ['frame_removed', 'miniapp_removed', 'notifications_disabled'];
 
-      await sendGaServerEvent('farcaster_webhook_event', { event: eventType, fid });
+      if (added.includes(ev.event)) {
+        const nd = ev.notificationDetails;
+        if (nd?.token && typeof nd.url === 'string' && nd.url.startsWith('https://')) {
+          await db.collection('farcaster_tokens').doc(String(fid)).set(
+            { token: nd.token, url: nd.url, appFid, updatedAt: new Date().toISOString() },
+            { merge: true }
+          );
+        }
+      } else if (removed.includes(ev.event)) {
+        await db.collection('farcaster_tokens').doc(String(fid)).delete();
+      }
 
-      return res.json({ success: true, verified: true });
+      await sendGaServerEvent('farcaster_webhook_event', { event: ev.event || 'unknown', fid });
+      return res.json({ success: true });
     } catch (err) {
-      console.error('[farcaster] Webhook handling error:', err.message);
+      console.error('[farcaster] webhook handling error:', err.message);
       return res.status(500).json({ error: 'Webhook handling failed' });
     }
   }
 );
 
 // ---------------------------------------------------------------------------
-// MCP (mounted BEFORE the global JSON parser)
+// MCP & Global Limiters
 // ---------------------------------------------------------------------------
 app.use('/mcp', mcpLimiter, mcpRouter);
 
-// ---------------------------------------------------------------------------
-// Global parsers and limiters
-// ---------------------------------------------------------------------------
 app.use('/api/', globalLimiter);
 app.use('/api/web3/', strictLimiter);
 app.use(express.json({ limit: '100kb' }));
@@ -452,16 +483,7 @@ app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use(express.text({ type: ['application/graphql', 'text/plain'], limit: '100kb' }));
 app.use(farcasterBridgeRouter);
 app.use(express.static(path.join(__dirname, 'public')));
-
-// Mount the Farcaster Notifications router
-app.use(
-  '/api/notify',
-  createNotificationsRouter({
-    getDb: () => db,
-    requireApiKey,
-    frontendUrl: FRONTEND_URL
-  })
-);
+app.use('/api/notify', createNotificationsRouter({ getDb: () => db, requireApiKey, frontendUrl: FRONTEND_URL }));
 
 // ---------------------------------------------------------------------------
 // Token registry
@@ -487,7 +509,7 @@ function resolveToken(input) {
 }
 
 // ---------------------------------------------------------------------------
-// Swap engine
+// Swap engine (1inch v6 on Base)
 // ---------------------------------------------------------------------------
 const ONEINCH_ROUTER_V6 = '0x111111125421cA6dc452d289314280a0f8842A65'.toLowerCase();
 const SWAP_LIMITS = {
@@ -496,8 +518,6 @@ const SWAP_LIMITS = {
   USDC: { perSwap: 150, daily: 500 }
 };
 const SWAP_ROUTES = ['/api/1inch/execute-swap', '/api/1inch/settle', '/api/mcp/settlement', '/api/mcp/trade-to-stable'];
-
-const dayKey = () => new Date().toISOString().slice(0, 10);
 
 async function reserveDailyVolume(symbol, amount, cap) {
   const ref = db.collection('swap_limits').doc(`swap_${dayKey()}`);
@@ -518,7 +538,7 @@ async function releaseDailyVolume(symbol, amount) {
   });
 }
 
-async function executeSwapTransaction(from, to, amountUnits) {
+async function executeSwapTransaction(from, to, amountUnits, assertOwner) {
   const apiKey = process.env.ONEINCH_API_KEY || process.env.ONE_INCH_API_KEY;
   if (!apiKey) throw new Error('ONEINCH_API_KEY not configured');
   if (!operationalWallet) throw new Error('Operational wallet not initialized');
@@ -540,6 +560,7 @@ async function executeSwapTransaction(from, to, amountUnits) {
   if (!tx?.data || !tx?.to) throw new Error('Invalid 1inch response');
   if (String(tx.to).toLowerCase() !== ONEINCH_ROUTER_V6) throw new Error('Unexpected router address in quote');
 
+  if (assertOwner) await assertOwner();
   const sent = await operationalWallet.sendTransaction({
     to: tx.to,
     data: tx.data,
@@ -601,13 +622,11 @@ app.post(SWAP_ROUTES, swapLimiter, (req, res, next) => {
     }
     reserved = { symbol: from.symbol, amount: amountNum };
 
-    const txHash = await withWalletLock(async () => {
+    const txHash = await withWalletLock(async ({ assertOwner }) => {
       const balance = await operationalWallet.provider.getBalance(operationalWallet.address);
-      const minGas = 500000000000000n;
-      const low = typeof balance.lt === 'function' ? balance.lt(minGas.toString()) : balance < minGas;
-      if (low) throw httpError(400, 'ABORTED_LOW_GAS');
+      if (balance < 500000000000000n) throw httpError(400, 'ABORTED_LOW_GAS');
       const units = parseUnits(amountStr, from.decimals).toString();
-      return executeSwapTransaction(from, to, units);
+      return executeSwapTransaction(from, to, units, assertOwner);
     });
     reserved = null;
 
@@ -623,6 +642,10 @@ app.post(SWAP_ROUTES, swapLimiter, (req, res, next) => {
   } catch (err) {
     if (reserved) await releaseDailyVolume(reserved.symbol, reserved.amount).catch(() => {});
     console.error('[swap] error:', err.message);
+    if (err.name === 'LockTimeoutError') {
+      res.set('Retry-After', '5');
+      return res.status(503).json({ error: 'Busy, retry shortly' });
+    }
     if (err.expose) return res.status(err.status).json({ error: err.message });
     return res.status(500).json({ error: 'Swap execution failed' });
   }
@@ -665,7 +688,7 @@ app.post('/api/verify-tx', requireDb, async (req, res) => {
     }
     if (Number(receipt.status) !== 1) return res.status(400).json({ verified: false, reason: 'Transaction reverted' });
     if (!receipt.to || !targets.has(String(receipt.to).toLowerCase())) {
-      return res.status(400).json({ error: 'Target mismatch' });
+      return res.status(400).json({ verified: false, reason: 'Target mismatch' });
     }
 
     if (!(await claimDoc('verified_txs', hash))) {
@@ -764,23 +787,6 @@ app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], checko
     const urls = { success_url: `${FRONTEND_URL}/?success=true`, cancel_url: `${FRONTEND_URL}/?canceled=true` };
 
     const key = productKey ? String(productKey).toLowerCase().trim() : '';
-    if (key === "rwa_gold_1g") {
-      const session = await stripe.checkout.sessions.create({
-        payment_method_types: ["card"],
-        line_items: [{
-          price_data: {
-            currency: "usd",
-            product_data: { name: "1g Physical Gold Bullion (XAU) - Sovereign Mint" },
-            unit_amount: 7500
-          },
-          quantity: 1
-        }],
-        mode: "payment",
-        metadata: { walletAddress: wallet, sku: "RWA_GOLD_1G" },
-        ...urls
-      });
-      return res.json({ id: session.id, url: session.url });
-    }
     if (key && PRICE_MAP[key]) {
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
@@ -932,6 +938,363 @@ app.post('/mcp/query', requireApiKey, (req, res) => {
   res.json({ success: true, query: prompt, status: 'received', timestamp: Date.now() });
 });
 
+// =========================================================================
+// CUSTOM TREASURY & SOVEREIGN HUB ROUTES
+// =========================================================================
+
+// 1. Treasury Dashboard UI
+app.get('/treasury', (_req, res) => {
+  const tPath = path.join(__dirname, 'public', 'treasury.html');
+  if (!fs.existsSync(tPath)) return res.status(404).json({ error: 'treasury.html not found' });
+  res.set('X-Robots-Tag', 'noindex');
+  return res.sendFile(tPath);
+});
+
+// 2. Treasury 70/30 Split Utility Endpoint
+app.post('/api/treasury/split', (req, res) => {
+  try {
+    const payload = req.body || {};
+    const amount = Number(payload.amount);
+    const token = payload.token || "USDC";
+
+    if (!amount || isNaN(amount) || amount <= 0) {
+      return res.status(400).json({ error: "Invalid or missing payment amount" });
+    }
+
+    const totalCents = Math.round(amount * 100);
+    const { opCents, rwaCents } = calculateSplitCents(totalCents);
+
+    return res.json({
+      success: true,
+      entity: "RCS DISTRIBUTION AND RETAIL, LLC",
+      token: token,
+      totalAmount: amount,
+      allocations: {
+        operationalSpend: {
+          percentage: "70%",
+          amount: opCents / 100,
+          purpose: "E-commerce fulfillment, server operations & CJ Dropshipping inventory"
+        },
+        realEstateReserve: {
+          percentage: "30%",
+          amount: rwaCents / 100,
+          purpose: "Sovereign treasury accumulation & RWA real estate expansion"
+        }
+      },
+      timestamp: new Date().toISOString()
+    });
+  } catch (err) {
+    return res.status(400).json({ error: "Invalid JSON payload", details: err.message });
+  }
+});
+
+// 3. Create Invoice (Firestore Transaction + Gapless Counter + Idempotency + Integer Cents)
+app.post('/api/invoice/create', requireApiKey, requireDb, async (req, res) => {
+  try {
+    const { clientName, amount, description, idempotencyKey } = req.body || {};
+    const numAmount = Number(amount);
+
+    if (!numAmount || isNaN(numAmount) || numAmount <= 0) {
+      return res.status(400).json({ success: false, error: 'Valid invoice amount is required' });
+    }
+
+    const idempKey = idempotencyKey || crypto.createHash('sha256').update(`${clientName}-${numAmount}-${Date.now()}`).digest('hex');
+    const amountCents = Math.round(numAmount * 100);
+    const { opCents, rwaCents } = calculateSplitCents(amountCents);
+    const receivingAddress = RECEIVING_ADDRESS;
+
+    const result = await db.runTransaction(async (transaction) => {
+      const idempRef = db.collection('idempotency_keys').doc(idempKey);
+      const idempDoc = await transaction.get(idempRef);
+      if (idempDoc.exists) return idempDoc.data().response;
+
+      const counterRef = db.collection('counters').doc('invoices');
+      const counterDoc = await transaction.get(counterRef);
+      let nextSeq = 1;
+      if (counterDoc.exists) {
+        nextSeq = (counterDoc.data().currentSeq || 0) + 1;
+      }
+      transaction.set(counterRef, { currentSeq: nextSeq }, { merge: true });
+
+      const year = new Date().getFullYear();
+      const invoiceId = `INV-${year}-${String(nextSeq).padStart(4, '0')}`;
+      const invoiceRef = db.collection('invoices').doc(invoiceId);
+
+      const invoiceRecord = {
+        invoiceId,
+        clientName: String(clientName || "Anonymous").trim(),
+        description: String(description || "").trim(),
+        currency: "USDC",
+        amountDue: numAmount,
+        amountCents,
+        receivingAddress,
+        status: "pending_payment",
+        publicToken: crypto.randomBytes(16).toString('hex'),
+        splitPreview: {
+          operationalSpend70: opCents / 100,
+          realEstateReserve30: rwaCents / 100
+        },
+        split: { opCents, rwaCents },
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+      };
+
+      transaction.set(invoiceRef, invoiceRecord);
+      const responsePayload = { success: true, ...invoiceRecord };
+      transaction.set(idempRef, { response: responsePayload, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+
+      return responsePayload;
+    });
+
+    await logAuditEvent('INVOICE_CREATED', 'API_USER', result.invoiceId, result, { required: true });
+    sendTelegramAlert(
+      '📄 *New Invoice Created*\n' +
+      '• ID: `' + result.invoiceId + '`\n' +
+      '• Client: *' + result.clientName + '*\n' +
+      '• Amount: *' + result.amountDue + ' USDC*'
+    );
+    return res.json(result);
+  } catch (err) {
+    console.error('[invoice-create] error:', err.message);
+    return res.status(500).json({ success: false, error: 'Invoice creation failed' });
+  }
+});
+
+// 4. List Invoices Ledger Route
+app.get('/api/invoices/list', requireApiKey, requireDb, async (req, res) => {
+  try {
+    const snapshot = await db.collection('invoices').orderBy('createdAt', 'desc').get();
+    const invoices = [];
+    snapshot.forEach(doc => invoices.push(doc.data()));
+    return res.json({ success: true, count: invoices.length, invoices });
+  } catch (err) {
+    console.error('[invoices-list] error:', err.message);
+    return res.status(500).json({ success: false, error: 'Internal Server Error' });
+  }
+});
+
+// 4.5 Public Token-Based Invoice Lookup
+app.get('/api/invoices/public/:token', requireDb, async (req, res) => {
+  try {
+    const token = String(req.params.token || '');
+    if (!/^[a-f0-9]{32}$/.test(token)) return res.status(400).json({ error: 'invalid_token' });
+
+    const snap = await db.collection('invoices').where('publicToken', '==', token).limit(1).get();
+    if (snap.empty) return res.status(404).json({ error: 'not_found' });
+
+    const inv = snap.docs[0].data();
+    const settled = ['SETTLED', 'SPLIT_EXECUTED'].includes(String(inv.status).toUpperCase());
+    const iso = (ts) => (ts && typeof ts.toDate === 'function' ? ts.toDate().toISOString() : undefined);
+
+    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
+    return res.json({
+      invoiceId: inv.invoiceId,
+      clientName: inv.clientName,
+      description: inv.description,
+      amountDue: inv.amountDue,
+      receivingAddress: inv.receivingAddress || RECEIVING_ADDRESS,
+      status: settled ? 'PAID' : 'PENDING_PAYMENT',
+      createdAt: iso(inv.createdAt),
+      paidAt: settled ? iso(inv.paidAt) : undefined,
+      txHash: settled ? inv.txHash : undefined
+    });
+  } catch (err) {
+    console.error('[invoice-public] error:', err.message);
+    return res.status(500).json({ error: 'Lookup failed' });
+  }
+});
+
+// 4.6 Admin-Only On-Chain USDC Settlement Route
+app.post('/api/invoice/settle', requireApiKey, requireDb, async (req, res) => {
+  try {
+    const { invoiceId, txHash } = req.body || {};
+    if (typeof invoiceId !== 'string' || !/^INV-\d{4}-\d{4,}$/.test(invoiceId)) {
+      return res.status(400).json({ error: 'Invalid invoiceId' });
+    }
+    if (typeof txHash !== 'string' || !TXHASH_RE.test(txHash)) {
+      return res.status(400).json({ error: 'Invalid transaction hash' });
+    }
+    const hash = txHash.toLowerCase();
+
+    const invRef = db.collection('invoices').doc(invoiceId);
+    const invSnap = await invRef.get();
+    if (!invSnap.exists) return res.status(404).json({ error: 'Invoice not found' });
+    const inv = invSnap.data();
+    if (String(inv.status).toUpperCase() !== 'PENDING_PAYMENT') {
+      return res.status(409).json({ error: 'invoice_not_pending', status: inv.status });
+    }
+
+    const receipt = await provider.getTransactionReceipt(hash);
+    if (!receipt) return res.status(404).json({ verified: false, message: 'Transaction pending or not found' });
+
+    const latest = await provider.getBlockNumber();
+    const confirmations = latest - Number(receipt.blockNumber) + 1;
+    if (confirmations < MIN_CONFIRMATIONS) {
+      return res.status(202).json({ verified: false, message: 'Awaiting confirmations', confirmations });
+    }
+    if (Number(receipt.status) !== 1) return res.status(400).json({ verified: false, reason: 'Transaction reverted' });
+
+    const payTo = String(inv.receivingAddress || RECEIVING_ADDRESS).toLowerCase();
+    const usdc = TOKENS.USDC.address.toLowerCase();
+    let received = 0n;
+    for (const log of receipt.logs) {
+      if (String(log.address).toLowerCase() !== usdc) continue;
+      if (log.topics.length !== 3 || log.topics[0] !== TRANSFER_TOPIC) continue;
+      const to = ('0x' + log.topics[2].slice(26)).toLowerCase();
+      if (to === payTo) received += BigInt(log.data);
+    }
+    const dueCents = BigInt(inv.amountCents || Math.round((inv.amountDue || 0) * 100));
+    const expected = dueCents * USDC_UNITS_PER_CENT;
+    if (received < expected) {
+      return res.status(400).json({
+        verified: false,
+        reason: 'insufficient_payment',
+        received: received.toString(),
+        expected: expected.toString()
+      });
+    }
+
+    if (!(await claimDoc('verified_txs', hash))) {
+      return res.status(409).json({ verified: false, reason: 'Transaction already used' });
+    }
+
+    try {
+      await db.runTransaction(async (t) => {
+        const cur = await t.get(invRef);
+        if (String(cur.data().status).toUpperCase() !== 'PENDING_PAYMENT') throw httpError(409, 'invoice_not_pending');
+        t.update(invRef, {
+          status: 'SETTLED',
+          txHash: hash,
+          paidCents: Number(received / USDC_UNITS_PER_CENT),
+          paidAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+      });
+    } catch (err) {
+      await db.collection('verified_txs').doc(hash).delete().catch(() => {});
+      throw err;
+    }
+
+    await logAuditEvent('INVOICE_SETTLED', 'API_USER', invoiceId, { txHash: hash, received: received.toString() }, { required: true });
+    return res.json({ success: true, invoiceId, status: 'SETTLED', txHash: hash });
+  } catch (err) {
+    if (err.expose) return res.status(err.status).json({ error: err.message });
+    console.error('[invoice-settle] error:', err.message);
+    return res.status(500).json({ error: 'Settlement failed' });
+  }
+});
+
+// 5. Formula-Injection-Safe CSV Export Endpoint
+app.get('/api/treasury/export/csv', requireApiKey, requireDb, async (req, res) => {
+  try {
+    const snapshot = await db.collection('invoices').orderBy('createdAt', 'desc').get();
+    const sanitizeCSV = (field) => {
+      let str = String(field || '').replace(/"/g, '""');
+      if (/^[=+\-@\t\r]/.test(str)) str = "'" + str;
+      return `"${str}"`;
+    };
+
+    let csvLines = ["Invoice ID,Client Name,Description,Amount USDC,70% Op (USDC),30% RWA (USDC),Status"];
+    snapshot.forEach(doc => {
+      const inv = doc.data();
+      csvLines.push([
+        sanitizeCSV(inv.invoiceId),
+        sanitizeCSV(inv.clientName),
+        sanitizeCSV(inv.description),
+        ((inv.amountCents || (inv.amountDue * 100) || 0) / 100).toFixed(2),
+        ((inv.split?.opCents || (inv.splitPreview?.operationalSpend70 * 100) || 0) / 100).toFixed(2),
+        ((inv.split?.rwaCents || (inv.splitPreview?.realEstateReserve30 * 100) || 0) / 100).toFixed(2),
+        sanitizeCSV(inv.status)
+      ].join(","));
+    });
+
+    res.writeHead(200, {
+      "Content-Type": "text/csv",
+      "Content-Disposition": `attachment; filename="treasury-ledger-${Date.now()}.csv"`
+    });
+    return res.end(csvLines.join("\n"));
+  } catch (err) {
+    console.error('[treasury-csv] error:', err.message);
+    return res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+// 6. Treasury Summary Aggregator
+app.get('/api/treasury/summary', requireApiKey, requireDb, async (req, res) => {
+  try {
+    const snapshot = await db.collection('invoices').get();
+    let totalVolumeCents = 0;
+    let totalOpCents = 0;
+    let totalRwaCents = 0;
+
+    snapshot.forEach(doc => {
+      const inv = doc.data();
+      if (inv.status !== 'void') {
+        totalVolumeCents += inv.amountCents || Math.round((inv.amountDue || 0) * 100);
+        totalOpCents += inv.split?.opCents || Math.round((inv.splitPreview?.operationalSpend70 || 0) * 100);
+        totalRwaCents += inv.split?.rwaCents || Math.round((inv.splitPreview?.realEstateReserve30 || 0) * 100);
+      }
+    });
+
+    return res.json({
+      success: true,
+      count: snapshot.size,
+      totalVolume: (totalVolumeCents / 100).toFixed(2),
+      totalOperational: (totalOpCents / 100).toFixed(2),
+      totalRWA: (totalRwaCents / 100).toFixed(2)
+    });
+  } catch (err) {
+    console.error('[treasury-summary] error:', err.message);
+    return res.status(500).json({ success: false, error: 'Internal Server Error' });
+  }
+});
+
+// 7. Locked On-Chain Fulfillment Route
+const FULFILL_MAX_ETH = Number(process.env.FULFILL_MAX_ETH || 0.01);
+
+app.post('/api/fulfill-mint', requireApiKey, requireDb, async (req, res) => {
+  try {
+    const { recipientAddress, amountInEther, sessionId: customSessionId } = req.body || {};
+    if (!recipientAddress || !isAddress(recipientAddress)) {
+      return res.status(400).json({ error: 'Valid recipientAddress required' });
+    }
+    if (!operationalWallet) return res.status(503).json({ error: 'Signer unavailable' });
+
+    const amountStr = String(amountInEther ?? '0.01');
+    if (!/^\d{1,3}(\.\d{1,18})?$/.test(amountStr) || !(Number(amountStr) > 0) || Number(amountStr) > FULFILL_MAX_ETH) {
+      return res.status(400).json({ error: 'AMOUNT_OUT_OF_POLICY', maxEther: FULFILL_MAX_ETH });
+    }
+
+    const sessionId = customSessionId ? String(customSessionId).slice(0, 100) : crypto.randomUUID();
+
+    const txHash = await withWalletLock(async ({ assertOwner }) => {
+      await assertOwner();
+      const nonce = await operationalWallet.getNonce('pending');
+      const tx = await operationalWallet.sendTransaction({
+        to: recipientAddress,
+        value: parseUnits(amountStr, 18),
+        nonce
+      });
+      return tx.hash;
+    });
+
+    await logAuditEvent('FULFILL_MINT', 'API_USER', sessionId, { recipientAddress, amountStr, txHash }, { required: true });
+    return res.json({ success: true, sessionId, txHash });
+  } catch (err) {
+    if (err.name === 'LockTimeoutError') {
+      res.set('Retry-After', '5');
+      return res.status(503).json({ error: 'Service temporarily unavailable due to lock contention', retryAfterSeconds: 5 });
+    }
+    console.error('[fulfill-mint] error:', err.message);
+    return res.status(500).json({ error: 'Fulfillment failed' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Client Invoice & Receipt View
+app.get('/invoice', (_req, res) => {
+  res.set({ 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' });
+  res.sendFile(path.join(__dirname, 'public', 'client-invoice.html'));
+});
+
 // ---------------------------------------------------------------------------
 // 404 + final error handler (MUST be last)
 // ---------------------------------------------------------------------------
@@ -948,14 +1311,10 @@ app.use((err, _req, res, _next) => {
 
 // Export for functions/index.js
 export default app;
+
 if (process.argv[1] === __filename) {
   const PORT = process.env.PORT || 3000;
   app.listen(PORT, () => {
     console.log(`Sovereign backend active on port ${PORT}`);
   });
 }
-
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Sovereign backend active on port ${PORT}`);
-});

@@ -1,3 +1,16 @@
+import posthog from "posthog-js";
+
+posthog.init(import.meta.env.VITE_PUBLIC_POSTHOG_KEY || "phc_w5JeFXn8pz7Rin8qYJh5xaAs9iyaY3ubHW7zYWhzsyZF", {
+  api_host: import.meta.env.VITE_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com",
+  enable_recording_console_log: false,
+  session_recording: {
+    maskAllInputs: true,
+    maskTextSelector: "*", // Masks all text by default; unmask safe containers if needed
+    recordHeaders: false,
+    recordBody: false,
+  },
+});
+
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';

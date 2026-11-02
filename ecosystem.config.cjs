@@ -1,13 +1,13 @@
 module.exports = {
   apps: [
     {
-      name: "web-server",
+      name: "web3-social-connect",
       script: "./server.mjs",
-      interpreter: "node",
-      node_args: "--env-file=.env",
+      instances: 1,
+      exec_mode: "fork",
       env: {
-        NODE_ENV: "production"
-      }
-    }
-  ]
+        NODE_ENV: "production",
+      },
+    },
+  ],
 };

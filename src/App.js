@@ -1,6 +1,6 @@
 const React = require("react");
 const { useEffect, useState } = React;
-const sdk = require("@farcaster/frame-sdk").default || require("@farcaster/frame-sdk");
+const sdk = require("@farcaster/miniapp-sdk").default || require("@farcaster/miniapp-sdk");
 
 // Base Mainnet Builder Code Suffix (ERC-8021) & Contract Configuration
 const BUILDER_CODE_SUFFIX = "62635f6a6738717a7662760b0080218021802180218021802180218021";
