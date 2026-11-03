@@ -68,7 +68,7 @@ export default function SupplyChainHub() {
       {/* Product 2: Digital Blueprint */}
       <div style={{ padding: "12px", background: "#05070a", borderRadius: "8px", border: "1px solid #1e293b" }}>
         <div style={{ fontSize: "0.9rem", fontWeight: "bold", color: "#fff" }}>Digital Blueprint</div>
-        <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>$15.00 USD</div>
+        <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>$49.00 USD</div>
         <button
           onClick={() => handleCheckout("Digital Blueprint", 1500, "blueprint")}
           disabled={loadingProduct === "blueprint"}
@@ -92,7 +92,7 @@ export default function SupplyChainHub() {
       {/* Product 3: Fleet Node */}
       <div style={{ padding: "12px", background: "#05070a", borderRadius: "8px", border: "1px solid #1e293b" }}>
         <div style={{ fontSize: "0.9rem", fontWeight: "bold", color: "#fff" }}>Fleet Node</div>
-        <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>$50.00 USD</div>
+        <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>$100.00 USD</div>
         <button
           onClick={() => handleCheckout("Fleet Node", 5000, "fleet")}
           disabled={loadingProduct === "fleet"}
