@@ -1,15 +1,20 @@
 import React, { useState } from "react";
 import { Web3Backend } from "../api-client";
 
+const PRODUCTS = [
+  { key: "sentinel",  name: "Sentinel Init",     price: "$25.00 USD",  label: "Purchase Sentinel Init" },
+  { key: "blueprint", name: "Digital Blueprint", price: "$49.00 USD",  label: "Purchase Digital Blueprint" },
+  { key: "fleet",     name: "Fleet Node",        price: "$100.00 USD", label: "Purchase Fleet Node" },
+];
+
 export default function SupplyChainHub() {
   const [loadingProduct, setLoadingProduct] = useState(null);
   const contractAddress = "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A";
 
-  const handleCheckout = async (itemName, amountInCents, productIdentifier) => {
-    setLoadingProduct(productIdentifier);
+  const handleCheckout = async (productKey) => {
+    setLoadingProduct(productKey);
     try {
-      // Use your native backend api-client wrapper for absolute reliability
-      await Web3Backend.createGoldCheckout(itemName, amountInCents);
+      await Web3Backend.createProductCheckout(productKey);
     } catch (err) {
       console.error("Stripe Checkout Error:", err);
       alert(`Stripe Checkout Error: ${err.message}`);
@@ -41,101 +46,33 @@ export default function SupplyChainHub() {
         </p>
       </div>
 
-      {/* Product 1: Sentinel Init */}
-      <div style={{ padding: "12px", background: "#05070a", borderRadius: "8px", border: "1px solid #1e293b" }}>
-        <div style={{ fontSize: "0.9rem", fontWeight: "bold", color: "#fff" }}>Sentinel Init</div>
-        <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>$25.00 USD</div>
-        <button
-          onClick={() => handleCheckout("Sentinel Init", 2500, "sentinel")}
-          disabled={loadingProduct === "sentinel"}
-          style={{
-            width: "100%",
-            padding: "10px",
-            background: "#39ff14",
-            color: "#000",
-            fontWeight: "bold",
-            border: "none",
-            borderRadius: "6px",
-            cursor: loadingProduct === "sentinel" ? "wait" : "pointer",
-            opacity: loadingProduct === "sentinel" ? 0.7 : 1,
-            boxSizing: "border-box"
-          }}
+      {PRODUCTS.map((p) => (
+        <div
+          key={p.key}
+          style={{ padding: "12px", background: "#05070a", borderRadius: "8px", border: "1px solid #1e293b" }}
         >
-          {loadingProduct === "sentinel" ? "Processing Checkout..." : "Purchase Sentinel Init"}
-        </button>
-      </div>
-
-      {/* Product 2: Digital Blueprint */}
-      <div style={{ padding: "12px", background: "#05070a", borderRadius: "8px", border: "1px solid #1e293b" }}>
-        <div style={{ fontSize: "0.9rem", fontWeight: "bold", color: "#fff" }}>Digital Blueprint</div>
-        <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>$49.00 USD</div>
-        <button
-          onClick={() => handleCheckout("Digital Blueprint", 1500, "blueprint")}
-          disabled={loadingProduct === "blueprint"}
-          style={{
-            width: "100%",
-            padding: "10px",
-            background: "#39ff14",
-            color: "#000",
-            fontWeight: "bold",
-            border: "none",
-            borderRadius: "6px",
-            cursor: loadingProduct === "blueprint" ? "wait" : "pointer",
-            opacity: loadingProduct === "blueprint" ? 0.7 : 1,
-            boxSizing: "border-box"
-          }}
-        >
-          {loadingProduct === "blueprint" ? "Processing Checkout..." : "Purchase Digital Blueprint"}
-        </button>
-      </div>
-
-      {/* Product 3: Fleet Node */}
-      <div style={{ padding: "12px", background: "#05070a", borderRadius: "8px", border: "1px solid #1e293b" }}>
-        <div style={{ fontSize: "0.9rem", fontWeight: "bold", color: "#fff" }}>Fleet Node</div>
-        <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>$100.00 USD</div>
-        <button
-          onClick={() => handleCheckout("Fleet Node", 5000, "fleet")}
-          disabled={loadingProduct === "fleet"}
-          style={{
-            width: "100%",
-            padding: "10px",
-            background: "#39ff14",
-            color: "#000",
-            fontWeight: "bold",
-            border: "none",
-            borderRadius: "6px",
-            cursor: loadingProduct === "fleet" ? "wait" : "pointer",
-            opacity: loadingProduct === "fleet" ? 0.7 : 1,
-            boxSizing: "border-box"
-          }}
-        >
-          {loadingProduct === "fleet" ? "Processing Checkout..." : "Purchase Fleet Node"}
-        </button>
-      </div>
-
-      {/* Product 4: Sovereign Gold Bar */}
-      <div style={{ padding: "12px", background: "#05070a", borderRadius: "8px", border: "1px solid #39ff14" }}>
-        <div style={{ fontSize: "0.9rem", fontWeight: "bold", color: "#fff" }}>Sovereign Gold Authenticated Bar (1g)</div>
-        <div style={{ color: "#39ff14", fontSize: "1.05rem", fontWeight: "bold", margin: "4px 0" }}>$75.00 USD</div>
-        <button
-          onClick={() => handleCheckout("Certified Pure Physical Gold Bullion (1 Gram)", 7500, "gold")}
-          disabled={loadingProduct === "gold"}
-          style={{
-            width: "100%",
-            padding: "10px",
-            background: "#00f0ff",
-            color: "#000",
-            fontWeight: "bold",
-            border: "none",
-            borderRadius: "6px",
-            cursor: loadingProduct === "gold" ? "wait" : "pointer",
-            opacity: loadingProduct === "gold" ? 0.7 : 1,
-            boxSizing: "border-box"
-          }}
-        >
-          {loadingProduct === "gold" ? "Redirecting to Stripe..." : "Buy Gold via Stripe Checkout"}
-        </button>
-      </div>
+          <div style={{ fontSize: "0.9rem", fontWeight: "bold", color: "#fff" }}>{p.name}</div>
+          <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>{p.price}</div>
+          <button
+            onClick={() => handleCheckout(p.key)}
+            disabled={loadingProduct === p.key}
+            style={{
+              width: "100%",
+              padding: "10px",
+              background: "#39ff14",
+              color: "#000",
+              fontWeight: "bold",
+              border: "none",
+              borderRadius: "6px",
+              cursor: loadingProduct === p.key ? "wait" : "pointer",
+              opacity: loadingProduct === p.key ? 0.7 : 1,
+              boxSizing: "border-box"
+            }}
+          >
+            {loadingProduct === p.key ? "Processing Checkout..." : p.label}
+          </button>
+        </div>
+      ))}
 
       <div style={{ fontSize: "0.75rem", color: "#64748b", wordBreak: "break-all" }}>
         Contract: <span style={{ color: "#00f0ff" }}>{contractAddress}</span>
