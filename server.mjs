@@ -1494,9 +1494,11 @@ app.use((err, _req, res, _next) => {
 // Export for functions/index.js
 export default app;
 
-if (process.argv[1] === __filename) {
+// Force listener if not running in cloud functions
+console.log('[startup] Checking server listener trigger. FUNCTION_TARGET:', process.env.FUNCTION_TARGET);
+if (!process.env.FUNCTION_TARGET || process.env.NODE_ENV !== 'production') {
   const PORT = process.env.PORT || 3000;
   app.listen(PORT, () => {
-    console.log(`Sovereign backend active on port ${PORT}`);
+    console.log(`🚀 Sovereign backend active and listening on port ${PORT}`);
   });
 }

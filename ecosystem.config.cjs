@@ -1,3 +1,5 @@
+require('dotenv').config();
+
 module.exports = {
   apps: [
     {
@@ -6,7 +8,11 @@ module.exports = {
       instances: 1,
       exec_mode: "fork",
       env: {
-        NODE_ENV: "production",
+        NODE_ENV: "development",
+        ADMIN_API_KEY: process.env.ADMIN_API_KEY,
+        MCP_API_KEY: process.env.MCP_API_KEY,
+        RECEIVING_ADDRESS: process.env.RECEIVING_ADDRESS,
+        STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
       },
     },
   ],
