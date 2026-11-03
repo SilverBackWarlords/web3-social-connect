@@ -6,6 +6,7 @@ import SovereignAncestryCard from "./components/SovereignAncestryCard";
 import SovereignFeed from "./components/SovereignFeed";
 import SovereignSettings from "./components/SovereignSettings";
 import SupplyChainHub from "./components/SupplyChainHub";
+import GamingPage from "./pages/Gaming.jsx";
 import { Web3Backend } from "./api-client";
 
 // Base Mainnet Builder Code Suffix (ERC-8021) & Contract Configuration
@@ -14,7 +15,7 @@ const TARGET_CONTRACT = "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A";
 
 export default function App() {
   const { address, isConnected } = useAccount();
-  const [activeTab, setActiveTab] = useState("dashboard"); // 'dashboard' | 'storefront'
+  const [activeTab, setActiveTab] = useState("dashboard"); // 'dashboard' | 'storefront' | 'gaming'
   const [fcContext, setFcContext] = useState(null);
   const [surface, setSurface] = useState("browser");
 
@@ -82,7 +83,7 @@ export default function App() {
     }
   };
 
-// Base L2 On-Chain Transaction with ERC-8021 Builder Code Suffix & Backend Verification
+  // Base L2 On-Chain Transaction with ERC-8021 Builder Code Suffix & Backend Verification
   const handleOnChainUnlock = async () => {
     try {
       setTxPending(true);
@@ -184,6 +185,9 @@ export default function App() {
         <button onClick={() => setActiveTab("storefront")} style={{ flex: 1, padding: "12px", background: activeTab === "storefront" ? "#0284c7" : "#0f172a", color: "#fff", border: "1px solid #38bdf8", borderRadius: "8px", cursor: "pointer", fontWeight: "bold" }}>
           🛒 Gold Storefront
         </button>
+        <button onClick={() => setActiveTab("gaming")} style={{ flex: 1, padding: "12px", background: activeTab === "gaming" ? "#0284c7" : "#0f172a", color: "#fff", border: "1px solid #38bdf8", borderRadius: "8px", cursor: "pointer", fontWeight: "bold" }}>
+          🎮 Fleet Simulator
+        </button>
       </div>
 
       {/* 💳 Gateway Options */}
@@ -230,6 +234,12 @@ export default function App() {
           <button onClick={() => Web3Backend.createGoldCheckout("Certified 1g Gold Bullion", 7500)} style={{ background: "#fbbf24", color: "#000", border: "none", padding: "14px 28px", fontSize: "16px", fontWeight: "bold", borderRadius: "8px", cursor: "pointer" }}>
             Buy 1g Pure Gold Bar ($75.00)
           </button>
+        </div>
+      )}
+
+      {activeTab === "gaming" && (
+        <div style={{ background: "#0f172a", padding: "16px", borderRadius: "12px", border: "1px solid #38bdf850" }}>
+          <GamingPage />
         </div>
       )}
 
