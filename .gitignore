@@ -58,3 +58,4 @@ blogger-theme.xml.save
 # =========================
 .DS_Store
 Thumbs.db
+.env
