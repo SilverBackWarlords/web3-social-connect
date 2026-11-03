@@ -337,7 +337,10 @@ const defaultOrigins = [
   'https://web3-social-connect.web.app',
   'https://web3-social-connect.firebaseapp.com',
   'https://web3-social-connect.onrender.com',
-  'https://warpcast.com'
+  'https://warpcast.com',
+  'https://farcaster.xyz',
+  'https://www.farcaster.xyz',
+  'https://farcaster.xyz/geminidapp'
 ];
 const customOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
 const allowedOrigins = [...new Set([...defaultOrigins, ...customOrigins])];
