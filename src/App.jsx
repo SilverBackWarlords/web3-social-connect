@@ -30,7 +30,7 @@ export default function App() {
   const MAX_SANDBOX_CLICKS = 10;
 
   useEffect(() => {
-    // 1. Initialize Farcaster Frame v2 Context
+    // 1. Initialize Farcaster Mini App SDK Context
     async function initApp() {
       try {
         const ctx = await Promise.race([
@@ -83,13 +83,28 @@ export default function App() {
     }
   };
 
+  // One-click Farcaster Share Action via SDK
+  const handleShareCast = async () => {
+    const castText = `⚡ Syncing Fleet Swarm on @geminidapp!\n\n🏆 Gold Balance: ${goldBalance.toFixed(2)}g\n📡 Node Mesh: Active (${20 + Math.floor(tapCount * 3)} nodes)\n\nExplore Sovereign Hub on Base L2:`;
+    const targetUrl = "https://web3-social-connect.web.app/";
+
+    try {
+      if (surface === "warpcast" && sdk.actions.openUrl) {
+        await sdk.actions.openUrl(`https://warpcast.com/~/compose?text=${encodeURIComponent(castText)}&embeds[]=${encodeURIComponent(targetUrl)}`);
+      } else {
+        window.open(`https://warpcast.com/~/compose?text=${encodeURIComponent(castText)}&embeds[]=${encodeURIComponent(targetUrl)}`, "_blank");
+      }
+    } catch (err) {
+      console.error("Cast share error:", err);
+    }
+  };
+
   // Base L2 On-Chain Transaction with ERC-8021 Builder Code Suffix & Backend Verification
   const handleOnChainUnlock = async () => {
     try {
       setTxPending(true);
       setTxStatus("Simulating micro-transaction on Base L2...");
 
-      // Use Wagmi's connected address first, or check window.ethereum / request accounts
       let fromAccount = address;
       
       if (!fromAccount) {
@@ -104,7 +119,6 @@ export default function App() {
       const rawCalldata = "0x" + BUILDER_CODE_SUFFIX;
       setTxStatus("Confirm transaction in your wallet...");
 
-      // Support both window.ethereum or provider requests
       const provider = window.ethereum;
       if (!provider) throw new Error("Wallet provider not available.");
 
@@ -120,7 +134,6 @@ export default function App() {
 
       setTxStatus(`Submitted! Hash: ${txHash.slice(0, 10)}... Verifying on Native Backend...`);
 
-      // Verify receipt on daemon
       const verifyData = await Web3Backend.verifyTx(txHash, fromAccount);
       if (verifyData.verified) {
         setTxStatus("✅ Pass Unlocked & Verified on Base L2!");
@@ -170,6 +183,11 @@ export default function App() {
         </div>
         
         <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+          {fcContext?.user && (
+            <button onClick={handleShareCast} style={{ background: "#8a63d2", color: "#fff", border: "none", padding: "6px 12px", borderRadius: "8px", fontSize: "12px", fontWeight: "bold", cursor: "pointer" }}>
+              🔮 Share Status
+            </button>
+          )}
           <div style={{ background: "#0f172a", border: "1px solid #fbbf2450", padding: "6px 12px", borderRadius: "8px", fontSize: "13px" }}>
             <span style={{ color: "#fbbf24", fontWeight: "bold" }}>{goldBalance.toFixed(2)}g</span> Gold
           </div>
@@ -239,7 +257,7 @@ export default function App() {
 
       {activeTab === "gaming" && (
         <div style={{ background: "#0f172a", padding: "16px", borderRadius: "12px", border: "1px solid #38bdf850" }}>
-          <GamingPage />
+          <GamingPage goldBalance={goldBalance} tapCount={tapCount} />
         </div>
       )}
 
