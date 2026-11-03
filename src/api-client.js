@@ -3,6 +3,23 @@ const API_BASE = typeof window !== 'undefined' &&
     ? 'http://localhost:3000'
     : 'https://web3-social-connect.onrender.com';
 
+// Shared helper for the Stripe checkout endpoint.
+async function postCheckout(payload) {
+  const res = await fetch(`${API_BASE}/api/create-checkout-session`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  const contentType = res.headers.get('content-type');
+  if (!contentType || !contentType.includes('application/json')) {
+    throw new Error(`Server returned non-JSON response (${res.status}). Check backend status.`);
+  }
+
+  const data = await res.json();
+  return { res, data };
+}
+
 export const Web3Backend = {
   async checkHealth() {
     try {
@@ -31,22 +48,23 @@ export const Web3Backend = {
     return res.json();
   },
 
+  // Gold gram ($75.00 = 7500) and Micro Mint ($0.75 = 75): custom-amount path.
   async createGoldCheckout(itemName = 'Certified Pure Physical Gold Bullion (1 Gram)', amountInCents = 7500) {
-    const res = await fetch(`${API_BASE}/api/create-checkout-session`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ itemName, amountInCents })
-    });
-
-    const contentType = res.headers.get('content-type');
-    if (!contentType || !contentType.includes('application/json')) {
-      throw new Error(`Server returned non-JSON response (${res.status}). Check backend status.`);
-    }
-
-    const data = await res.json();
+    const { data } = await postCheckout({ itemName, amountInCents });
     if (data.url) {
       window.location.href = data.url;
     }
+    return data;
+  },
+
+  // Sentinel Init ($25), Digital Blueprint ($49), Fleet Node ($100): Stripe price IDs.
+  // productKey: 'sentinel' | 'blueprint' | 'fleet'
+  async createProductCheckout(productKey, walletAddress) {
+    const { res, data } = await postCheckout({ productKey, walletAddress });
+    if (!res.ok || !data.url) {
+      throw new Error(data.error || `Checkout failed (${res.status})`);
+    }
+    window.location.href = data.url;
     return data;
   },
 

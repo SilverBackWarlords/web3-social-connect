@@ -1016,7 +1016,7 @@ app.post('/mcp/query', requireApiKey, (req, res) => {
 
 // 1. Treasury Dashboard UI (page is static; every data call it makes requires the admin key)
 app.get('/treasury', (_req, res) => {
-  const tPath = path.join(__dirname, 'public', 'treasury.html');
+  const tPath = path.join(__dirname, 'treasury.html');
   if (!fs.existsSync(tPath)) return res.status(404).json({ error: 'treasury.html not found' });
   res.set({ 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
   return res.sendFile(tPath);

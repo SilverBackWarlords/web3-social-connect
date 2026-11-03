@@ -1,9 +1,91 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
+
 export default function GamingPage() {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    let animationFrameId;
+
+    // Set canvas dimensions
+    canvas.width = canvas.parentElement.clientWidth || 600;
+    canvas.height = 400;
+
+    // Create simulator node swarm
+    const nodes = Array.from({ length: 24 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      vx: (Math.random() - 0.5) * 1.5,
+      vy: (Math.random() - 0.5) * 1.5,
+      radius: Math.random() * 3 + 2,
+    }));
+
+    const render = () => {
+      ctx.fillStyle = "#06080d";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Render network links
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const dx = nodes[i].x - nodes[j].x;
+          const dy = nodes[i].y - nodes[j].y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+
+          if (dist < 110) {
+            ctx.beginPath();
+            ctx.strokeStyle = `rgba(0, 240, 255, ${1 - dist / 110})`;
+            ctx.lineWidth = 0.8;
+            ctx.moveTo(nodes[i].x, nodes[i].y);
+            ctx.lineTo(nodes[j].x, nodes[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Render & update active nodes
+      nodes.forEach((node) => {
+        node.x += node.vx;
+        node.y += node.vy;
+
+        if (node.x < 0 || node.x > canvas.width) node.vx *= -1;
+        if (node.y < 0 || node.y > canvas.height) node.vy *= -1;
+
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#00f0ff";
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = "#00f0ff";
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      });
+
+      animationFrameId = requestAnimationFrame(render);
+    };
+
+    render();
+
+    return () => cancelAnimationFrame(animationFrameId);
+  }, []);
+
   return (
-    <div style={{ background: "#000", minHeight: "100vh", color: "#fff", padding: "40px", fontFamily: "monospace" }}>
-      <h2 style={{ color: "#00f0ff" }}>🎮 FLEET COMMAND SIMULATOR</h2>
-      <p style={{ color: "#8a99ad" }}>Decentralized node simulation interface.</p>
+    <div style={{ background: "#090d16", borderRadius: "12px", padding: "20px", border: "1px solid #00f0ff40" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+        <h2 style={{ color: "#00f0ff", margin: 0, fontSize: "1.2rem", fontFamily: "monospace" }}>
+          🎮 FLEET COMMAND SIMULATOR v1.0
+        </h2>
+        <span style={{ background: "#00f0ff20", color: "#00f0ff", border: "1px solid #00f0ff", padding: "2px 8px", borderRadius: "4px", fontSize: "11px" }}>
+          LIVE MESH ACTIVE
+        </span>
+      </div>
+      <p style={{ color: "#8a99ad", fontSize: "13px", marginTop: 0 }}>
+        Decentralized Base L2 Swarm Node Telemetry &amp; Sovereign WebGL Canvas.
+      </p>
+      
+      <div style={{ width: "100%", overflow: "hidden", borderRadius: "8px", border: "1px solid #1e293b" }}>
+        <canvas ref={canvasRef} style={{ width: "100%", display: "block" }} />
+      </div>
     </div>
   );
 }

@@ -5,9 +5,7 @@
     "ignore": [
       "firebase.json",
       "**/.*",
-      "**/node_modules/**",
-      "**/treasury.html",
-      "**/treasury.js"
+      "**/node_modules/**"
     ],
     "redirects": [
       {
@@ -46,8 +44,16 @@
         "destination": "/game/index.html"
       },
       {
-        "source": "/@(terms|privacy|refund).html",
-        "destination": "/$1.html"
+        "source": "/terms.html",
+        "destination": "/terms.html"
+      },
+      {
+        "source": "/privacy.html",
+        "destination": "/privacy.html"
+      },
+      {
+        "source": "/refund.html",
+        "destination": "/refund.html"
       },
       {
         "source": "**",
@@ -61,12 +67,7 @@
           {
             "key": "Content-Security-Policy",
             "value": "default-src 'self' https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:;"
-          }
-        ]
-      },
-      {
-        "source": "/game/**",
-        "headers": [
+          },
           {
             "key": "Link",
             "value": "<https://web3-social-connect.web.app/.well-known/farcaster.json>; rel=\"alternate\"; type=\"application/vnd.farcaster.snap+json\""
@@ -98,7 +99,7 @@
         ]
       }
     ],
-    "trailingSlash": true
+    "trailingSlash": false
   },
   "emulators": {
     "firestore": {

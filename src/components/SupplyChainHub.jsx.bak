@@ -1,0 +1,83 @@
+import React, { useState } from "react";
+import { Web3Backend } from "../api-client";
+
+// productKey must match a key in PRICE_MAP on the server (sentinel | blueprint | fleet).
+const PRODUCTS = [
+  { key: "sentinel",  name: "Sentinel Init",     price: "$25.00 USD",  label: "Purchase Sentinel Init" },
+  { key: "blueprint", name: "Digital Blueprint", price: "$49.00 USD",  label: "Purchase Digital Blueprint" },
+  { key: "fleet",     name: "Fleet Node",        price: "$100.00 USD", label: "Purchase Fleet Node" },
+];
+
+export default function SupplyChainHub() {
+  const [loadingProduct, setLoadingProduct] = useState(null);
+  const contractAddress = "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A";
+
+  const handleCheckout = async (productKey) => {
+    setLoadingProduct(productKey);
+    try {
+      await Web3Backend.createProductCheckout(productKey);
+    } catch (err) {
+      console.error("Stripe Checkout Error:", err);
+      alert(`Stripe Checkout Error: ${err.message}`);
+    } finally {
+      setLoadingProduct(null);
+    }
+  };
+
+  return (
+    <div style={{
+      padding: "20px",
+      background: "#0b0f17",
+      borderRadius: "12px",
+      border: "1px solid #1e293b",
+      color: "#fff",
+      display: "flex",
+      flexDirection: "column",
+      boxSizing: "border-box",
+      gap: "16px",
+      width: "100%",
+      boxShadow: "0 4px 20px rgba(0, 0, 0, 0.4)"
+    }}>
+      <div style={{ borderBottom: "1px solid #1e293b", paddingBottom: "12px" }}>
+        <h3 style={{ margin: "0 0 4px 0", color: "#39ff14", fontSize: "1.1rem", fontWeight: "bold" }}>
+          🌐 Sovereign Catalog &amp; Supply Chain
+        </h3>
+        <p style={{ fontSize: "0.85rem", color: "#94a3b8", margin: 0 }}>
+          Core Web3 digital assets and physical RWA dropshipping with automated Stripe fulfillment.
+        </p>
+      </div>
+
+      {PRODUCTS.map((p) => (
+        <div
+          key={p.key}
+          style={{ padding: "12px", background: "#05070a", borderRadius: "8px", border: "1px solid #1e293b" }}
+        >
+          <div style={{ fontSize: "0.9rem", fontWeight: "bold", color: "#fff" }}>{p.name}</div>
+          <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>{p.price}</div>
+          <button
+            onClick={() => handleCheckout(p.key)}
+            disabled={loadingProduct === p.key}
+            style={{
+              width: "100%",
+              padding: "10px",
+              background: "#39ff14",
+              color: "#000",
+              fontWeight: "bold",
+              border: "none",
+              borderRadius: "6px",
+              cursor: loadingProduct === p.key ? "wait" : "pointer",
+              opacity: loadingProduct === p.key ? 0.7 : 1,
+              boxSizing: "border-box"
+            }}
+          >
+            {loadingProduct === p.key ? "Processing Checkout..." : p.label}
+          </button>
+        </div>
+      ))}
+
+      <div style={{ fontSize: "0.75rem", color: "#64748b", wordBreak: "break-all" }}>
+        Contract: <span style={{ color: "#00f0ff" }}>{contractAddress}</span>
+      </div>
+    </div>
+  );
+}
