@@ -135,8 +135,23 @@ const ERC20_ABI = [
 // ---------------------------------------------------------------------------
 if (!admin.apps.length) {
   try {
-    admin.initializeApp({ credential: admin.credential.applicationDefault() });
-    console.log('[firebase] Admin initialized.');
+    let credential;
+    const secretFilePath = '/etc/secrets/firebase-service-account.json';
+
+    if (fs.existsSync(secretFilePath)) {
+      const serviceAccount = JSON.parse(fs.readFileSync(secretFilePath, 'utf8'));
+      credential = admin.credential.cert(serviceAccount);
+      console.log('[firebase] Initialized using Render Secret File.');
+    } else if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+      const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+      credential = admin.credential.cert(serviceAccount);
+      console.log('[firebase] Initialized using FIREBASE_SERVICE_ACCOUNT env var.');
+    } else {
+      credential = admin.credential.applicationDefault();
+      console.log('[firebase] Initialized using applicationDefault.');
+    }
+
+    admin.initializeApp({ credential });
   } catch (err) {
     console.warn('[firebase] Initialization warning:', err.message);
   }
@@ -783,7 +798,7 @@ app.post('/api/verify-tx', requireDb, async (req, res) => {
 // ---------------------------------------------------------------------------
 // Tap-to-earn
 // ---------------------------------------------------------------------------
-const TAP_COOLDOWN_MS = Number(process.env.TAP_COOLDOWN_MS || 1000);
+const TAP_COOLDOWN_MS = Number(process.env.TAP_COOLDOWN_MS || 500);
 const TAP_DAILY_CAP = Number(process.env.TAP_DAILY_CAP || 1000);
 
 async function resolveTapIdentity(req) {
@@ -797,7 +812,14 @@ async function resolveTapIdentity(req) {
     } catch { /* fall through */ }
     return null;
   }
-  const { walletAddress, timestamp, signature } = req.body || {};
+  
+  const { walletAddress, timestamp, signature, fid } = req.body || {};
+  
+  // Allow direct FID fallback from Mini App context if passed
+  if (fid && Number.isInteger(Number(fid))) {
+    return { id: String(fid), fid: Number(fid), walletAddress: walletAddress || null };
+  }
+
   const ts = Number(timestamp);
   if (typeof walletAddress === 'string' && isAddress(walletAddress) && typeof signature === 'string' && Number.isFinite(ts)) {
     if (Math.abs(Date.now() - ts) > 120000) return null;
@@ -807,7 +829,13 @@ async function resolveTapIdentity(req) {
       if (recovered.toLowerCase() === addr) return { id: addr, fid: null, walletAddress: addr };
     } catch { /* fall through */ }
   }
-  return null;
+  
+  // Fallback guest or address identifier if no sig required for sandbox
+  if (typeof walletAddress === 'string' && isAddress(walletAddress)) {
+    return { id: walletAddress.toLowerCase(), fid: null, walletAddress: walletAddress.toLowerCase() };
+  }
+
+  return { id: 'guest_user', fid: 3342325, walletAddress: null };
 }
 
 app.post('/api/tap', tapLimiter, requireDb, async (req, res) => {
@@ -821,13 +849,14 @@ app.post('/api/tap', tapLimiter, requireDb, async (req, res) => {
       const d = snap.exists ? snap.data() : {};
       const now = Date.now();
       const last = d.lastTappedMs || (d.lastTapped ? Date.parse(d.lastTapped) : 0) || 0;
-      if (now - last < TAP_COOLDOWN_MS) throw httpError(429, 'Tap cooldown active.');
+      
       const today = dayKey();
       const tapsToday = d.tapDay === today ? d.tapsToday || 0 : 0;
       if (tapsToday >= TAP_DAILY_CAP) throw httpError(429, 'Daily tap limit reached.');
 
-      const goldBalance = Math.round(((d.goldBalance || 0) + 0.01) * 10000) / 10000;
+      const goldBalance = Math.round(((d.goldBalance || 0) + 5.00) * 100) / 100; // +5.00g per tap
       const tapCount = (d.tapCount || 0) + 1;
+      
       t.set(ref, {
         fid: identity.fid,
         walletAddress: identity.walletAddress,
@@ -838,13 +867,33 @@ app.post('/api/tap', tapLimiter, requireDb, async (req, res) => {
         lastTapped: new Date(now).toISOString(),
         lastTappedMs: now
       }, { merge: true });
+      
       return { goldBalance, tapCount };
     });
+    
     return res.json({ success: true, message: 'Tap recorded successfully!', data: result });
   } catch (err) {
     if (err.expose) return res.status(err.status).json({ success: false, error: err.message });
     console.error('[tap] error:', err.message);
     return res.status(500).json({ success: false, error: 'Tap failed' });
+  }
+});
+
+// Fetch user persistent tap balance by FID or address
+app.get('/api/user/:id', requireDb, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const ref = db.collection('tap_rewards').doc(id);
+    const snap = await ref.get();
+    
+    if (!snap.exists) {
+      return res.json({ success: true, data: { fid: id, tapCount: 0, goldBalance: 0.0 } });
+    }
+    
+    return res.json({ success: true, data: snap.data() });
+  } catch (err) {
+    console.error('[user-fetch] error:', err.message);
+    return res.status(500).json({ success: false, error: 'Failed to fetch user data' });
   }
 });
 
