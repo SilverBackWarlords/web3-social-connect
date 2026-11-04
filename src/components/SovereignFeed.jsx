@@ -60,7 +60,7 @@ export default function SovereignFeed() {
       background: "#0b0f17",
       borderRadius: "12px",
       border: "1px solid #1e293b",
-      color: "#fff",
+      color: "#ffffff",
       boxSizing: "border-box",
       width: "100%",
       display: "flex",
@@ -71,11 +71,11 @@ export default function SovereignFeed() {
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #1e293b", paddingBottom: "12px" }}>
         <div>
-          <h3 style={{ margin: "0 0 4px 0", color: "#00f0ff", fontSize: "1.1rem", fontWeight: "bold" }}>
+          <h2 style={{ margin: "0 0 4px 0", color: "#38bdf8", fontSize: "1.1rem", fontWeight: "bold" }}>
             ⚡ Sovereign Telemetry Feed
-          </h3>
-          <p style={{ color: "#94a3b8", fontSize: "0.85rem", margin: 0 }}>
-            Real-time Base Mainnet activity & supply chain logs
+          </h2>
+          <p style={{ color: "#cbd5e1", fontSize: "0.85rem", margin: 0 }}>
+            Real-time Base Mainnet activity &amp; supply chain logs
           </p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "6px", background: "#052e16", border: "1px solid #15803d", padding: "4px 8px", borderRadius: "12px", fontSize: "0.75rem", color: "#4ade80", fontWeight: "bold" }}>
@@ -90,12 +90,13 @@ export default function SovereignFeed() {
           <button
             key={category}
             onClick={() => setFilter(category)}
+            aria-pressed={filter === category}
             style={{
-              background: filter === category ? "#00f0ff" : "#131b2e",
-              color: filter === category ? "#000" : "#94a3b8",
-              border: "1px solid #334155",
+              background: filter === category ? "#38bdf8" : "#131b2e",
+              color: filter === category ? "#000000" : "#cbd5e1",
+              border: "1px solid #475569",
               borderRadius: "4px",
-              padding: "4px 10px",
+              padding: "6px 12px",
               fontSize: "0.75rem",
               fontWeight: "bold",
               cursor: "pointer"
@@ -110,12 +111,16 @@ export default function SovereignFeed() {
       <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
         {filteredItems.map((item) => {
           const isExpanded = expandedId === item.id;
-          const borderColor = item.type === "ANNOUNCEMENT" ? "#eab308" : item.type === "SUPPLY_CHAIN" ? "#22c55e" : "#00f0ff";
+          const borderColor = item.type === "ANNOUNCEMENT" ? "#fbbf24" : item.type === "SUPPLY_CHAIN" ? "#4ade80" : "#38bdf8";
 
           return (
             <div
               key={item.id}
+              role="button"
+              tabIndex={0}
+              aria-expanded={isExpanded}
               onClick={() => setExpandedId(isExpanded ? null : item.id)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setExpandedId(isExpanded ? null : item.id); }}
               style={{
                 padding: "12px",
                 background: isExpanded ? "#0f172a" : "#05070a",
@@ -128,14 +133,14 @@ export default function SovereignFeed() {
                 transition: "all 0.2s ease"
               }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.75rem", color: "#888", marginBottom: "4px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.75rem", color: "#cbd5e1", marginBottom: "4px" }}>
                 <span style={{ color: borderColor, fontWeight: "bold" }}>{item.type}</span>
                 <span>{formatRelativeTime(item.timestamp)}</span>
               </div>
-              <span style={{ fontWeight: "600", fontSize: "0.9rem", color: "#e2e8f0" }}>{item.title}</span>
+              <h3 style={{ fontWeight: "600", fontSize: "0.9rem", color: "#f8fafc", margin: 0 }}>{item.title}</h3>
 
               {isExpanded && (
-                <div style={{ marginTop: "8px", paddingTop: "8px", borderTop: "1px dashed #334155", fontSize: "0.8rem", color: "#94a3b8", lineHeight: "1.4" }}>
+                <div style={{ marginTop: "8px", paddingTop: "8px", borderTop: "1px dashed #334155", fontSize: "0.8rem", color: "#cbd5e1", lineHeight: "1.4" }}>
                   <p style={{ margin: "0 0 8px 0" }}>{item.details}</p>
                   <span style={{ color: "#38bdf8", fontSize: "0.75rem", fontFamily: "monospace" }}>
                     ID: {item.attestationId} (Verified Protocol Attestation)

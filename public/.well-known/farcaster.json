@@ -1,26 +1,17 @@
 {
   "accountAssociation": {
-    "header": "eyJmaWQiOjMzNDIzMjUsImRvbWFpbiI6IndlYjMtc29jaWFsLWNvbm5lY3Qud2ViLmFwcCJ9",
-    "payload": "eyJkb21haW4iOiJ3ZWIzLXNvY2lhbC1jb25uZWN0LndlYi5hcHAifQ",
-    "signature": "MHhj..."
+    "header": "eyJmaWQiOiAzMzQyMzI1LCAidHlwZSI6ICJjdXN0b2R5IG9yIHNpZ24iLCAia2V5IjogIjB4MDAwLi4uIn0",
+    "payload": "eyJkb21haW4iOiAid2ViMy1zb2NpYWwtY29ubmVjdC53ZWIuYXBwIn0",
+    "signature": "MHhhYi4uLg=="
   },
   "frame": {
     "version": "1",
-    "name": "Sovereign Corridor 3D",
-    "iconUrl": "https://web3-social-connect.web.app/game/icon.png",
-    "homeUrl": "https://web3-social-connect.web.app/game/",
-    "imageUrl": "https://web3-social-connect.web.app/game/splash.png",
-    "button": {
-      "title": "Enter Trade Corridor",
-      "action": {
-        "type": "launch_miniapp",
-        "name": "Sovereign Corridor 3D",
-        "url": "https://web3-social-connect.web.app/game/",
-        "splashImageUrl": "https://web3-social-connect.web.app/game/splash.png",
-        "splashBackgroundColor": "#05070f"
-      }
-    }
-  },
-  "homeUrl": "https://web3-social-connect.web.app/game/",
-  "startUrl": "https://web3-social-connect.web.app/game/"
+    "name": "Gemini DApp Companion",
+    "iconUrl": "https://web3-social-connect.web.app/icon.png",
+    "homeUrl": "https://web3-social-connect.web.app/",
+    "imageUrl": "https://web3-social-connect.web.app/splash.png",
+    "buttonTitle": "Launch Hub",
+    "splashImageUrl": "https://web3-social-connect.web.app/splash.png",
+    "splashBackgroundColor": "#06080d"
+  }
 }

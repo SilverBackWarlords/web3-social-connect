@@ -69,6 +69,7 @@ export default function SovereignSettings() {
           <select 
             value={network} 
             onChange={handleNetworkChange}
+            aria-label="Primary EVM Network"
             style={{ padding: "6px 12px", background: "#05070a", color: "#00f0ff", border: "1px solid #00f0ff", borderRadius: "4px", cursor: "pointer" }}
           >
             <option value="Base Mainnet">Base Mainnet (8453)</option>
@@ -82,6 +83,7 @@ export default function SovereignSettings() {
             type="checkbox" 
             checked={paywallEnabled} 
             onChange={(e) => setPaywallEnabled(e.target.checked)} 
+            aria-label="x402 Micropayment Enforcement"
             style={{ width: "18px", height: "18px", cursor: "pointer", accentColor: "#00f0ff" }}
           />
         </div>

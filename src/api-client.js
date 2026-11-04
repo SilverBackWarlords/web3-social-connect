@@ -30,6 +30,15 @@ export const Web3Backend = {
     }
   },
 
+  async getUserData(identifier) {
+    try {
+      const res = await fetch(`${API_BASE}/api/user/${identifier}`);
+      return await res.json();
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  },
+
   async recordTap(fid, walletAddress) {
     const res = await fetch(`${API_BASE}/api/tap`, {
       method: 'POST',
@@ -49,8 +58,8 @@ export const Web3Backend = {
   },
 
   // Gold gram ($75.00 = 7500) and Micro Mint ($0.75 = 75): custom-amount path.
-  async createGoldCheckout(itemName = 'Certified Pure Physical Gold Bullion (1 Gram)', amountInCents = 7500) {
-    const { data } = await postCheckout({ itemName, amountInCents });
+  async createGoldCheckout(itemName = 'Certified Pure Physical Gold Bullion (1 Gram)', amountInCents = 7500, walletAddress = null) {
+    const { data } = await postCheckout({ itemName, amountInCents, walletAddress });
     if (data.url) {
       window.location.href = data.url;
     }
@@ -58,7 +67,6 @@ export const Web3Backend = {
   },
 
   // Sentinel Init ($25), Digital Blueprint ($49), Fleet Node ($100): Stripe price IDs.
-  // productKey: 'sentinel' | 'blueprint' | 'fleet'
   async createProductCheckout(productKey, walletAddress) {
     const { res, data } = await postCheckout({ productKey, walletAddress });
     if (!res.ok || !data.url) {

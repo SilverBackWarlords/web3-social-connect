@@ -1,27 +1,39 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <!-- Google Analytics (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-H1CE1JM74N"></script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- ⚡ Preconnect & Early Resource Hints -->
+    <link rel="preconnect" href="https://web3-social-connect.onrender.com" crossorigin />
+    <link rel="dns-prefetch" href="https://web3-social-connect.onrender.com" />
+    <link rel="preconnect" href="https://us.i.posthog.com" crossorigin />
+
+    <!-- Google Analytics (gtag.js - Deferred Load to optimize TBT) -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
+      
+      window.addEventListener('load', function() {
+        const script = document.createElement('script');
+        script.src = 'https://www.googletagmanager.com/gtag/js?id=G-H1CE1JM74N';
+        script.async = true;
+        document.head.appendChild(script);
 
-      const allowedHostnames = [
-        'web3-social-connect.web.app',
-        'geminidappcompanion.blogspot.com'
-      ];
+        gtag('js', new Date());
 
-      if (allowedHostnames.includes(window.location.hostname)) {
-        gtag('config', 'G-H1CE1JM74N');
-      } else {
-        console.warn('Google Analytics suppressed on unofficial host:', window.location.hostname);
-      }
+        const allowedHostnames = [
+          'web3-social-connect.web.app',
+          'geminidappcompanion.blogspot.com'
+        ];
+
+        if (allowedHostnames.includes(window.location.hostname)) {
+          gtag('config', 'G-H1CE1JM74N');
+        } else {
+          console.warn('Google Analytics suppressed on unofficial host:', window.location.hostname);
+        }
+      });
     </script>
-
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     
     <!-- Primary SEO & Search Metadata -->
     <title>Gemini DApp Companion | Tap-to-Earn Gold & Base L2 Rewards</title>

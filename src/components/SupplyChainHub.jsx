@@ -2,9 +2,9 @@ import React, { useState } from "react";
 import { Web3Backend } from "../api-client";
 
 const PRODUCTS = [
-  { key: "sentinel",  name: "Sentinel Init",     price: "$25.00 USD",  label: "Purchase Sentinel Init" },
+  { key: "sentinel",  name: "Sentinel Init",      price: "$25.00 USD",  label: "Purchase Sentinel Init" },
   { key: "blueprint", name: "Digital Blueprint", price: "$49.00 USD",  label: "Purchase Digital Blueprint" },
-  { key: "fleet",     name: "Fleet Node",        price: "$100.00 USD", label: "Purchase Fleet Node" },
+  { key: "fleet",     name: "Fleet Node",         price: "$100.00 USD", label: "Purchase Fleet Node" },
 ];
 
 export default function SupplyChainHub() {
@@ -29,7 +29,7 @@ export default function SupplyChainHub() {
       background: "#0b0f17",
       borderRadius: "12px",
       border: "1px solid #1e293b",
-      color: "#fff",
+      color: "#ffffff",
       display: "flex",
       flexDirection: "column",
       boxSizing: "border-box",
@@ -38,10 +38,10 @@ export default function SupplyChainHub() {
       boxShadow: "0 4px 20px rgba(0, 0, 0, 0.4)"
     }}>
       <div style={{ borderBottom: "1px solid #1e293b", paddingBottom: "12px" }}>
-        <h3 style={{ margin: "0 0 4px 0", color: "#39ff14", fontSize: "1.1rem", fontWeight: "bold" }}>
+        <h2 style={{ margin: "0 0 4px 0", color: "#4ade80", fontSize: "1.1rem", fontWeight: "bold" }}>
           🌐 Sovereign Catalog &amp; Supply Chain
-        </h3>
-        <p style={{ fontSize: "0.85rem", color: "#94a3b8", margin: 0 }}>
+        </h2>
+        <p style={{ fontSize: "0.85rem", color: "#cbd5e1", margin: 0 }}>
           Core Web3 digital assets and physical RWA dropshipping with automated Stripe fulfillment.
         </p>
       </div>
@@ -51,16 +51,17 @@ export default function SupplyChainHub() {
           key={p.key}
           style={{ padding: "12px", background: "#05070a", borderRadius: "8px", border: "1px solid #1e293b" }}
         >
-          <div style={{ fontSize: "0.9rem", fontWeight: "bold", color: "#fff" }}>{p.name}</div>
-          <div style={{ color: "#39ff14", fontSize: "0.95rem", fontWeight: "bold", margin: "4px 0" }}>{p.price}</div>
+          <h3 style={{ fontSize: "0.95rem", fontWeight: "bold", color: "#ffffff", margin: "0 0 4px 0" }}>{p.name}</h3>
+          <div style={{ color: "#4ade80", fontSize: "0.95rem", fontWeight: "bold", marginBottom: "8px" }}>{p.price}</div>
           <button
             onClick={() => handleCheckout(p.key)}
             disabled={loadingProduct === p.key}
+            aria-label={`Buy ${p.name} for ${p.price}`}
             style={{
               width: "100%",
               padding: "10px",
-              background: "#39ff14",
-              color: "#000",
+              background: "#4ade80",
+              color: "#000000",
               fontWeight: "bold",
               border: "none",
               borderRadius: "6px",
@@ -74,8 +75,8 @@ export default function SupplyChainHub() {
         </div>
       ))}
 
-      <div style={{ fontSize: "0.75rem", color: "#64748b", wordBreak: "break-all" }}>
-        Contract: <span style={{ color: "#00f0ff" }}>{contractAddress}</span>
+      <div style={{ fontSize: "0.8rem", color: "#cbd5e1", wordBreak: "break-all" }}>
+        Contract: <span style={{ color: "#38bdf8", fontFamily: "monospace" }}>{contractAddress}</span>
       </div>
     </div>
   );

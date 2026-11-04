@@ -47,10 +47,10 @@ export default function SovereignAncestryCard() {
     }}>
       <div style={{ borderBottom: "1px solid #1e293b", paddingBottom: "12px" }}>
         <h2 style={{ color: "#00f0ff", margin: "0 0 4px 0", fontSize: "1.1rem", fontWeight: "bold" }}>
-          📜 Sovereign Knowledge Base & Attestation
+          📜 Sovereign Knowledge Base &amp; Attestation
         </h2>
-        <p style={{ color: "#94a3b8", fontSize: "0.85rem", margin: 0 }}>
-          Direct Federal Land Patent, BIA Record Index & Institutional Archive
+        <p style={{ color: "#cbd5e1", fontSize: "0.85rem", margin: 0 }}>
+          Direct Federal Land Patent, BIA Record Index &amp; Institutional Archive
         </p>
       </div>
 
@@ -69,13 +69,14 @@ export default function SovereignAncestryCard() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search Knowledge Base / Records (e.g. King, BIA, Allotment)..."
+          aria-label="Search Sovereign Knowledge Base"
           style={{
             width: "100%",
             background: "#131b2e",
-            border: "1px solid #334155",
+            border: "1px solid #475569",
             borderRadius: "6px",
             padding: "10px 12px",
-            color: "#fff",
+            color: "#ffffff",
             fontSize: "0.9rem",
             outline: "none",
             boxSizing: "border-box"
@@ -87,7 +88,7 @@ export default function SovereignAncestryCard() {
           style={{
             width: "100%",
             background: loading ? "#a16207" : "#eab308",
-            color: "#000",
+            color: "#000000",
             border: "none",
             borderRadius: "6px",
             padding: "10px 16px",
@@ -102,7 +103,7 @@ export default function SovereignAncestryCard() {
       </form>
 
       {error && (
-        <div style={{ color: "#ef4444", fontSize: "0.85rem", background: "#7f1d1d33", border: "1px solid #991b1b", padding: "10px", borderRadius: "6px" }}>
+        <div style={{ color: "#fca5a5", fontSize: "0.85rem", background: "#7f1d1d33", border: "1px solid #991b1b", padding: "10px", borderRadius: "6px" }}>
           ⚠️ {error}
         </div>
       )}
@@ -139,16 +140,16 @@ export default function SovereignAncestryCard() {
                 gap: "6px"
               }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                  <span style={{ color: "#39ff14", fontSize: "0.8rem", fontWeight: "bold" }}>
+                  <span style={{ color: "#4ade80", fontSize: "0.8rem", fontWeight: "bold" }}>
                     [{record.recordGroup || record.sourceType || "ARCHIVAL INDEX"}] {record.level || "Record"}
                   </span>
-                  <span style={{ color: "#64748b", fontSize: "0.7rem", fontFamily: "monospace" }}>
+                  <span style={{ color: "#94a3b8", fontSize: "0.75rem", fontFamily: "monospace" }}>
                     NAID: {record.naId || "N/A"}
                   </span>
                 </div>
-                <h4 style={{ color: "#f8fafc", margin: 0, fontSize: "0.9rem" }}>{record.title}</h4>
+                <h3 style={{ color: "#f8fafc", margin: 0, fontSize: "0.9rem", fontWeight: "600" }}>{record.title}</h3>
                 {(record.description || record.archive || record.status) && (
-                  <p style={{ color: "#94a3b8", margin: 0, fontSize: "0.8rem", lineHeight: "1.4" }}>
+                  <p style={{ color: "#cbd5e1", margin: 0, fontSize: "0.8rem", lineHeight: "1.4" }}>
                     {record.description || record.archive || record.status}
                   </p>
                 )}
@@ -157,7 +158,7 @@ export default function SovereignAncestryCard() {
                     href={record.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={{ color: "#00f0ff", fontSize: "0.75rem", textDecoration: "none", marginTop: "4px", fontWeight: "500" }}
+                    style={{ color: "#38bdf8", fontSize: "0.75rem", textDecoration: "underline", marginTop: "4px", fontWeight: "500" }}
                   >
                     🔗 View on {record.sourceType || record.archive || "Official Archive"} &rarr;
                   </a>
@@ -165,13 +166,13 @@ export default function SovereignAncestryCard() {
               </div>
             ))
           ) : (
-            <p style={{ color: "#94a3b8", fontSize: "0.8rem", textAlign: "center", margin: "12px 0" }}>
+            <p style={{ color: "#cbd5e1", fontSize: "0.8rem", textAlign: "center", margin: "12px 0" }}>
               No archival records found matching "{result.query || query}".
             </p>
           )}
 
           {result.note && (
-            <p style={{ color: "#f59e0b", fontSize: "0.75rem", margin: 0, fontStyle: "italic", borderTop: "1px solid #1e293b", paddingTop: "8px" }}>
+            <p style={{ color: "#fbbf24", fontSize: "0.75rem", margin: 0, fontStyle: "italic", borderTop: "1px solid #1e293b", paddingTop: "8px" }}>
               Note: {result.note}
             </p>
           )}
