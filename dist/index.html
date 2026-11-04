@@ -9,30 +9,45 @@
     <link rel="dns-prefetch" href="https://web3-social-connect.onrender.com" />
     <link rel="preconnect" href="https://us.i.posthog.com" crossorigin />
 
-    <!-- Google Analytics (gtag.js - Deferred Load to optimize TBT) -->
+    <!-- Google Analytics (gtag.js - Deferred Event-Based Load; No Google Ads) -->
     <script>
       window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
+      function gtag(){ dataLayer.push(arguments); }
       
-      window.addEventListener('load', function() {
+      // Explicitly disable Google Ads remarketing & signal beacons
+      gtag('js', new Date());
+      gtag('config', 'G-H1CE1JM74N', {
+        allow_google_signals: false,
+        allow_ad_personalization_signals: false,
+        restricted_data_processing: true
+      });
+
+      let gaLoaded = false;
+      function loadGA() {
+        if (gaLoaded) return;
+        
+        const allowedHostnames = [
+          'web3-social-connect.web.app',
+          'geminidappcompanion.blogspot.com',
+          'localhost'
+        ];
+
+        if (!allowedHostnames.includes(window.location.hostname)) {
+          console.warn('Google Analytics suppressed on unofficial host:', window.location.hostname);
+          return;
+        }
+
+        gaLoaded = true;
         const script = document.createElement('script');
         script.src = 'https://www.googletagmanager.com/gtag/js?id=G-H1CE1JM74N';
         script.async = true;
         document.head.appendChild(script);
+      }
 
-        gtag('js', new Date());
-
-        const allowedHostnames = [
-          'web3-social-connect.web.app',
-          'geminidappcompanion.blogspot.com'
-        ];
-
-        if (allowedHostnames.includes(window.location.hostname)) {
-          gtag('config', 'G-H1CE1JM74N');
-        } else {
-          console.warn('Google Analytics suppressed on unofficial host:', window.location.hostname);
-        }
-      });
+      // Load GA4 only upon user interaction or 6-second timeout
+      ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(evt =>
+        window.addEventListener(evt, loadGA, { once: true, passive: true }));
+      setTimeout(loadGA, 6000);
     </script>
     
     <!-- Primary SEO & Search Metadata -->
