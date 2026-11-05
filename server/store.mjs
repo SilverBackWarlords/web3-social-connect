@@ -27,7 +27,7 @@ const PRODUCTS = [
     name: 'Unisex Garment-Dyed Vintage Hoodie',
     blurb: 'Heavyweight vintage hoodie in G. Dyed Black Rock with custom chest artwork.',
     priceCents: 5400,
-    image: `${SITE_URL}/store/hoodie.png`,
+    image: "image: "https://files.cdn.printful.com/files/38e/38e6762b3c3b1df572fbc8499e44c21b_preview.png"",
     variants: {
       'S': 5619140682,
       'M': 5619140683,
@@ -42,7 +42,7 @@ const PRODUCTS = [
     name: 'Unisex Classic Tee',
     blurb: 'Comfortable classic fit cotton tee featuring signature chest artwork.',
     priceCents: 2800,
-    image: `${SITE_URL}/store/tee.png`,
+    image: "image: "https://files.cdn.printful.com/files/81d/81d53af0d24b2b74301c54afcf68f9bf_preview.png"",
     variants: {
       'S': 5619140660,
       'M': 5619140661,
@@ -59,7 +59,7 @@ const PRODUCTS = [
     name: 'Dad Hat',
     blurb: 'Unstructured classic black dad hat with embroidered front logo.',
     priceCents: 2400,
-    image: `${SITE_URL}/store/hat.png`,
+    image: "image: "https://files.cdn.printful.com/files/1c8/1c8a37d7c97d79255ed6a9c922b0d3e_preview.png"",
     variants: { 'ONE': 5619140681 },
   },
   {
@@ -67,7 +67,7 @@ const PRODUCTS = [
     name: 'Black Glossy Mug (15 oz)',
     blurb: 'Stunning 15 oz black glossy ceramic mug.',
     priceCents: 2000,
-    image: `${SITE_URL}/store/black-mug.png`,
+    image: "image: "https://files.cdn.printful.com/files/7fa/7fa744834a3b966303efadb437c7295_preview.png"",
     variants: { '15 oz': 5619140679 },
   },
   {
@@ -75,7 +75,7 @@ const PRODUCTS = [
     name: 'White Glossy Mug',
     blurb: 'Classic ceramic glossy mug available in multiple sizes.',
     priceCents: 1800,
-    image: `${SITE_URL}/store/white-mug.png`,
+    image: "image: "https://files.cdn.printful.com/files/85a/85a628bbe16526c460f6ad919f6b8a2_preview.png"",
     variants: {
       '11 oz': 5619140668,
       '15 oz': 5619140669,
@@ -87,7 +87,7 @@ const PRODUCTS = [
     name: 'Stainless Steel Tumbler (20 oz)',
     blurb: 'Insulated stainless steel tumbler for hot and cold beverages.',
     priceCents: 3000,
-    image: `${SITE_URL}/store/tumbler.png`,
+    image: "image: "https://files.cdn.printful.com/files/84c/84c2197c0b80bdfb5f6d11b72447b86_preview.png"",
     variants: { '20 oz': 5619140680 },
   },
   {
@@ -95,7 +95,7 @@ const PRODUCTS = [
     name: 'Tapered Stainless Steel Tumbler (20 oz)',
     blurb: 'Sleek tapered tumbler design with secure lid.',
     priceCents: 3000,
-    image: `${SITE_URL}/store/tapered-tumbler.png`,
+    image: "image: "https://files.cdn.printful.com/files/607/607cafb1a55e5cc71dd7f61e8b4a431_preview.png"",
     variants: { '20 oz': 5619140678 },
   },
   {
@@ -103,7 +103,7 @@ const PRODUCTS = [
     name: 'Copper Vacuum Insulated Bottle (22 oz)',
     blurb: 'Double-wall vacuum insulation keeps drinks cold or hot for hours.',
     priceCents: 3200,
-    image: `${SITE_URL}/store/bottle.png`,
+    image: "image: "https://files.cdn.printful.com/files/0fe/0fe287f2e424030f5a51e616b5a8c90_preview.png"",
     variants: { '22 oz': 5619140659 },
   },
   {
@@ -111,7 +111,7 @@ const PRODUCTS = [
     name: 'Laptop Sleeve',
     blurb: 'Protective, lightweight laptop sleeve available in 13″ and 15″.',
     priceCents: 2600,
-    image: `${SITE_URL}/store/sleeve.png`,
+    image: "image: "https://files.cdn.printful.com/files/6c3/6c3f05a045063c3be698768985f9c4f_preview.png"",
     variants: {
       '13″': 5619140671,
       '15″': 5619140672,
@@ -122,7 +122,7 @@ const PRODUCTS = [
     name: 'Scented Soy Candle',
     blurb: 'Hand-poured 9oz soy candle with White Sage and Lavender scent.',
     priceCents: 2200,
-    image: `${SITE_URL}/store/candle.png`,
+    image: "image: "https://files.cdn.printful.com/files/80b/80b705f21ebae414a7322bc87865bc2_preview.png"",
     variants: { '9 oz': 5619140658 },
   },
 ];
