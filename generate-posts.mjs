@@ -10,6 +10,31 @@ const PORT = process.env.PORT || 3000;
 const MCP_API_KEY = process.env.MCP_API_KEY;
 
 /**
+ * Exponential backoff retry handler for Gemini API calls to gracefully resolve 503 capacity spikes
+ */
+async function generateWithRetry(modelName, contents, config, maxRetries = 3, initialDelayMs = 2000) {
+  let delay = initialDelayMs;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      return await ai.models.generateContent({
+        model: modelName,
+        contents,
+        config
+      });
+    } catch (err) {
+      const is503 = err?.status === 503 || err?.error?.code === 503 || String(err?.message).includes('503');
+      if (is503 && attempt < maxRetries) {
+        console.warn(`⚠️ [marketing-engine] Model busy (503). Retrying in ${delay / 1000}s... (Attempt ${attempt}/${maxRetries})`);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        delay *= 2; // Exponential backoff: 2s -> 4s -> 8s
+      } else {
+        throw err;
+      }
+    }
+  }
+}
+
+/**
  * Sends a cast through your local server's Farcaster bridge route
  */
 async function broadcastCast({ text, embedUrl }) {
@@ -36,7 +61,7 @@ async function broadcastCast({ text, embedUrl }) {
 }
 
 /**
- * Generates the 3 daily posts using Gemini Free Tier
+ * Generates the 3 daily posts using Gemini with retry handling and enforced JSON output
  */
 export async function generateDailyCampaign() {
   const prompt = `
@@ -61,11 +86,11 @@ Format your entire output exclusively as valid JSON without markdown wrapping:
 }
 `;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
-    contents: prompt,
-  });
+  const config = {
+    responseMimeType: "application/json"
+  };
 
+  const response = await generateWithRetry('gemini-2.5-flash', prompt, config);
   const cleanedText = response.text.replace(/```json/g, '').replace(/```/g, '').trim();
   return JSON.parse(cleanedText);
 }

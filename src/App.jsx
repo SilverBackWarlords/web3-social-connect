@@ -74,8 +74,17 @@ export default function App() {
     initApp();
   }, [address]);
 
+  // 🧩 Auto-open Puzzle Modal when deep-linked from Midday Cipher push notification (?open=puzzle)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("open") === "puzzle") {
+      setIsPuzzleOpen(true);
+      setActiveTab("gaming");
+    }
+  }, []);
+
   // Explicit User Action: Safe Farcaster Add Frame & Push Notification Permission Guard
-    const handleEnableNotifications = async () => {
+  const handleEnableNotifications = async () => {
     setNotifRegistering(true);
     try {
       const inMiniApp = await sdk.isInMiniApp();

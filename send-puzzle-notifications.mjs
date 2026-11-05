@@ -22,7 +22,6 @@ const FRONTEND_URL = process.env.FRONTEND_URL || 'https://web3-social-connect.we
  * Sends a Farcaster frame push notification to a registered user token endpoint
  */
 async function sendFarcasterPushNotification(targetUrl, token, notificationPayload) {
-  // Guard against invalid or placeholder test URLs
   if (targetUrl === 'https://api.warpcast.com/v1/notifications') {
     targetUrl = 'https://api.warpcast.com/v1/frame-notifications';
   }
@@ -51,7 +50,7 @@ async function sendFarcasterPushNotification(targetUrl, token, notificationPaylo
 }
 
 /**
- * Queries all users from Firestore and dispatches the Midday Cipher Notification
+ * Queries all users from Firestore and dispatches the Midday Cipher Notification with deep-link parameter
  */
 export async function broadcastMiddayPuzzleNotification() {
   console.log('📡 [notifications] Fetching registered Farcaster notification tokens...');
@@ -65,7 +64,7 @@ export async function broadcastMiddayPuzzleNotification() {
   const notificationPayload = {
     title: '🧠 Midday Cipher is Live!',
     body: "Solve today's Web3 riddle in Sovereign Corridor 3D for +50.00 Sovereign Gold!",
-    targetUrl: `${FRONTEND_URL}/game`,
+    targetUrl: `${FRONTEND_URL}/game?open=puzzle`,
   };
 
   const uuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -76,7 +75,6 @@ export async function broadcastMiddayPuzzleNotification() {
     const user = doc.data();
     if (!user.token || !user.url) continue;
 
-    // Validate token matches required UUID v4 format to prevent API schema rejections
     if (!uuidRegex.test(user.token)) {
       console.warn(`⚠️ [notifications] Skipping FID ${user.fid}: Stored token is not a valid UUID v4 (${user.token})`);
       failCount++;
