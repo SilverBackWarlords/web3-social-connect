@@ -6,6 +6,7 @@ import SovereignAncestryCard from "./components/SovereignAncestryCard";
 import SovereignFeed from "./components/SovereignFeed";
 import SovereignSettings from "./components/SovereignSettings";
 import SupplyChainHub from "./components/SupplyChainHub";
+import MerchandiseStore from "./components/MerchandiseStore";
 import SovereignPassCard from "./components/SovereignPassCard";
 import GamingPage from "./pages/Gaming.jsx";
 import { Web3Backend } from "./api-client";
@@ -249,6 +250,9 @@ export default function App() {
           <button onClick={() => setActiveTab("dashboard")} style={{ flex: 1, padding: "14px", background: activeTab === "dashboard" ? "linear-gradient(135deg, #0284c7, #0369a1)" : "rgba(15, 23, 42, 0.6)", color: "#fff", border: activeTab === "dashboard" ? "1px solid #38bdf8" : "1px solid rgba(30, 41, 59, 0.8)", borderRadius: "10px", cursor: "pointer", fontWeight: "bold", transition: "all 0.2s" }}>
             🏛️ Hub Modules
           </button>
+          <button onClick={() => setActiveTab("merchandise")} style={{ flex: 1, padding: "14px", background: activeTab === "merchandise" ? "linear-gradient(135deg, #0284c7, #0369a1)" : "rgba(15, 23, 42, 0.6)", color: "#fff", border: activeTab === "merchandise" ? "1px solid #38bdf8" : "1px solid rgba(30, 41, 59, 0.8)", borderRadius: "10px", cursor: "pointer", fontWeight: "bold", transition: "all 0.2s" }}>
+            🛍️ Merchandise
+          </button>
           <button onClick={() => setActiveTab("storefront")} style={{ flex: 1, padding: "14px", background: activeTab === "storefront" ? "linear-gradient(135deg, #0284c7, #0369a1)" : "rgba(15, 23, 42, 0.6)", color: "#fff", border: activeTab === "storefront" ? "1px solid #38bdf8" : "1px solid rgba(30, 41, 59, 0.8)", borderRadius: "10px", cursor: "pointer", fontWeight: "bold", transition: "all 0.2s" }}>
             🛒 Gold Storefront
           </button>
@@ -296,6 +300,10 @@ export default function App() {
           </main>
         )}
 
+        {activeTab === "merchandise" && (
+          <MerchandiseStore />
+        )}
+
         {activeTab === "storefront" && (
           <div style={{ background: "rgba(15, 23, 42, 0.9)", padding: "28px", borderRadius: "14px", border: "1px solid rgba(251, 191, 36, 0.3)" }}>
             <h2 style={{ color: "#fbbf24", margin: "0 0 12px 0" }}>Physical Gold Bullion (1 Gram)</h2>
@@ -327,7 +335,7 @@ export default function App() {
               Refund Policy
             </a>
           </div>
-          <p style={{ margin: 0 }}>&copy; 2026 RCS DISTRIBUTION AND RETAIL, LLC. Detroit, Michigan.</p>
+          <p style={{ margin: 0 }}>&copy; 2026 Gemini DApp Companion. Detroit, Michigan.</p>
         </footer>
       </div>
     </div>

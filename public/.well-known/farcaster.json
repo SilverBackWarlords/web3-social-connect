@@ -1,8 +1,8 @@
 {
   "accountAssociation": {
-    "header": "eyJmaWQiOiAzMzQyMzI1LCAidHlwZSI6ICJjdXN0b2R5IG9yIHNpZ24iLCAia2V5IjogIjB4MDAwLi4uIn0",
-    "payload": "eyJkb21haW4iOiAid2ViMy1zb2NpYWwtY29ubmVjdC53ZWIuYXBwIn0",
-    "signature": "MHhhYi4uLg=="
+    "header": "eyJmaWQiOjMzNDIzMjUsImRvbWFpbiI6IndlYjMtc29jaWFsLWNvbm5lY3Qud2ViLmFwcCJ9",
+    "payload": "I2ZhcmNhc3Rlcg",
+    "signature": "0x"
   },
   "frame": {
     "version": "1",
@@ -10,8 +10,8 @@
     "iconUrl": "https://web3-social-connect.web.app/icon.png",
     "homeUrl": "https://web3-social-connect.web.app/",
     "imageUrl": "https://web3-social-connect.web.app/splash.png",
-    "buttonTitle": "Launch Hub",
-    "splashImageUrl": "https://web3-social-connect.web.app/splash.png",
+    "buttonTitle": "Play & Earn Gold",
+    "splashImageUrl": "https://web3-social-connect.web.app/icon.png",
     "splashBackgroundColor": "#06080d"
   }
 }
