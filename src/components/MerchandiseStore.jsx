@@ -12,11 +12,12 @@ export default function MerchandiseStore() {
       .then(data => {
         if (Array.isArray(data)) {
           setProducts(data);
-          // Initialize default sizes
           const defaults = {};
           data.forEach(p => {
             if (p.sizes && p.sizes.length > 0) {
               defaults[p.id] = p.sizes[0];
+            } else {
+              defaults[p.id] = 'ONE';
             }
           });
           setSelectedSizes(defaults);
@@ -34,14 +35,14 @@ export default function MerchandiseStore() {
   };
 
   const handleBuyNow = async (product) => {
-    const size = selectedSizes[product.id] || product.sizes[0];
+    const size = selectedSizes[product.id] || (product.sizes && product.sizes[0]) || 'ONE';
     setCheckoutLoading(product.id);
     try {
       const res = await fetch('/api/store/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          items: [{ id: product.id, size, qty: 1 }]
+          items: [{ productId: product.id, size, quantity: 1 }]
         })
       });
       const data = await res.json();
