@@ -3,6 +3,7 @@ packages:
 
 allowBuilds:
   '@firebase/util': true
+  '@google/genai': false
   '@parcel/watcher': true
   '@reown/appkit': true
   '@stripe/cli': true

@@ -11,6 +11,7 @@ import SovereignPassCard from "./components/SovereignPassCard";
 import GamingPage from "./pages/Gaming.jsx";
 import { Web3Backend } from "./api-client";
 import SovereignSocialCard from "./components/SovereignSocialCard";
+import PuzzleModal from "./components/PuzzleModal";
 
 const BUILDER_CODE_SUFFIX = "62635f6a6738717a7662760b0080218021802180218021802180218021";
 const TARGET_CONTRACT = "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A";
@@ -27,6 +28,8 @@ export default function App() {
   const [serverStatus, setServerStatus] = useState("Connecting...");
   const [txPending, setTxPending] = useState(false);
   const [txStatus, setTxStatus] = useState(null);
+  const [isPuzzleOpen, setIsPuzzleOpen] = useState(false);
+  const [notifRegistering, setNotifRegistering] = useState(false);
 
   const MAX_SANDBOX_CLICKS = 10;
 
@@ -70,6 +73,48 @@ export default function App() {
     }
     initApp();
   }, [address]);
+
+  // Explicit User Action: Safe Farcaster Add Frame & Push Notification Permission Guard
+    const handleEnableNotifications = async () => {
+    setNotifRegistering(true);
+    try {
+      const inMiniApp = await sdk.isInMiniApp();
+      if (!inMiniApp || !sdk.actions?.addFrame) {
+        alert("⚠️ Push notification permissions must be enabled inside the official Warpcast app frame.");
+        return;
+      }
+
+      const addResult = await sdk.actions.addFrame();
+      
+      if (addResult?.notificationDetails) {
+        // Target backend directly to avoid 307 HTTP redirect issues on POST
+        const backendBase = 'https://web3-social-connect.onrender.com';
+
+        const res = await fetch(`${backendBase}/api/notifications/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fid: fcContext?.user?.fid || 3342325,
+            notificationDetails: addResult.notificationDetails
+          })
+        });
+
+        const data = await res.json();
+        if (data.success) {
+          alert("🔔 Success! Push notifications registered for Sovereign updates.");
+        } else {
+          alert("⚠️ Token received but registration failed: " + (data.error || "Unknown error"));
+        }
+      } else {
+        alert("⚠️ Notification prompt was dismissed or already added.");
+      }
+    } catch (err) {
+      console.warn("Farcaster notification registration error:", err);
+      alert("⚠️ Notification prompt error: " + (err.message || "Action not supported in this frame context."));
+    } finally {
+      setNotifRegistering(false);
+    }
+  };
 
   const handleTapAction = async () => {
     if (tapCount >= MAX_SANDBOX_CLICKS) {
@@ -123,7 +168,6 @@ export default function App() {
       let fromAccount = address;
       let provider = null;
 
-      // Dynamically resolve provider based on active surface
       if (surface === "warpcast") {
         try {
           provider = await sdk.wallet.getEthereumProvider();
@@ -182,7 +226,7 @@ export default function App() {
   const handleStripeCheckout = async () => {
     try {
       setTxPending(true);
-      let targetAddress = address; // Fixed: replaced undefined walletAddress with wagmi address hook
+      let targetAddress = address;
 
       if (!targetAddress && typeof window !== 'undefined' && window.ethereum) {
         try {
@@ -233,6 +277,21 @@ export default function App() {
           </div>
           
           <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+            <button 
+              onClick={handleEnableNotifications}
+              disabled={notifRegistering}
+              style={{ background: "linear-gradient(135deg, #7c3aed, #9333ea)", color: "#fff", border: "1px solid #c084fc", padding: "8px 14px", borderRadius: "8px", fontSize: "12px", fontWeight: "bold", cursor: "pointer", boxShadow: "0 0 10px rgba(147, 51, 234, 0.3)" }}
+            >
+              🔔 Enable Notifications
+            </button>
+
+            <button 
+              onClick={() => setIsPuzzleOpen(true)}
+              style={{ background: "linear-gradient(135deg, #059669, #10b981)", color: "#fff", border: "1px solid #34d399", padding: "8px 14px", borderRadius: "8px", fontSize: "12px", fontWeight: "bold", cursor: "pointer", boxShadow: "0 0 10px rgba(16, 185, 129, 0.3)" }}
+            >
+              🧩 Midday Cipher
+            </button>
+
             {fcContext?.user && (
               <button onClick={handleShareCast} style={{ background: "linear-gradient(135deg, #8a63d2, #6b21a8)", color: "#fff", border: "1px solid #a855f7", padding: "8px 14px", borderRadius: "8px", fontSize: "12px", fontWeight: "bold", cursor: "pointer", boxShadow: "0 0 10px rgba(138, 99, 210, 0.3)" }}>
                 🔮 Share Status
@@ -319,6 +378,15 @@ export default function App() {
             <GamingPage goldBalance={goldBalance} tapCount={tapCount} />
           </div>
         )}
+
+        {/* 🧩 Midday Puzzle Overlay Modal */}
+        <PuzzleModal
+          isOpen={isPuzzleOpen}
+          onClose={() => setIsPuzzleOpen(false)}
+          userFid={fcContext?.user?.fid || 3342325}
+          userWalletAddress={address}
+          onGoldRewarded={(newBalance) => setGoldBalance(newBalance)}
+        />
 
         {/* 🏛️ Enterprise Footer */}
         <footer style={{ textAlign: "center", padding: "40px 0 20px 0", marginTop: "60px", borderTop: "1px solid rgba(30, 41, 59, 0.8)", fontSize: "13px", color: "#64748b" }}>

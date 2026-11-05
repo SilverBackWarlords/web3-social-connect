@@ -30,7 +30,7 @@ import admin from 'firebase-admin';
 import crypto from 'crypto';
 import rateLimit from 'express-rate-limit';
 import { ethers } from 'ethers';
-
+import { GoogleGenAI } from '@google/genai';
 import mcpRouter from './mcpRouter.js';
 import createFarcasterBridgeRouter from './farcasterBridgeRoute.js';
 import { globalLimiter, strictLimiter } from './middleware/rateLimiter.js';
@@ -862,6 +862,72 @@ app.get('/api/user/:id', requireDb, async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// Midday Puzzle Verification & Gold Reward Endpoint
+// ---------------------------------------------------------------------------
+app.post('/api/puzzle/verify', tapLimiter, requireDb, async (req, res) => {
+  try {
+    const { answer, walletAddress, fid } = req.body || {};
+    
+    if (!answer || typeof answer !== 'string') {
+      return res.status(400).json({ success: false, error: 'Answer is required.' });
+    }
+
+    // Standardize answer comparison (case-insensitive & trimmed)
+    const cleanAnswer = answer.trim().toLowerCase();
+    
+    // Acceptable answers for common crypto/Base L2 riddles
+    const validAnswers = ['base', 'base l2', 'ethereum base', 'base network', 'l2'];
+    
+    const isCorrect = validAnswers.some(valid => cleanAnswer.includes(valid));
+    if (!isCorrect) {
+      return res.status(400).json({ success: false, error: 'Incorrect solution! Try again.' });
+    }
+
+    // Determine user ID (FID or Wallet Address or default guest)
+    const userId = fid ? String(fid) : (walletAddress ? walletAddress.toLowerCase() : 'guest_user');
+    const today = dayKey();
+    const puzzleDocId = `puzzle_${today}_${userId}`;
+
+    // Prevent double claiming for today's puzzle
+    const claimed = await claimDoc('puzzle_claims', puzzleDocId);
+    if (!claimed) {
+      return res.status(409).json({ success: false, error: "You've already solved today's puzzle!" });
+    }
+
+    // Reward 50.00 Sovereign Gold in Firestore
+    const ref = db.collection('tap_rewards').doc(userId);
+    const rewardAmount = 50.00;
+
+    const result = await db.runTransaction(async (t) => {
+      const snap = await t.get(ref);
+      const d = snap.exists ? snap.data() : {};
+      const currentBalance = d.goldBalance || 0;
+      const newBalance = Math.round((currentBalance + rewardAmount) * 100) / 100;
+
+      t.set(ref, {
+        fid: fid || d.fid || null,
+        walletAddress: walletAddress || d.walletAddress || null,
+        goldBalance: newBalance,
+        lastPuzzleSolved: today,
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
+
+      return { goldBalance: newBalance, rewarded: rewardAmount };
+    });
+
+    return res.json({
+      success: true,
+      message: '🧩 Cipher Solved! 50.00 Sovereign Gold added to your vault.',
+      data: result
+    });
+
+  } catch (err) {
+    console.error('[puzzle-verifier] error:', err.message);
+    return res.status(500).json({ success: false, error: 'Puzzle verification failed.' });
+  }
+});
+
+// ---------------------------------------------------------------------------
 // Stripe Checkout
 // ---------------------------------------------------------------------------
 app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], checkoutLimiter, async (req, res) => {
@@ -1465,6 +1531,193 @@ app.post('/api/fulfill-mint', requireApiKey, requireDb, async (req, res) => {
 app.get('/invoice', (_req, res) => {
   res.set({ 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' });
   res.sendFile(path.join(__dirname, 'public', 'client-invoice.html'));
+});
+
+// ---------------------------------------------------------------------------
+// Gemini AI Integration (Free Tier: gemini-dapp-rcswork)
+// ---------------------------------------------------------------------------
+const geminiApiKey = (process.env.GEMINI_API_KEY || '').trim();
+const ai = geminiApiKey ? new GoogleGenAI({ apiKey: geminiApiKey }) : null;
+
+if (!ai) {
+  console.warn('[gemini] GEMINI_API_KEY is not set: AI generation endpoints will be disabled.');
+}
+
+app.post('/api/ai/generate', globalLimiter, async (req, res) => {
+  try {
+    if (!ai) {
+      return res.status(503).json({ error: 'AI service not configured on server' });
+    }
+
+    const { prompt } = req.body || {};
+    if (!prompt || typeof prompt !== 'string') {
+      return res.status(400).json({ error: 'Valid prompt string is required' });
+    }
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: prompt,
+    });
+
+    return res.json({
+      success: true,
+      text: response.text,
+      model: 'gemini-2.5-flash'
+    });
+  } catch (err) {
+    console.error('[gemini] generation error:', err.message);
+    return res.status(500).json({ error: 'Failed to generate AI response', details: err.message });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Midday Puzzle Verification & Gold Reward Endpoint
+// ---------------------------------------------------------------------------
+app.post('/api/puzzle/verify', tapLimiter, requireDb, async (req, res) => {
+  try {
+    const { answer, walletAddress, fid } = req.body || {};
+    
+    if (!answer || typeof answer !== 'string') {
+      return res.status(400).json({ success: false, error: 'Answer is required.' });
+    }
+
+    const cleanAnswer = answer.trim().toLowerCase();
+    const validAnswers = ['base', 'base l2', 'ethereum base', 'base network', 'l2'];
+    
+    const isCorrect = validAnswers.some(valid => cleanAnswer.includes(valid));
+    if (!isCorrect) {
+      return res.status(400).json({ success: false, error: 'Incorrect solution! Try again.' });
+    }
+
+    const userId = fid ? String(fid) : (walletAddress ? walletAddress.toLowerCase() : 'guest_user');
+    const today = dayKey();
+    const puzzleDocId = `puzzle_${today}_${userId}`;
+
+    const claimed = await claimDoc('puzzle_claims', puzzleDocId);
+    if (!claimed) {
+      return res.status(409).json({ success: false, error: "You've already solved today's puzzle!" });
+    }
+
+    const ref = db.collection('tap_rewards').doc(userId);
+    const rewardAmount = 50.00;
+
+    const result = await db.runTransaction(async (t) => {
+      const snap = await t.get(ref);
+      const d = snap.exists ? snap.data() : {};
+      const currentBalance = d.goldBalance || 0;
+      const newBalance = Math.round((currentBalance + rewardAmount) * 100) / 100;
+
+      t.set(ref, {
+        fid: fid || d.fid || null,
+        walletAddress: walletAddress || d.walletAddress || null,
+        goldBalance: newBalance,
+        lastPuzzleSolved: today,
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
+
+      return { goldBalance: newBalance, rewarded: rewardAmount };
+    });
+
+    return res.json({
+      success: true,
+      message: '🧩 Cipher Solved! 50.00 Sovereign Gold added to your vault.',
+      data: result
+    });
+
+  } catch (err) {
+    console.error('[puzzle-verifier] error:', err.message);
+    return res.status(500).json({ success: false, error: 'Puzzle verification failed.' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Live Farcaster Cast Broadcast Endpoint (Neynar API Integration)
+// ---------------------------------------------------------------------------
+app.post('/api/farcaster/cast', async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization;
+    const token = authHeader && authHeader.split(' ')[1];
+
+    if (!token || token !== process.env.MCP_API_KEY) {
+      return res.status(401).json({ success: false, error: 'Unauthorized MCP token.' });
+    }
+
+    const { text, embedUrl } = req.body || {};
+    if (!text) {
+      return res.status(400).json({ success: false, error: 'Cast text is required.' });
+    }
+
+    const neynarApiKey = process.env.NEYNAR_API_KEY;
+    const signerUuid = process.env.FARCASTER_SIGNER_UUID;
+
+    if (neynarApiKey && signerUuid) {
+      const neynarRes = await fetch('https://api.neynar.com/v2/farcaster/cast', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'api_key': neynarApiKey
+        },
+        body: JSON.stringify({
+          signer_uuid: signerUuid,
+          text: text,
+          embeds: embedUrl ? [{ url: embedUrl }] : []
+        })
+      });
+
+      const neynarData = await neynarRes.json();
+      if (!neynarRes.ok) {
+        throw new Error(neynarData.message || 'Neynar API broadcast failed.');
+      }
+
+      console.log('🚀 [farcaster-LIVE] Cast published successfully! Hash:', neynarData.cast?.hash);
+      return res.json({ success: true, live: true, cast: neynarData.cast });
+    } else {
+      console.warn('⚠️ [farcaster-sim] NEYNAR_API_KEY or FARCASTER_SIGNER_UUID missing. Simulating cast:');
+      console.log(`[farcaster-cast-sim] Text: "${text}" | Embed: ${embedUrl}`);
+      return res.json({ success: true, live: false, simulated: true });
+    }
+  } catch (err) {
+    console.error('[farcaster-cast] Error publishing cast:', err.message);
+    return res.status(500).json({ success: false, error: 'Failed to publish cast.', details: err.message });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Farcaster Mini-App Notification Token Registration Endpoint
+// ---------------------------------------------------------------------------
+app.post('/api/notifications/register', requireDb, async (req, res) => {
+  try {
+    const { fid, notificationDetails } = req.body || {};
+
+    if (!fid) {
+      return res.status(400).json({ success: false, error: 'FID is required.' });
+    }
+
+    if (!notificationDetails || !notificationDetails.token || !notificationDetails.url) {
+      return res.status(400).json({ success: false, error: 'Valid notificationDetails (token and url) are required.' });
+    }
+
+    const userId = String(fid);
+    const ref = db.collection('farcaster_notifications').doc(userId);
+
+    await ref.set({
+      fid: userId,
+      token: notificationDetails.token,
+      url: notificationDetails.url,
+      updatedAt: new Date().toISOString()
+    }, { merge: true });
+
+    console.log(`[notifications] Registered push notification token for FID: ${userId}`);
+
+    return res.json({
+      success: true,
+      message: '🔔 Notifications successfully registered for Sovereign updates!'
+    });
+
+  } catch (err) {
+    console.error('[notifications] registration error:', err.message);
+    return res.status(500).json({ success: false, error: 'Failed to register notification token.' });
+  }
 });
 
 // ---------------------------------------------------------------------------
