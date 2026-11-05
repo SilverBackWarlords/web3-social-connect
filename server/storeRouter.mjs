@@ -11,47 +11,113 @@ const stripe = cleanStripeKey ? new Stripe(cleanStripeKey) : null;
 
 const SITE_URL = process.env.FRONTEND_URL || 'https://web3-social-connect.web.app';
 
-// Production Product Catalog with your verified Printful Variant IDs
+// Full 10-Product Printful Catalog with Verified Variant IDs
 const PRODUCTS = [
   {
-    id: 'sa-tee',
-    name: 'Self-Love Affirmation Tee',
-    blurb: 'Soft cotton tee featuring front print (Black).',
-    priceCents: 2800,
-    image: `${SITE_URL}/store/sa-tee.png`,
-    fileUrl: `${SITE_URL}/store/sa-print-design.png`,
-    variants: {
-      S: 4016,
-      M: 4017,
-      L: 4018,
-      XL: 4019,
-      '2XL': 4020
-    }
-  },
-  {
-    id: 'sa-hoodie',
-    name: 'Socially Acceptable Hoodie',
-    blurb: 'Heavyweight hoodie with self-affirmation chest artwork.',
+    id: 'vintage-hoodie',
+    name: 'Unisex Garment-Dyed Vintage Hoodie',
+    blurb: 'Heavyweight vintage hoodie in G. Dyed Black Rock with custom chest artwork.',
     priceCents: 5400,
-    image: `${SITE_URL}/store/sa-hoodie.png`,
-    fileUrl: `${SITE_URL}/store/sa-print-design.png`,
+    image: 'https://files.cdn.printful.com/files/38e/38e6762b3c3b1df572fbc8499e44c6b2_preview.png',
     variants: {
-      S: 7001,
-      M: 7002,
-      L: 7003,
-      XL: 7004
-    }
+      S: 5619140682,
+      M: 5619140683,
+      L: 5619140684,
+      XL: 5619140685,
+      '2XL': 5619140686,
+      '3XL': 5619140687
+    },
+    sizes: ['S', 'M', 'L', 'XL', '2XL', '3XL']
   },
   {
-    id: 'sa-mug',
-    name: 'Daily Affirmation Mug',
-    blurb: 'Glossy 11 oz ceramic mug with daily self-love reminders.',
-    priceCents: 1800,
-    image: `${SITE_URL}/store/sa-mug.png`,
-    fileUrl: `${SITE_URL}/store/sa-print-design.png`,
+    id: 'classic-tee',
+    name: 'Unisex Classic Tee',
+    blurb: 'Comfortable classic fit cotton tee featuring signature chest artwork.',
+    priceCents: 2800,
+    image: 'https://files.cdn.printful.com/files/81d/81d53af0d24b2b74301c54afcf68f9bf_preview.png',
     variants: {
-      ONE: 1001
-    }
+      S: 5619140660,
+      M: 5619140661,
+      L: 5619140662,
+      XL: 5619140663,
+      '2XL': 5619140664,
+      '3XL': 5619140665,
+      '4XL': 5619140666,
+      '5XL': 5619140667
+    },
+    sizes: ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL']
+  },
+  {
+    id: 'dad-hat',
+    name: 'Dad Hat',
+    blurb: 'Unstructured classic black dad hat with embroidered front logo.',
+    priceCents: 2400,
+    image: 'https://files.cdn.printful.com/files/1c8/1c8a37d7c97d79255ed6a9c922b0d150_preview.png',
+    variants: { ONE: 5619140681 },
+    sizes: ['ONE']
+  },
+  {
+    id: 'black-glossy-mug',
+    name: 'Black Glossy Mug (15 oz)',
+    blurb: 'Stunning 15 oz black glossy ceramic mug.',
+    priceCents: 2000,
+    image: 'https://files.cdn.printful.com/files/7fa/7fa744834a3b966303efadb437c72008_preview.png',
+    variants: { '15 oz': 5619140696 },
+    sizes: ['15 oz']
+  },
+  {
+    id: 'white-glossy-mug',
+    name: 'White Glossy Mug',
+    blurb: 'Classic ceramic glossy mug available in multiple sizes.',
+    priceCents: 1800,
+    image: 'https://files.cdn.printful.com/files/85a/85a628bbe16526c460f6ad919f6b8622_preview.png',
+    variants: { '11 oz': 5619140668, '15 oz': 5619140669, '20 oz': 5619140670 },
+    sizes: ['11 oz', '15 oz', '20 oz']
+  },
+  {
+    id: 'stainless-tumbler',
+    name: 'Stainless Steel Tumbler (20 oz)',
+    blurb: 'Insulated stainless steel tumbler for hot and cold beverages.',
+    priceCents: 3000,
+    image: 'https://files.cdn.printful.com/files/84c/84c2197c0b80bdfb5f6d11b72447b60e_preview.png',
+    variants: { '20 oz': 5619140698 },
+    sizes: ['20 oz']
+  },
+  {
+    id: 'tapered-tumbler',
+    name: 'Tapered Stainless Steel Tumbler (20 oz)',
+    blurb: 'Sleek tapered tumbler design with secure lid.',
+    priceCents: 3000,
+    image: 'https://files.cdn.printful.com/files/607/607cafb1a55e5cc71dd7f61e8b4a49a2_preview.png',
+    variants: { '20 oz': 5619140694 },
+    sizes: ['20 oz']
+  },
+  {
+    id: 'copper-bottle',
+    name: 'Copper Vacuum Insulated Bottle (22 oz)',
+    blurb: 'Double-wall vacuum insulation keeps drinks cold or hot for hours.',
+    priceCents: 3200,
+    image: 'https://files.cdn.printful.com/files/0fe/0fe287f2e424030f5a51e616b5a8c5e1_preview.png',
+    variants: { '22 oz': 5619140654 },
+    sizes: ['22 oz']
+  },
+  {
+    id: 'laptop-sleeve',
+    name: 'Laptop Sleeve',
+    blurb: 'Protective, lightweight laptop sleeve available in 13″ and 15″.',
+    priceCents: 2600,
+    image: 'https://files.cdn.printful.com/files/6c3/6c3f05a045063c3be698768985f9c54b_preview.png',
+    variants: { '13″': 5619140679, '15″': 5619140680 },
+    sizes: ['13″', '15″']
+  },
+  {
+    id: 'soy-candle',
+    name: 'Scented Soy Candle',
+    blurb: 'Hand-poured 9oz soy candle with White Sage and Lavender scent.',
+    priceCents: 2200,
+    image: 'https://files.cdn.printful.com/files/80b/80b705f21ebae414a7322bc87865b9ac_preview.png',
+    variants: { '9 oz': 5619140616 },
+    sizes: ['9 oz']
   }
 ];
 
@@ -64,7 +130,9 @@ router.get('/products', (_req, res) => {
 router.post('/checkout', async (req, res) => {
   try {
     if (!stripe) return res.status(503).json({ error: 'Stripe payments not configured' });
-    const { productId, size, shippingAddress } = req.body || {};
+    const { items } = req.body || {};
+    const primaryItem = items?.[0] || req.body;
+    const { productId, size, shippingAddress, quantity = 1 } = primaryItem;
 
     const product = PRODUCTS.find((p) => p.id === productId);
     if (!product) return res.status(404).json({ error: 'Product not found' });
@@ -84,7 +152,7 @@ router.post('/checkout', async (req, res) => {
             },
             unit_amount: product.priceCents
           },
-          quantity: 1
+          quantity: quantity
         }
       ],
       mode: 'payment',
