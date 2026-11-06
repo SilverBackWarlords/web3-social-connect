@@ -684,7 +684,30 @@ async function executeSwapTransaction(from, to, amountUnits, assertOwner) {
       return res.status(400).json({ error: 'TOKEN_NOT_ALLOWED' });
     }
 
-    let amountStr;
+}
+
+app.post(
+  SWAP_ROUTES,
+  typeof swapLimiter !== 'undefined' ? swapLimiter : (_req, _res, next) => next(),
+  (req, res, next) => {
+    if (process.env.SWAP_KILL_SWITCH === '1' || process.env.MCP_KILL_SWITCH === '1') {
+      return res.status(403).json({ error: 'SWAP_DISABLED' });
+    }
+    return next();
+  },
+  typeof requireApiKey !== 'undefined' ? requireApiKey : (_req, _res, next) => next(),
+  async (req, res) => {
+    let reserved = null;
+    try {
+      const body = req.body || {};
+      const resolveTokenFn = typeof resolveToken === 'function' ? resolveToken : null;
+      if (!resolveTokenFn) return res.status(500).json({ error: 'TOKEN_RESOLVER_UNAVAILABLE' });
+
+      const from = resolveTokenFn(body.tokenAddress || body.fromToken || 'ETH');
+      const to = resolveTokenFn(body.toToken || 'USDC');
+      if (!from || !to || from.symbol === to.symbol) {
+        return res.status(400).json({ error: 'TOKEN_NOT_ALLOWED' });
+      }    let amountStr;
     if (body.amountInWei !== undefined && body.amountInWei !== null) {
       if (!/^\d{1,30}$/.test(String(body.amountInWei)) || from.decimals !== 18) {
         return res.status(400).json({ error: 'INVALID_AMOUNT' });
