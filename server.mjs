@@ -1164,7 +1164,7 @@ app.post('/mcp/query', requireApiKey, async (req, res) => {
         checkedAt: new Date().toISOString()
       };
 
-    // 3. Wallet / Treasury Balance Checker (Resilient with 18-decimal fallback)
+    // 3. Wallet / Treasury Balance Checker (Resilient with isolated call handling)
     } else if (prompt.includes('balance') || prompt.includes('treasury')) {
       const targetAddress = req.body?.address || process.env.DEPLOYER_ADDRESS;
 
@@ -1178,28 +1178,25 @@ app.post('/mcp/query', requireApiKey, async (req, res) => {
           let tokenBalance = '0.0';
 
           if (contractAddress && ethers.isAddress(contractAddress)) {
-            try {
-              const erc20 = new ethers.Contract(
-                contractAddress,
-                [
-                  "function balanceOf(address) view returns (uint256)", 
-                  "function decimals() view returns (uint8)"
-                ],
-                provider
-              );
-              
-              const bal = await erc20.balanceOf(targetAddress);
-              let decimals = 18;
-              try {
-                decimals = Number(await erc20.decimals());
-              } catch (decErr) {
-                console.warn('[DECIMALS-WARN] Falling back to 18 decimals');
-              }
+            const erc20 = new ethers.Contract(
+              contractAddress,
+              [
+                "function balanceOf(address) view returns (uint256)", 
+                "function decimals() view returns (uint8)"
+              ],
+              provider
+            );
+            
+            // Safely check decimals first with fallback
+            const decimals = await erc20.decimals().then(d => Number(d)).catch(() => 18);
 
-              tokenBalance = ethers.formatUnits(bal, decimals);
-            } catch (tokenErr) {
-              console.error('[TOKEN-BALANCE-WARN]', tokenErr.message);
-              tokenBalance = '0.0 (Contract Read Failed)';
+            // Safely query balanceOf independently
+            try {
+              const rawBal = await erc20.balanceOf(targetAddress);
+              tokenBalance = ethers.formatUnits(rawBal, decimals);
+            } catch (balErr) {
+              console.warn('[BALANCE-OF-WARN]', balErr.message);
+              tokenBalance = '0.0';
             }
           }
 
