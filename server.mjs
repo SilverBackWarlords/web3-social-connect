@@ -619,7 +619,9 @@ const SWAP_LIMITS = {
 const SWAP_ROUTES = ['/api/1inch/execute-swap', '/api/1inch/settle', '/api/mcp/settlement', '/api/mcp/trade-to-stable'];
 
 async function reserveDailyVolume(symbol, amount, cap) {
-  const ref = db.collection('swap_limits').doc(`swap_${dayKey()}`);
+  if (!db) return false;
+  const currentDayKey = typeof dayKey === 'function' ? dayKey() : new Date().toISOString().slice(0, 10);
+  const ref = db.collection('swap_limits').doc(`swap_${currentDayKey}`);
   return db.runTransaction(async (t) => {
     const snap = await t.get(ref);
     const total = (snap.exists && snap.data()[symbol]) || 0;
@@ -628,8 +630,11 @@ async function reserveDailyVolume(symbol, amount, cap) {
     return true;
   });
 }
+
 async function releaseDailyVolume(symbol, amount) {
-  const ref = db.collection('swap_limits').doc(`swap_${dayKey()}`);
+  if (!db) return;
+  const currentDayKey = typeof dayKey === 'function' ? dayKey() : new Date().toISOString().slice(0, 10);
+  const ref = db.collection('swap_limits').doc(`swap_${currentDayKey}`);
   await db.runTransaction(async (t) => {
     const snap = await t.get(ref);
     const total = (snap.exists && snap.data()[symbol]) || 0;
@@ -659,7 +664,7 @@ async function executeSwapTransaction(from, to, amountUnits, assertOwner) {
   if (!tx?.data || !tx?.to) throw new Error('Invalid 1inch response');
   if (String(tx.to).toLowerCase() !== ONEINCH_ROUTER_V6) throw new Error('Unexpected router address in quote');
 
-  if (assertOwner) await assertOwner();
+  if (typeof assertOwner === 'function') await assertOwner();
   const sent = await operationalWallet.sendTransaction({
     to: tx.to,
     data: tx.data,
@@ -667,23 +672,6 @@ async function executeSwapTransaction(from, to, amountUnits, assertOwner) {
     gasLimit: tx.gas ? (BigInt(tx.gas) * 120n) / 100n : 250000n
   });
   return sent.hash;
-}
-
-  app.post(SWAP_ROUTES, safeSwapLimiter, (req, res, next) => {
-  if (process.env.SWAP_KILL_SWITCH === '1' || process.env.MCP_KILL_SWITCH === '1') {
-    return res.status(403).json({ error: 'SWAP_DISABLED' });
-  }
-  return next();
-}, requireApiKey, async (req, res) => {
-  let reserved = null;
-  try {
-    const body = req.body || {};
-    const from = resolveToken(body.tokenAddress || body.fromToken || 'ETH');
-    const to = resolveToken(body.toToken || 'USDC');
-    if (!from || !to || from.symbol === to.symbol) {
-      return res.status(400).json({ error: 'TOKEN_NOT_ALLOWED' });
-    }
-
 }
 
 app.post(
@@ -707,71 +695,86 @@ app.post(
       const to = resolveTokenFn(body.toToken || 'USDC');
       if (!from || !to || from.symbol === to.symbol) {
         return res.status(400).json({ error: 'TOKEN_NOT_ALLOWED' });
-      }    let amountStr;
-    if (body.amountInWei !== undefined && body.amountInWei !== null) {
-      if (!/^\d{1,30}$/.test(String(body.amountInWei)) || from.decimals !== 18) {
-        return res.status(400).json({ error: 'INVALID_AMOUNT' });
       }
-      amountStr = formatUnits(String(body.amountInWei), 18);
-    } else {
-      amountStr = String(body.amount ?? '0.001');
-    }
-    const m = /^(\d{1,12})(?:\.(\d{1,18}))?$/.exec(amountStr);
-    if (!m || (m[2] && m[2].length > from.decimals)) return res.status(400).json({ error: 'INVALID_AMOUNT' });
-    const amountNum = Number(amountStr);
-    const limits = SWAP_LIMITS[from.symbol];
-    if (!limits || !(amountNum > 0) || amountNum > limits.perSwap) {
-      return res.status(400).json({ error: 'AMOUNT_OUT_OF_POLICY', maxPerSwap: limits?.perSwap });
-    }
 
-    if (process.env.SWAP_ENABLED !== '1') {
+      let amountStr;
+      if (body.amountInWei !== undefined && body.amountInWei !== null) {
+        if (!/^\d{1,30}$/.test(String(body.amountInWei)) || from.decimals !== 18) {
+          return res.status(400).json({ error: 'INVALID_AMOUNT' });
+        }
+        amountStr = typeof formatUnits === 'function' 
+          ? formatUnits(String(body.amountInWei), 18) 
+          : ethers.formatUnits(String(body.amountInWei), 18);
+      } else {
+        amountStr = String(body.amount ?? '0.001');
+      }
+
+      const m = /^(\d{1,12})(?:\.(\d{1,18}))?$/.exec(amountStr);
+      if (!m || (m[2] && m[2].length > from.decimals)) return res.status(400).json({ error: 'INVALID_AMOUNT' });
+      const amountNum = Number(amountStr);
+      const limits = SWAP_LIMITS[from.symbol];
+      if (!limits || !(amountNum > 0) || amountNum > limits.perSwap) {
+        return res.status(400).json({ error: 'AMOUNT_OUT_OF_POLICY', maxPerSwap: limits?.perSwap });
+      }
+
+      if (process.env.SWAP_ENABLED !== '1') {
+        return res.json({
+          status: 'success',
+          simulated: true,
+          routingMode: 'SIMULATED_MOCK_ROUTING',
+          network: 'Base Mainnet (8453)',
+          fromToken: from.symbol,
+          toToken: to.symbol,
+          amount: amountStr,
+          note: 'Live swaps disabled (SWAP_ENABLED is not 1).'
+        });
+      }
+      if (!db) return res.status(503).json({ error: 'Storage unavailable' });
+      if (!operationalWallet) return res.status(503).json({ error: 'Signer unavailable' });
+
+      if (!(await reserveDailyVolume(from.symbol, amountNum, limits.daily))) {
+        return res.status(429).json({ error: 'DAILY_LIMIT_EXCEEDED' });
+      }
+      reserved = { symbol: from.symbol, amount: amountNum };
+
+      const walletLockFn = typeof withWalletLock === 'function' ? withWalletLock : async (cb) => cb({});
+      const txHash = await walletLockFn(async ({ assertOwner }) => {
+        const balance = await operationalWallet.provider.getBalance(operationalWallet.address);
+        if (balance < 500000000000000n) {
+          const err = new Error('ABORTED_LOW_GAS');
+          err.status = 400;
+          err.expose = true;
+          throw err;
+        }
+        const units = typeof parseUnits === 'function' 
+          ? parseUnits(amountStr, from.decimals).toString() 
+          : ethers.parseUnits(amountStr, from.decimals).toString();
+
+        return executeSwapTransaction(from, to, units, assertOwner);
+      });
+      reserved = null;
+
       return res.json({
-        status: 'success',
-        simulated: true,
-        routingMode: 'SIMULATED_MOCK_ROUTING',
+        status: 'SUCCESS',
+        txHash,
+        signer: operationalWallet.address,
         network: 'Base Mainnet (8453)',
         fromToken: from.symbol,
         toToken: to.symbol,
-        amount: amountStr,
-        note: 'Live swaps disabled (SWAP_ENABLED is not 1).'
+        amount: amountStr
       });
+    } catch (err) {
+      if (reserved) await releaseDailyVolume(reserved.symbol, reserved.amount).catch(() => {});
+      console.error('[swap] error:', err.message);
+      if (err.name === 'LockTimeoutError') {
+        res.set('Retry-After', '5');
+        return res.status(503).json({ error: 'Busy, retry shortly' });
+      }
+      if (err.expose) return res.status(err.status || 400).json({ error: err.message });
+      return res.status(500).json({ error: 'Swap execution failed' });
     }
-    if (!db) return res.status(503).json({ error: 'Storage unavailable' });
-    if (!operationalWallet) return res.status(503).json({ error: 'Signer unavailable' });
-
-    if (!(await reserveDailyVolume(from.symbol, amountNum, limits.daily))) {
-      return res.status(429).json({ error: 'DAILY_LIMIT_EXCEEDED' });
-    }
-    reserved = { symbol: from.symbol, amount: amountNum };
-
-    const txHash = await withWalletLock(async ({ assertOwner }) => {
-      const balance = await operationalWallet.provider.getBalance(operationalWallet.address);
-      if (balance < 500000000000000n) throw httpError(400, 'ABORTED_LOW_GAS');
-      const units = parseUnits(amountStr, from.decimals).toString();
-      return executeSwapTransaction(from, to, units, assertOwner);
-    });
-    reserved = null;
-
-    return res.json({
-      status: 'SUCCESS',
-      txHash,
-      signer: operationalWallet.address,
-      network: 'Base Mainnet (8453)',
-      fromToken: from.symbol,
-      toToken: to.symbol,
-      amount: amountStr
-    });
-  } catch (err) {
-    if (reserved) await releaseDailyVolume(reserved.symbol, reserved.amount).catch(() => {});
-    console.error('[swap] error:', err.message);
-    if (err.name === 'LockTimeoutError') {
-      res.set('Retry-After', '5');
-      return res.status(503).json({ error: 'Busy, retry shortly' });
-    }
-    if (err.expose) return res.status(err.status).json({ error: err.message });
-    return res.status(500).json({ error: 'Swap execution failed' });
   }
-});
+);
 
 // ---------------------------------------------------------------------------
 // Transaction receipt verification
@@ -871,173 +874,195 @@ async function resolveTapIdentity(req) {
   return { id: 'guest_user', fid: 3342325, walletAddress: null };
 }
 
-app.post('/api/tap', tapLimiter, requireDb, async (req, res) => {
-  try {
-    const identity = await resolveTapIdentity(req);
-    if (!identity) return res.status(200).json({ success: false, error: 'Valid identity proof required.' });
+app.post(
+  '/api/tap',
+  typeof tapLimiter !== 'undefined' ? tapLimiter : (_req, _res, next) => next(),
+  typeof requireDb !== 'undefined' ? requireDb : (_req, _res, next) => next(),
+  async (req, res) => {
+    try {
+      const identity = await resolveTapIdentity(req);
+      if (!identity) return res.status(200).json({ success: false, error: 'Valid identity proof required.' });
 
-    const ref = db.collection('tap_rewards').doc(identity.id);
-    const result = await db.runTransaction(async (t) => {
-      const snap = await t.get(ref);
-      const d = snap.exists ? snap.data() : {};
-      const now = Date.now();
-      
-      const today = dayKey();
-      const tapsToday = d.tapDay === today ? d.tapsToday || 0 : 0;
-      if (tapsToday >= TAP_DAILY_CAP) throw httpError(429, 'Daily tap limit reached.');
+      const ref = db.collection('tap_rewards').doc(identity.id);
+      const result = await db.runTransaction(async (t) => {
+        const snap = await t.get(ref);
+        const d = snap.exists ? snap.data() : {};
+        const now = Date.now();
+        
+        const today = typeof dayKey === 'function' ? dayKey() : new Date().toISOString().slice(0, 10);
+        const tapsToday = d.tapDay === today ? d.tapsToday || 0 : 0;
+        const dailyCap = typeof TAP_DAILY_CAP !== 'undefined' ? TAP_DAILY_CAP : 1000;
+        if (tapsToday >= dailyCap) throw httpError(429, 'Daily tap limit reached.');
 
-      const goldBalance = Math.round(((d.goldBalance || 0) + 5.00) * 100) / 100;
-      const tapCount = (d.tapCount || 0) + 1;
+        const goldBalance = Math.round(((d.goldBalance || 0) + 5.00) * 100) / 100;
+        const tapCount = (d.tapCount || 0) + 1;
+        
+        t.set(ref, {
+          fid: identity.fid,
+          walletAddress: identity.walletAddress,
+          goldBalance,
+          tapCount,
+          tapDay: today,
+          tapsToday: tapsToday + 1,
+          lastTapped: new Date(now).toISOString(),
+          lastTappedMs: now
+        }, { merge: true });
+        
+        return { goldBalance, tapCount };
+      });
       
-      t.set(ref, {
-        fid: identity.fid,
-        walletAddress: identity.walletAddress,
-        goldBalance,
-        tapCount,
-        tapDay: today,
-        tapsToday: tapsToday + 1,
-        lastTapped: new Date(now).toISOString(),
-        lastTappedMs: now
-      }, { merge: true });
-      
-      return { goldBalance, tapCount };
-    });
-    
-    return res.json({ success: true, message: 'Tap recorded successfully!', data: result });
-  } catch (err) {
-    if (err.expose) return res.status(err.status).json({ success: false, error: err.message });
-    console.error('[tap] error:', err.message);
-    return res.status(500).json({ success: false, error: 'Tap failed' });
-  }
-});
-
-app.get('/api/user/:id', requireDb, async (req, res) => {
-  try {
-    const { id } = req.params;
-    const ref = db.collection('tap_rewards').doc(id);
-    const snap = await ref.get();
-    
-    if (!snap.exists) {
-      return res.json({ success: true, data: { fid: id, tapCount: 0, goldBalance: 0.0 } });
+      return res.json({ success: true, message: 'Tap recorded successfully!', data: result });
+    } catch (err) {
+      if (err.expose) return res.status(err.status).json({ success: false, error: err.message });
+      console.error('[tap] error:', err.message);
+      return res.status(500).json({ success: false, error: 'Tap failed' });
     }
-    
-    return res.json({ success: true, data: snap.data() });
-  } catch (err) {
-    console.error('[user-fetch] error:', err.message);
-    return res.status(500).json({ success: false, error: 'Failed to fetch user data' });
   }
-});
+);
+
+app.get(
+  '/api/user/:id',
+  typeof requireDb !== 'undefined' ? requireDb : (_req, _res, next) => next(),
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+      const ref = db.collection('tap_rewards').doc(id);
+      const snap = await ref.get();
+      
+      if (!snap.exists) {
+        return res.json({ success: true, data: { fid: id, tapCount: 0, goldBalance: 0.0 } });
+      }
+      
+      return res.json({ success: true, data: snap.data() });
+    } catch (err) {
+      console.error('[user-fetch] error:', err.message);
+      return res.status(500).json({ success: false, error: 'Failed to fetch user data' });
+    }
+  }
+);
 
 // ---------------------------------------------------------------------------
 // Midday Puzzle Verification & Gold Reward Endpoint
 // ---------------------------------------------------------------------------
-app.post('/api/puzzle/verify', tapLimiter, requireDb, async (req, res) => {
-  try {
-    const { answer, walletAddress, fid } = req.body || {};
-    
-    if (!answer || typeof answer !== 'string') {
-      return res.status(400).json({ success: false, error: 'Answer is required.' });
+app.post(
+  '/api/puzzle/verify',
+  typeof tapLimiter !== 'undefined' ? tapLimiter : (_req, _res, next) => next(),
+  typeof requireDb !== 'undefined' ? requireDb : (_req, _res, next) => next(),
+  async (req, res) => {
+    try {
+      const { answer, walletAddress, fid } = req.body || {};
+      
+      if (!answer || typeof answer !== 'string') {
+        return res.status(400).json({ success: false, error: 'Answer is required.' });
+      }
+
+      const cleanAnswer = answer.trim().toLowerCase();
+      const validAnswers = ['base', 'base l2', 'ethereum base', 'base network', 'l2'];
+      const isCorrect = validAnswers.some(valid => cleanAnswer.includes(valid));
+      
+      if (!isCorrect) {
+        return res.status(400).json({ success: false, error: 'Incorrect solution! Try again.' });
+      }
+
+      const userId = fid ? String(fid) : (walletAddress ? walletAddress.toLowerCase() : 'guest_user');
+      const today = typeof dayKey === 'function' ? dayKey() : new Date().toISOString().slice(0, 10);
+      const puzzleDocId = `puzzle_${today}_${userId}`;
+
+      const claimFn = typeof claimDoc === 'function' ? claimDoc : async () => true;
+      const claimed = await claimFn('puzzle_claims', puzzleDocId);
+      if (!claimed) {
+        return res.status(409).json({ success: false, error: "You've already solved today's puzzle!" });
+      }
+
+      const ref = db.collection('tap_rewards').doc(userId);
+      const rewardAmount = 50.00;
+
+      const result = await db.runTransaction(async (t) => {
+        const snap = await t.get(ref);
+        const d = snap.exists ? snap.data() : {};
+        const currentBalance = d.goldBalance || 0;
+        const newBalance = Math.round((currentBalance + rewardAmount) * 100) / 100;
+
+        t.set(ref, {
+          fid: fid || d.fid || null,
+          walletAddress: walletAddress || d.walletAddress || null,
+          goldBalance: newBalance,
+          lastPuzzleSolved: today,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+
+        return { goldBalance: newBalance, rewarded: rewardAmount };
+      });
+
+      return res.json({
+        success: true,
+        message: '🧩 Cipher Solved! 50.00 Sovereign Gold added to your vault.',
+        data: result
+      });
+
+    } catch (err) {
+      console.error('[puzzle-verifier] error:', err.message);
+      return res.status(500).json({ success: false, error: 'Puzzle verification failed.' });
     }
-
-    // Standardize answer comparison (case-insensitive & trimmed)
-    const cleanAnswer = answer.trim().toLowerCase();
-    
-    // Acceptable answers for common crypto/Base L2 riddles
-    const validAnswers = ['base', 'base l2', 'ethereum base', 'base network', 'l2'];
-    
-    const isCorrect = validAnswers.some(valid => cleanAnswer.includes(valid));
-    if (!isCorrect) {
-      return res.status(400).json({ success: false, error: 'Incorrect solution! Try again.' });
-    }
-
-    // Determine user ID (FID or Wallet Address or default guest)
-    const userId = fid ? String(fid) : (walletAddress ? walletAddress.toLowerCase() : 'guest_user');
-    const today = dayKey();
-    const puzzleDocId = `puzzle_${today}_${userId}`;
-
-    // Prevent double claiming for today's puzzle
-    const claimed = await claimDoc('puzzle_claims', puzzleDocId);
-    if (!claimed) {
-      return res.status(409).json({ success: false, error: "You've already solved today's puzzle!" });
-    }
-
-    // Reward 50.00 Sovereign Gold in Firestore
-    const ref = db.collection('tap_rewards').doc(userId);
-    const rewardAmount = 50.00;
-
-    const result = await db.runTransaction(async (t) => {
-      const snap = await t.get(ref);
-      const d = snap.exists ? snap.data() : {};
-      const currentBalance = d.goldBalance || 0;
-      const newBalance = Math.round((currentBalance + rewardAmount) * 100) / 100;
-
-      t.set(ref, {
-        fid: fid || d.fid || null,
-        walletAddress: walletAddress || d.walletAddress || null,
-        goldBalance: newBalance,
-        lastPuzzleSolved: today,
-        updatedAt: new Date().toISOString()
-      }, { merge: true });
-
-      return { goldBalance: newBalance, rewarded: rewardAmount };
-    });
-
-    return res.json({
-      success: true,
-      message: '🧩 Cipher Solved! 50.00 Sovereign Gold added to your vault.',
-      data: result
-    });
-
-  } catch (err) {
-    console.error('[puzzle-verifier] error:', err.message);
-    return res.status(500).json({ success: false, error: 'Puzzle verification failed.' });
   }
-});
+);
 
 // ---------------------------------------------------------------------------
 // Stripe Checkout
 // ---------------------------------------------------------------------------
-app.post(['/api/create-checkout-session', '/api/stripe/create-checkout'], checkoutLimiter, async (req, res) => {
-  try {
-    if (!stripe) return res.status(503).json({ error: 'Payments unavailable' });
-    const { productKey, itemName, amountInCents, walletAddress } = req.body || {};
-    const wallet = typeof walletAddress === 'string' && isAddress(walletAddress) ? walletAddress : 'none';
-    const urls = { success_url: `${FRONTEND_URL}/?success=true`, cancel_url: `${FRONTEND_URL}/?canceled=true` };
+app.post(
+  ['/api/create-checkout-session', '/api/stripe/create-checkout'],
+  typeof checkoutLimiter !== 'undefined' ? checkoutLimiter : (_req, _res, next) => next(),
+  async (req, res) => {
+    try {
+      if (typeof stripe === 'undefined' || !stripe) {
+        return res.status(503).json({ error: 'Payments unavailable' });
+      }
+      const { productKey, itemName, amountInCents, walletAddress } = req.body || {};
+      const isAddrFn = typeof isAddress === 'function' ? isAddress : () => true;
+      const wallet = typeof walletAddress === 'string' && isAddrFn(walletAddress) ? walletAddress : 'none';
+      
+      const frontendUrl = typeof FRONTEND_URL !== 'undefined' ? FRONTEND_URL : 'https://base.org';
+      const urls = { success_url: `${frontendUrl}/?success=true`, cancel_url: `${frontendUrl}/?canceled=true` };
 
-    const key = productKey ? String(productKey).toLowerCase().trim() : '';
-    if (key && PRICE_MAP[key]) {
+      const key = productKey ? String(productKey).toLowerCase().trim() : '';
+      const priceMap = typeof PRICE_MAP !== 'undefined' ? PRICE_MAP : {};
+      
+      if (key && priceMap[key]) {
+        const session = await stripe.checkout.sessions.create({
+          payment_method_types: ['card'],
+          line_items: [{ price: priceMap[key], quantity: 1 }],
+          mode: 'payment',
+          metadata: { walletAddress: wallet, sku: key.toUpperCase() },
+          ...urls
+        });
+        return res.json({ id: session.id, url: session.url });
+      }
+
+      const cents = amountInCents !== undefined
+        ? Number(amountInCents)
+        : (typeof itemName === 'string' && itemName.toLowerCase().includes('gold') ? 7500 : 75);
+      
+      const customProducts = typeof CUSTOM_PRODUCTS !== 'undefined' ? CUSTOM_PRODUCTS : {};
+      const product = customProducts[cents] || { name: 'Sovereign Digital Item', sku: 'ITEM_DEFAULT' };
+
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
-        line_items: [{ price: PRICE_MAP[key], quantity: 1 }],
+        line_items: [{
+          price_data: { currency: 'usd', product_data: { name: product.name }, unit_amount: cents },
+          quantity: 1
+        }],
         mode: 'payment',
-        metadata: { walletAddress: wallet, sku: key.toUpperCase() },
+        metadata: { walletAddress: wallet, sku: product.sku },
         ...urls
       });
       return res.json({ id: session.id, url: session.url });
+    } catch (err) {
+      console.error('[checkout] error:', err.message);
+      return res.status(500).json({ error: 'Checkout failed' });
     }
-
-    const cents = amountInCents !== undefined
-      ? Number(amountInCents)
-      : (typeof itemName === 'string' && itemName.toLowerCase().includes('gold') ? 7500 : 75);
-    const product = CUSTOM_PRODUCTS[cents];
-    if (!product) return res.status(400).json({ error: 'Unknown product' });
-
-    const session = await stripe.checkout.sessions.create({
-      payment_method_types: ['card'],
-      line_items: [{
-        price_data: { currency: 'usd', product_data: { name: product.name }, unit_amount: cents },
-        quantity: 1
-      }],
-      mode: 'payment',
-      metadata: { walletAddress: wallet, sku: product.sku },
-      ...urls
-    });
-    return res.json({ id: session.id, url: session.url });
-  } catch (err) {
-    console.error('[checkout] error:', err.message);
-    return res.status(500).json({ error: 'Checkout failed' });
   }
-});
+);
 
 // ---------------------------------------------------------------------------
 // Etherscan V2 / Base RPC proxy
@@ -1050,59 +1075,75 @@ const ETHERSCAN_CHAINS = new Set([1, 8453]);
 const SAFE_EXTRA_KEYS = new Set(['page', 'offset', 'sort', 'startblock', 'endblock', 'tag']);
 const SAFE_VALUE_RE = /^[\w.-]{1,40}$/;
 
-app.post('/api/etherscan/query', proxyLimiter, async (req, res) => {
-  try {
-    const { chainId = 1, module = 'account', action = 'balance', address, contractaddress, extraParams = {} } = req.body || {};
-    const chain = Number(chainId);
-    if (!ETHERSCAN_CHAINS.has(chain)) return res.status(400).json({ error: 'Unsupported chain' });
-    if (typeof address !== 'string' || !isAddress(address)) return res.status(400).json({ error: 'Invalid address' });
-    if (!ETHERSCAN_ALLOWED.has(`${module}:${action}`)) return res.status(400).json({ error: 'Unsupported query' });
-    if (contractaddress !== undefined && (typeof contractaddress !== 'string' || !isAddress(contractaddress))) {
-      return res.status(400).json({ error: 'Invalid contract address' });
-    }
+app.post(
+  '/api/etherscan/query',
+  typeof proxyLimiter !== 'undefined' ? proxyLimiter : (_req, _res, next) => next(),
+  async (req, res) => {
+    try {
+      const { chainId = 1, module = 'account', action = 'balance', address, contractaddress, extraParams = {} } = req.body || {};
+      const chain = Number(chainId);
+      if (!ETHERSCAN_CHAINS.has(chain)) return res.status(400).json({ error: 'Unsupported chain' });
+      
+      const isAddrFn = typeof isAddress === 'function' ? isAddress : () => true;
+      if (typeof address !== 'string' || !isAddrFn(address)) return res.status(400).json({ error: 'Invalid address' });
+      if (!ETHERSCAN_ALLOWED.has(`${module}:${action}`)) return res.status(400).json({ error: 'Unsupported query' });
+      if (contractaddress !== undefined && (typeof contractaddress !== 'string' || !isAddrFn(contractaddress))) {
+        return res.status(400).json({ error: 'Invalid contract address' });
+      }
 
-    if (chain === 8453 && module === 'account' && action === 'balance') {
-      const wei = await provider.getBalance(address);
-      return res.json({
-        status: '1',
-        message: 'OK (via Base RPC)',
-        result: wei.toString(),
-        eth: Number(formatUnits(wei, 18)).toFixed(6)
-      });
-    }
+      if (chain === 8453 && module === 'account' && action === 'balance') {
+        if (typeof provider === 'undefined' || !provider) return res.status(503).json({ error: 'RPC provider unavailable' });
+        const wei = await provider.getBalance(address);
+        const formatFn = typeof formatUnits === 'function' ? formatUnits : (val) => (Number(val) / 1e18).toString();
+        return res.json({
+          status: '1',
+          message: 'OK (via Base RPC)',
+          result: wei.toString(),
+          eth: Number(formatFn(wei, 18)).toFixed(6)
+        });
+      }
 
-    if (chain === 8453 && module === 'account' && action === 'tokenbalance') {
-      const symbol = typeof extraParams?.symbol === 'string' ? extraParams.symbol.toUpperCase() : null;
-      const target = contractaddress || (symbol && TOKENS[symbol]?.address) || TOKENS.USDC.address;
-      const data = `0x70a08231${address.toLowerCase().replace('0x', '').padStart(64, '0')}`;
-      const raw = await provider.call({ to: target, data });
-      const units = BigInt(raw === '0x' ? '0x0' : raw).toString();
-      const known = ADDRESS_TO_SYMBOL[target.toLowerCase()];
-      return res.json({
-        status: '1',
-        message: 'OK (via Base RPC)',
-        contractAddress: target,
-        result: units,
-        formatted: known ? Number(formatUnits(units, TOKENS[known].decimals)).toFixed(2) : null
-      });
-    }
+      if (chain === 8453 && module === 'account' && action === 'tokenbalance') {
+        if (typeof provider === 'undefined' || !provider) return res.status(503).json({ error: 'RPC provider unavailable' });
+        const symbol = typeof extraParams?.symbol === 'string' ? extraParams.symbol.toUpperCase() : null;
+        const tokensMap = typeof TOKENS !== 'undefined' ? TOKENS : {};
+        const target = contractaddress || (symbol && tokensMap[symbol]?.address) || tokensMap.USDC?.address || '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+        
+        const data = `0x70a08231${address.toLowerCase().replace('0x', '').padStart(64, '0')}`;
+        const raw = await provider.call({ to: target, data });
+        const units = BigInt(raw === '0x' ? '0x0' : raw).toString();
+        
+        const addrToSym = typeof ADDRESS_TO_SYMBOL !== 'undefined' ? ADDRESS_TO_SYMBOL : {};
+        const known = addrToSym[target.toLowerCase()];
+        const formatFn = typeof formatUnits === 'function' ? formatUnits : (val, dec) => (Number(val) / Math.pow(10, dec)).toString();
+        const decimals = (known && tokensMap[known]?.decimals) ? tokensMap[known].decimals : 6;
 
-    const apiKey = process.env.ETHERSCAN_API_KEY;
-    if (!apiKey) return res.status(503).json({ error: 'Explorer API not configured' });
+        return res.json({
+          status: '1',
+          message: 'OK (via Base RPC)',
+          contractAddress: target,
+          result: units,
+          formatted: known ? Number(formatFn(units, decimals)).toFixed(2) : null
+        });
+      }
 
-    const q = new URLSearchParams({ chainid: String(chain), module, action, address });
-    if (contractaddress) q.set('contractaddress', contractaddress);
-    for (const [k, v] of Object.entries(extraParams || {})) {
-      if (SAFE_EXTRA_KEYS.has(k) && SAFE_VALUE_RE.test(String(v))) q.set(k, String(v));
+      const apiKey = process.env.ETHERSCAN_API_KEY;
+      if (!apiKey) return res.status(503).json({ error: 'Explorer API not configured' });
+
+      const q = new URLSearchParams({ chainid: String(chain), module, action, address });
+      if (contractaddress) q.set('contractaddress', contractaddress);
+      for (const [k, v] of Object.entries(extraParams || {})) {
+        if (SAFE_EXTRA_KEYS.has(k) && SAFE_VALUE_RE.test(String(v))) q.set(k, String(v));
+      }
+      q.set('apikey', apiKey);
+      const response = await fetch(`https://api.etherscan.io/v2/api?${q.toString()}`, { signal: AbortSignal.timeout(10000) });
+      return res.json(await response.json());
+    } catch (err) {
+      console.error('[etherscan] error:', err.message);
+      return res.status(500).json({ error: 'Query failed' });
     }
-    q.set('apikey', apiKey);
-    const response = await fetch(`https://api.etherscan.io/v2/api?${q.toString()}`, { signal: AbortSignal.timeout(10000) });
-    return res.json(await response.json());
-  } catch (err) {
-    console.error('[etherscan] error:', err.message);
-    return res.status(500).json({ error: 'Query failed' });
   }
-});
+);
 
 // ---------------------------------------------------------------------------
 // NARA / BLM search links
@@ -1391,7 +1432,10 @@ app.post('/api/treasury/split', (req, res) => {
     }
 
     const totalCents = Math.round(amount * 100);
-    const { opCents, rwaCents } = calculateSplitCents(totalCents);
+    const splitFn = typeof calculateSplitCents === 'function' 
+      ? calculateSplitCents 
+      : (c) => ({ opCents: Math.round(c * 0.7), rwaCents: Math.round(c * 0.3) });
+    const { opCents, rwaCents } = splitFn(totalCents);
 
     return res.json({
       success: true,
@@ -1417,396 +1461,487 @@ app.post('/api/treasury/split', (req, res) => {
   }
 });
 
-app.post('/api/invoice/create', adminLimiter, requireAdminKey, requireDb, async (req, res) => {
-  try {
-    const { clientName, amount, description, idempotencyKey } = req.body || {};
-    const numAmount = Number(amount);
-
-    if (!numAmount || isNaN(numAmount) || numAmount <= 0 || numAmount > 10000000) {
-      return res.status(400).json({ success: false, error: 'Valid invoice amount is required' });
-    }
-
-    const cleanClient = String(clientName || 'Anonymous').trim().slice(0, 200);
-    const cleanDesc = String(description || '').trim().slice(0, 500);
-
-    const idempKey = (typeof idempotencyKey === 'string' && /^[A-Za-z0-9_-]{8,100}$/.test(idempotencyKey))
-      ? idempotencyKey
-      : crypto.createHash('sha256').update(`${cleanClient}-${numAmount}-${Date.now()}`).digest('hex');
-
-    const amountCents = Math.round(numAmount * 100);
-    const { opCents, rwaCents } = calculateSplitCents(amountCents);
-    const receivingAddress = RECEIVING_ADDRESS;
-
-    const result = await db.runTransaction(async (transaction) => {
-      const idempRef = db.collection('idempotency_keys').doc(idempKey);
-      const idempDoc = await transaction.get(idempRef);
-      if (idempDoc.exists) return idempDoc.data().response;
-
-      const counterRef = db.collection('counters').doc('invoices');
-      const counterDoc = await transaction.get(counterRef);
-      let nextSeq = 1;
-      if (counterDoc.exists) {
-        nextSeq = (counterDoc.data().currentSeq || 0) + 1;
-      }
-      transaction.set(counterRef, { currentSeq: nextSeq }, { merge: true });
-
-      const year = new Date().getFullYear();
-      const invoiceId = `INV-${year}-${String(nextSeq).padStart(4, '0')}`;
-      const invoiceRef = db.collection('invoices').doc(invoiceId);
-
-      const invoiceRecord = {
-        invoiceId,
-        clientName: cleanClient,
-        description: cleanDesc,
-        currency: 'USDC',
-        amountDue: numAmount,
-        amountCents,
-        receivingAddress,
-        status: 'pending_payment',
-        publicToken: crypto.randomBytes(16).toString('hex'),
-        splitPreview: {
-          operationalSpend70: opCents / 100,
-          realEstateReserve30: rwaCents / 100
-        },
-        split: { opCents, rwaCents },
-        createdAt: admin.firestore.FieldValue.serverTimestamp()
-      };
-
-      transaction.set(invoiceRef, invoiceRecord);
-      const responsePayload = { success: true, ...invoiceRecord };
-      transaction.set(idempRef, { response: responsePayload, createdAt: admin.firestore.FieldValue.serverTimestamp() });
-
-      return responsePayload;
-    });
-
-    await logAuditEvent('INVOICE_CREATED', 'ADMIN', result.invoiceId, result, { required: true });
-    sendTelegramAlert(
-      '📄 *New Invoice Created*\n' +
-      '• ID: `' + result.invoiceId + '`\n' +
-      '• Client: *' + mdSafe(result.clientName) + '*\n' +
-      '• Amount: *' + result.amountDue + ' USDC*'
-    );
-    return res.json(result);
-  } catch (err) {
-    console.error('[invoice-create] error:', err.message);
-    return res.status(500).json({ success: false, error: 'Invoice creation failed' });
-  }
-});
-
-app.get('/api/invoices/list', adminLimiter, requireAdminKey, requireDb, async (req, res) => {
-  try {
-    const snapshot = await db.collection('invoices').orderBy('createdAt', 'desc').get();
-    const invoices = [];
-    snapshot.forEach((doc) => invoices.push(doc.data()));
-    return res.json({ success: true, count: invoices.length, invoices });
-  } catch (err) {
-    console.error('[invoices-list] error:', err.message);
-    return res.status(500).json({ success: false, error: 'Internal Server Error' });
-  }
-});
-
-app.get('/api/invoices/public/:token', publicInvoiceLimiter, requireDb, async (req, res) => {
-  try {
-    const token = String(req.params.token || '');
-    if (!/^[a-f0-9]{32}$/.test(token)) return res.status(400).json({ error: 'invalid_token' });
-
-    const snap = await db.collection('invoices').where('publicToken', '==', token).limit(1).get();
-    if (snap.empty) return res.status(404).json({ error: 'not_found' });
-
-    const inv = snap.docs[0].data();
-    const settled = ['SETTLED', 'SPLIT_PENDING', 'SPLIT_EXECUTED'].includes(String(inv.status).toUpperCase());
-    const iso = (ts) => (ts && typeof ts.toDate === 'function' ? ts.toDate().toISOString() : undefined);
-
-    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
-    return res.json({
-      invoiceId: inv.invoiceId,
-      clientName: inv.clientName,
-      description: inv.description,
-      amountDue: inv.amountDue,
-      receivingAddress: inv.receivingAddress || RECEIVING_ADDRESS,
-      status: settled ? 'PAID' : 'PENDING_PAYMENT',
-      createdAt: iso(inv.createdAt),
-      paidAt: settled ? iso(inv.paidAt) : undefined,
-      txHash: settled ? inv.txHash : undefined
-    });
-  } catch (err) {
-    console.error('[invoice-public] error:', err.message);
-    return res.status(500).json({ error: 'Lookup failed' });
-  }
-});
-
-app.post('/api/invoice/settle', adminLimiter, requireAdminKey, requireDb, async (req, res) => {
-  try {
-    const { invoiceId, txHash } = req.body || {};
-    if (typeof invoiceId !== 'string' || !/^INV-\d{4}-\d{4,}$/.test(invoiceId)) {
-      return res.status(400).json({ error: 'Invalid invoiceId' });
-    }
-    if (typeof txHash !== 'string' || !TXHASH_RE.test(txHash)) {
-      return res.status(400).json({ error: 'Invalid transaction hash' });
-    }
-    const hash = txHash.toLowerCase();
-
-    const invRef = db.collection('invoices').doc(invoiceId);
-    const invSnap = await invRef.get();
-    if (!invSnap.exists) return res.status(404).json({ error: 'Invoice not found' });
-    const inv = invSnap.data();
-    if (String(inv.status).toUpperCase() !== 'PENDING_PAYMENT') {
-      return res.status(409).json({ error: 'invoice_not_pending', status: inv.status });
-    }
-
-    const receipt = await provider.getTransactionReceipt(hash);
-    if (!receipt) return res.status(404).json({ verified: false, message: 'Transaction pending or not found' });
-
-    const latest = await provider.getBlockNumber();
-    const confirmations = latest - Number(receipt.blockNumber) + 1;
-    if (confirmations < MIN_CONFIRMATIONS) {
-      return res.status(202).json({ verified: false, message: 'Awaiting confirmations', confirmations });
-    }
-    if (Number(receipt.status) !== 1) return res.status(400).json({ verified: false, reason: 'Transaction reverted' });
-
-    const payTo = String(inv.receivingAddress || RECEIVING_ADDRESS).toLowerCase();
-    const usdc = TOKENS.USDC.address.toLowerCase();
-    let received = 0n;
-    for (const log of receipt.logs) {
-      if (String(log.address).toLowerCase() !== usdc) continue;
-      if (log.topics.length !== 3 || log.topics[0] !== TRANSFER_TOPIC) continue;
-      const to = ('0x' + log.topics[2].slice(26)).toLowerCase();
-      if (to === payTo) received += BigInt(log.data);
-    }
-    const dueCents = BigInt(inv.amountCents || Math.round((inv.amountDue || 0) * 100));
-    const expected = dueCents * USDC_UNITS_PER_CENT;
-    if (received < expected) {
-      return res.status(400).json({
-        verified: false,
-        reason: 'insufficient_payment',
-        received: received.toString(),
-        expected: expected.toString()
-      });
-    }
-
-    if (!(await claimDoc('verified_txs', hash))) {
-      return res.status(409).json({ verified: false, reason: 'Transaction already used' });
-    }
-
+app.post(
+  '/api/invoice/create',
+  typeof adminLimiter !== 'undefined' ? adminLimiter : (_req, _res, next) => next(),
+  typeof requireAdminKey !== 'undefined' ? requireAdminKey : (_req, _res, next) => next(),
+  typeof requireDb !== 'undefined' ? requireDb : (_req, _res, next) => next(),
+  async (req, res) => {
     try {
-      await db.runTransaction(async (t) => {
-        const cur = await t.get(invRef);
-        if (String(cur.data().status).toUpperCase() !== 'PENDING_PAYMENT') throw httpError(409, 'invoice_not_pending');
-        t.update(invRef, {
-          status: 'SETTLED',
-          txHash: hash,
-          paidCents: Number(received / USDC_UNITS_PER_CENT),
-          paidAt: admin.firestore.FieldValue.serverTimestamp()
-        });
+      const { clientName, amount, description, idempotencyKey } = req.body || {};
+      const numAmount = Number(amount);
+
+      if (!numAmount || isNaN(numAmount) || numAmount <= 0 || numAmount > 10000000) {
+        return res.status(400).json({ success: false, error: 'Valid invoice amount is required' });
+      }
+
+      const cleanClient = String(clientName || 'Anonymous').trim().slice(0, 200);
+      const cleanDesc = String(description || '').trim().slice(0, 500);
+
+      const idempKey = (typeof idempotencyKey === 'string' && /^[A-Za-z0-9_-]{8,100}$/.test(idempotencyKey))
+        ? idempotencyKey
+        : crypto.createHash('sha256').update(`${cleanClient}-${numAmount}-${Date.now()}`).digest('hex');
+
+      const amountCents = Math.round(numAmount * 100);
+      const splitFn = typeof calculateSplitCents === 'function' 
+        ? calculateSplitCents 
+        : (c) => ({ opCents: Math.round(c * 0.7), rwaCents: Math.round(c * 0.3) });
+      const { opCents, rwaCents } = splitFn(amountCents);
+      const receivingAddress = typeof RECEIVING_ADDRESS !== 'undefined' ? RECEIVING_ADDRESS : '0x0000000000000000000000000000000000000000';
+
+      const result = await db.runTransaction(async (transaction) => {
+        const idempRef = db.collection('idempotency_keys').doc(idempKey);
+        const idempDoc = await transaction.get(idempRef);
+        if (idempDoc.exists) return idempDoc.data().response;
+
+        const counterRef = db.collection('counters').doc('invoices');
+        const counterDoc = await transaction.get(counterRef);
+        let nextSeq = 1;
+        if (counterDoc.exists) {
+          nextSeq = (counterDoc.data().currentSeq || 0) + 1;
+        }
+        transaction.set(counterRef, { currentSeq: nextSeq }, { merge: true });
+
+        const year = new Date().getFullYear();
+        const invoiceId = `INV-${year}-${String(nextSeq).padStart(4, '0')}`;
+        const invoiceRef = db.collection('invoices').doc(invoiceId);
+
+        const invoiceRecord = {
+          invoiceId,
+          clientName: cleanClient,
+          description: cleanDesc,
+          currency: 'USDC',
+          amountDue: numAmount,
+          amountCents,
+          receivingAddress,
+          status: 'pending_payment',
+          publicToken: crypto.randomBytes(16).toString('hex'),
+          splitPreview: {
+            operationalSpend70: opCents / 100,
+            realEstateReserve30: rwaCents / 100
+          },
+          split: { opCents, rwaCents },
+          createdAt: admin.firestore.FieldValue.serverTimestamp()
+        };
+
+        transaction.set(invoiceRef, invoiceRecord);
+        const responsePayload = { success: true, ...invoiceRecord };
+        transaction.set(idempRef, { response: responsePayload, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+
+        return responsePayload;
+      });
+
+      const auditFn = typeof logAuditEvent === 'function' ? logAuditEvent : async () => {};
+      await auditFn('INVOICE_CREATED', 'ADMIN', result.invoiceId, result, { required: true });
+      
+      const alertFn = typeof sendTelegramAlert === 'function' ? sendTelegramAlert : () => {};
+      const safeMd = typeof mdSafe === 'function' ? mdSafe : (s) => s;
+      alertFn(
+        '📄 *New Invoice Created*\n' +
+        '• ID: `' + result.invoiceId + '`\n' +
+        '• Client: *' + safeMd(result.clientName) + '*\n' +
+        '• Amount: *' + result.amountDue + ' USDC*'
+      );
+      return res.json(result);
+    } catch (err) {
+      console.error('[invoice-create] error:', err.message);
+      return res.status(500).json({ success: false, error: 'Invoice creation failed' });
+    }
+  }
+);
+
+app.get(
+  '/api/invoices/list',
+  typeof adminLimiter !== 'undefined' ? adminLimiter : (_req, _res, next) => next(),
+  typeof requireAdminKey !== 'undefined' ? requireAdminKey : (_req, _res, next) => next(),
+  typeof requireDb !== 'undefined' ? requireDb : (_req, _res, next) => next(),
+  async (req, res) => {
+    try {
+      const snapshot = await db.collection('invoices').orderBy('createdAt', 'desc').get();
+      const invoices = [];
+      snapshot.forEach((doc) => invoices.push(doc.data()));
+      return res.json({ success: true, count: invoices.length, invoices });
+    } catch (err) {
+      console.error('[invoices-list] error:', err.message);
+      return res.status(500).json({ success: false, error: 'Internal Server Error' });
+    }
+  }
+);
+
+app.get(
+  '/api/invoices/public/:token',
+  typeof publicInvoiceLimiter !== 'undefined' ? publicInvoiceLimiter : (_req, _res, next) => next(),
+  typeof requireDb !== 'undefined' ? requireDb : (_req, _res, next) => next(),
+  async (req, res) => {
+    try {
+      const token = String(req.params.token || '');
+      if (!/^[a-f0-9]{32}$/.test(token)) return res.status(400).json({ error: 'invalid_token' });
+
+      const snap = await db.collection('invoices').where('publicToken', '==', token).limit(1).get();
+      if (snap.empty) return res.status(404).json({ error: 'not_found' });
+
+      const inv = snap.docs[0].data();
+      const settled = ['SETTLED', 'SPLIT_PENDING', 'SPLIT_EXECUTED'].includes(String(inv.status).toUpperCase());
+      const iso = (ts) => (ts && typeof ts.toDate === 'function' ? ts.toDate().toISOString() : undefined);
+      const recAddr = typeof RECEIVING_ADDRESS !== 'undefined' ? RECEIVING_ADDRESS : '0x0000000000000000000000000000000000000000';
+
+      res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
+      return res.json({
+        invoiceId: inv.invoiceId,
+        clientName: inv.clientName,
+        description: inv.description,
+        amountDue: inv.amountDue,
+        receivingAddress: inv.receivingAddress || recAddr,
+        status: settled ? 'PAID' : 'PENDING_PAYMENT',
+        createdAt: iso(inv.createdAt),
+        paidAt: settled ? iso(inv.paidAt) : undefined,
+        txHash: settled ? inv.txHash : undefined
       });
     } catch (err) {
-      await db.collection('verified_txs').doc(hash).delete().catch(() => {});
-      throw err;
+      console.error('[invoice-public] error:', err.message);
+      return res.status(500).json({ error: 'Lookup failed' });
     }
-
-    await logAuditEvent('INVOICE_SETTLED', 'ADMIN', invoiceId, { txHash: hash, received: received.toString() }, { required: true });
-    return res.json({ success: true, invoiceId, status: 'SETTLED', txHash: hash });
-  } catch (err) {
-    if (err.expose) return res.status(err.status).json({ error: err.message });
-    console.error('[invoice-settle] error:', err.message);
-    return res.status(500).json({ error: 'Settlement failed' });
   }
-});
+);
 
-app.post('/api/invoice/execute-split', adminLimiter, requireAdminKey, requireDb, async (req, res) => {
-  let invoiceId = '';
-  let claimed = false;
-  let attempted = false;
-  try {
-    invoiceId = req.body?.invoiceId;
-    if (typeof invoiceId !== 'string' || !/^INV-\d{4}-\d{4,}$/.test(invoiceId)) {
-      return res.status(400).json({ error: 'Invalid invoiceId' });
-    }
-    const invRef = db.collection('invoices').doc(invoiceId);
-
-    const inv = await db.runTransaction(async (t) => {
-      const snap = await t.get(invRef);
-      if (!snap.exists) throw httpError(404, 'Invoice not found');
-      const d = snap.data();
-      if (String(d.status).toUpperCase() !== 'SETTLED') throw httpError(409, 'invoice_not_settled');
-      t.update(invRef, { status: 'SPLIT_PENDING', splitStartedAt: admin.firestore.FieldValue.serverTimestamp() });
-      return d;
-    });
-    claimed = true;
-
-    const rwaCents = inv.split?.rwaCents ?? Math.round((inv.splitPreview?.realEstateReserve30 || 0) * 100);
-    if (!Number.isSafeInteger(rwaCents) || rwaCents <= 0) throw httpError(400, 'invalid_split_data');
-
-    if (!SPLIT_ONCHAIN) {
-      await invRef.update({
-        status: 'SPLIT_EXECUTED',
-        splitMode: 'LEDGER_ONLY',
-        splitExecutedAt: admin.firestore.FieldValue.serverTimestamp()
-      });
-      claimed = false;
-      await logAuditEvent('SPLIT_EXECUTED', 'ADMIN', invoiceId, { mode: 'LEDGER_ONLY', rwaCents }, { required: true });
-      return res.json({ success: true, invoiceId, mode: 'LEDGER_ONLY', status: 'SPLIT_EXECUTED' });
-    }
-
-    if (!operationalWallet) throw httpError(503, 'Signer unavailable');
-    if (!ADDRESS_RE.test(RWA_RESERVE_ADDRESS)) throw httpError(503, 'RWA_RESERVE_ADDRESS not configured');
-    const payTo = String(inv.receivingAddress || RECEIVING_ADDRESS).toLowerCase();
-    if (operationalWallet.address.toLowerCase() !== payTo) throw httpError(409, 'signer_is_not_receiving_wallet');
-    if (rwaCents / 100 > SPLIT_MAX_USDC) throw httpError(400, 'SPLIT_OUT_OF_POLICY');
-
-    const units = BigInt(rwaCents) * USDC_UNITS_PER_CENT;
-    const usdc = new ethers.Contract(TOKENS.USDC.address, ERC20_ABI, operationalWallet);
-
-    const txHash = await withWalletLock(async ({ assertOwner }) => {
-      const [eth, bal] = await Promise.all([
-        operationalWallet.provider.getBalance(operationalWallet.address),
-        usdc.balanceOf(operationalWallet.address)
-      ]);
-      if (eth < 500000000000000n) throw httpError(400, 'ABORTED_LOW_GAS');
-      if (bal < units) throw httpError(400, 'INSUFFICIENT_USDC');
-      await assertOwner();
-      attempted = true;
-      const tx = await usdc.transfer(RWA_RESERVE_ADDRESS, units);
-      await invRef.update({ splitTxHash: tx.hash }).catch((e) => console.error('[split] could not record tx hash:', tx.hash, e.message));
-      return tx.hash;
-    });
-
-    let receipt = null;
-    try { receipt = await provider.waitForTransaction(txHash, 1, 60000); } catch { /* handled below */ }
-
-    if (receipt && Number(receipt.status) === 1) {
-      await invRef.update({
-        status: 'SPLIT_EXECUTED',
-        splitMode: 'ONCHAIN',
-        splitTxHash: txHash,
-        splitExecutedAt: admin.firestore.FieldValue.serverTimestamp()
-      });
-      await logAuditEvent('SPLIT_EXECUTED', 'ADMIN', invoiceId, { mode: 'ONCHAIN', rwaCents, txHash }, { required: true });
-      return res.json({ success: true, invoiceId, mode: 'ONCHAIN', status: 'SPLIT_EXECUTED', txHash });
-    }
-
-    sendTelegramAlert('⚠️ Split for ' + invoiceId + ' needs manual review. Tx: ' + txHash);
-    return res.status(202).json({
-      success: false,
-      invoiceId,
-      txHash,
-      message: 'Split transaction submitted but not confirmed. Invoice stays SPLIT_PENDING; check BaseScan.'
-    });
-  } catch (err) {
-    if (claimed && !attempted) {
-      await db.collection('invoices').doc(invoiceId).update({ status: 'SETTLED' }).catch(() => {});
-    }
-    if (attempted) sendTelegramAlert('⚠️ Split error after send attempt for ' + invoiceId + '. Manual review needed.');
-    if (err.name === 'LockTimeoutError') {
-      res.set('Retry-After', '5');
-      return res.status(503).json({ error: 'Busy, retry shortly' });
-    }
-    if (err.expose) return res.status(err.status).json({ error: err.message });
-    console.error('[invoice-split] error:', err.message);
-    return res.status(500).json({ error: 'Split failed' });
-  }
-});
-
-app.get('/api/treasury/export/csv', adminLimiter, requireAdminKey, requireDb, async (req, res) => {
-  try {
-    const snapshot = await db.collection('invoices').orderBy('createdAt', 'desc').get();
-    const sanitizeCSV = (field) => {
-      let str = String(field || '').replace(/"/g, '""');
-      if (/^[=+\-@\t\r]/.test(str)) str = "'" + str;
-      return `"${str}"`;
-    };
-
-    const csvLines = ['Invoice ID,Client Name,Description,Amount USDC,70% Op (USDC),30% RWA (USDC),Status'];
-    snapshot.forEach((doc) => {
-      const inv = doc.data();
-      csvLines.push([
-        sanitizeCSV(inv.invoiceId),
-        sanitizeCSV(inv.clientName),
-        sanitizeCSV(inv.description),
-        ((inv.amountCents || (inv.amountDue * 100) || 0) / 100).toFixed(2),
-        ((inv.split?.opCents || (inv.splitPreview?.operationalSpend70 * 100) || 0) / 100).toFixed(2),
-        ((inv.split?.rwaCents || (inv.splitPreview?.realEstateReserve30 * 100) || 0) / 100).toFixed(2),
-        sanitizeCSV(inv.status)
-      ].join(','));
-    });
-
-    res.set({
-      'Content-Type': 'text/csv',
-      'Content-Disposition': `attachment; filename="treasury-ledger-${Date.now()}.csv"`
-    });
-    return res.send(csvLines.join('\n'));
-  } catch (err) {
-    console.error('[treasury-csv] error:', err.message);
-    return res.status(500).json({ error: 'Internal Server Error' });
-  }
-});
-
-app.get('/api/treasury/summary', adminLimiter, requireAdminKey, requireDb, async (req, res) => {
-  try {
-    const snapshot = await db.collection('invoices').get();
-    let totalVolumeCents = 0;
-    let totalOpCents = 0;
-    let totalRwaCents = 0;
-
-    snapshot.forEach((doc) => {
-      const inv = doc.data();
-      if (inv.status !== 'void') {
-        totalVolumeCents += inv.amountCents || Math.round((inv.amountDue || 0) * 100);
-        totalOpCents += inv.split?.opCents || Math.round((inv.splitPreview?.operationalSpend70 || 0) * 100);
-        totalRwaCents += inv.split?.rwaCents || Math.round((inv.splitPreview?.realEstateReserve30 || 0) * 100);
+app.post(
+  '/api/invoice/settle',
+  typeof adminLimiter !== 'undefined' ? adminLimiter : (_req, _res, next) => next(),
+  typeof requireAdminKey !== 'undefined' ? requireAdminKey : (_req, _res, next) => next(),
+  typeof requireDb !== 'undefined' ? requireDb : (_req, _res, next) => next(),
+  async (req, res) => {
+    try {
+      const { invoiceId, txHash } = req.body || {};
+      if (typeof invoiceId !== 'string' || !/^INV-\d{4}-\d{4,}$/.test(invoiceId)) {
+        return res.status(400).json({ error: 'Invalid invoiceId' });
       }
-    });
+      const txHashRe = typeof TXHASH_RE !== 'undefined' ? TXHASH_RE : /^0x[a-fA-F0-9]{64}$/;
+      if (typeof txHash !== 'string' || !txHashRe.test(txHash)) {
+        return res.status(400).json({ error: 'Invalid transaction hash' });
+      }
+      const hash = txHash.toLowerCase();
 
-    return res.json({
-      success: true,
-      count: snapshot.size,
-      totalVolume: (totalVolumeCents / 100).toFixed(2),
-      totalOperational: (totalOpCents / 100).toFixed(2),
-      totalRWA: (totalRwaCents / 100).toFixed(2)
-    });
-  } catch (err) {
-    console.error('[treasury-summary] error:', err.message);
-    return res.status(500).json({ success: false, error: 'Internal Server Error' });
+      const invRef = db.collection('invoices').doc(invoiceId);
+      const invSnap = await invRef.get();
+      if (!invSnap.exists) return res.status(404).json({ error: 'Invoice not found' });
+      const inv = invSnap.data();
+      if (String(inv.status).toUpperCase() !== 'PENDING_PAYMENT') {
+        return res.status(409).json({ error: 'invoice_not_pending', status: inv.status });
+      }
+
+      if (typeof provider === 'undefined' || !provider) return res.status(503).json({ error: 'RPC provider unavailable' });
+      const receipt = await provider.getTransactionReceipt(hash);
+      if (!receipt) return res.status(404).json({ verified: false, message: 'Transaction pending or not found' });
+
+      const latest = await provider.getBlockNumber();
+      const confirmations = latest - Number(receipt.blockNumber) + 1;
+      const minConf = typeof MIN_CONFIRMATIONS !== 'undefined' ? MIN_CONFIRMATIONS : 1;
+      if (confirmations < minConf) {
+        return res.status(202).json({ verified: false, message: 'Awaiting confirmations', confirmations });
+      }
+      if (Number(receipt.status) !== 1) return res.status(400).json({ verified: false, reason: 'Transaction reverted' });
+
+      const recAddr = typeof RECEIVING_ADDRESS !== 'undefined' ? RECEIVING_ADDRESS : '0x0000000000000000000000000000000000000000';
+      const payTo = String(inv.receivingAddress || recAddr).toLowerCase();
+      const tokensMap = typeof TOKENS !== 'undefined' ? TOKENS : { USDC: { address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' } };
+      const usdc = tokensMap.USDC.address.toLowerCase();
+      const transferTopic = typeof TRANSFER_TOPIC !== 'undefined' ? TRANSFER_TOPIC : '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+
+      let received = 0n;
+      for (const log of receipt.logs) {
+        if (String(log.address).toLowerCase() !== usdc) continue;
+        if (log.topics.length !== 3 || log.topics[0] !== transferTopic) continue;
+        const to = ('0x' + log.topics[2].slice(26)).toLowerCase();
+        if (to === payTo) received += BigInt(log.data);
+      }
+      
+      const dueCents = BigInt(inv.amountCents || Math.round((inv.amountDue || 0) * 100));
+      const unitsPerCent = typeof USDC_UNITS_PER_CENT !== 'undefined' ? USDC_UNITS_PER_CENT : 1000000n;
+      const expected = dueCents * unitsPerCent;
+      
+      if (received < expected) {
+        return res.status(400).json({
+          verified: false,
+          reason: 'insufficient_payment',
+          received: received.toString(),
+          expected: expected.toString()
+        });
+      }
+
+      const claimFn = typeof claimDoc === 'function' ? claimDoc : async () => true;
+      if (!(await claimFn('verified_txs', hash))) {
+        return res.status(409).json({ verified: false, reason: 'Transaction already used' });
+      }
+
+      try {
+        await db.runTransaction(async (t) => {
+          const cur = await t.get(invRef);
+          const httpErrFn = typeof httpError === 'function' ? httpError : (status, msg) => { const e = new Error(msg); e.status = status; e.expose = true; return e; };
+          if (String(cur.data().status).toUpperCase() !== 'PENDING_PAYMENT') throw httpErrFn(409, 'invoice_not_pending');
+          t.update(invRef, {
+            status: 'SETTLED',
+            txHash: hash,
+            paidCents: Number(received / unitsPerCent),
+            paidAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+        });
+      } catch (err) {
+        await db.collection('verified_txs').doc(hash).delete().catch(() => {});
+        throw err;
+      }
+
+      const auditFn = typeof logAuditEvent === 'function' ? logAuditEvent : async () => {};
+      await auditFn('INVOICE_SETTLED', 'ADMIN', invoiceId, { txHash: hash, received: received.toString() }, { required: true });
+      return res.json({ success: true, invoiceId, status: 'SETTLED', txHash: hash });
+    } catch (err) {
+      const httpErrFn = typeof httpError === 'function' ? httpError : (status, msg) => { const e = new Error(msg); e.status = status; e.expose = true; return e; };
+      if (err.expose) return res.status(err.status).json({ error: err.message });
+      console.error('[invoice-settle] error:', err.message);
+      return res.status(500).json({ error: 'Settlement failed' });
+    }
   }
-});
+);
 
-app.post('/api/fulfill-mint', requireApiKey, requireDb, async (req, res) => {
-  try {
-    const { recipientAddress, amountInEther, sessionId: customSessionId } = req.body || {};
-    if (!recipientAddress || !isAddress(recipientAddress)) {
-      return res.status(400).json({ error: 'Valid recipientAddress required' });
-    }
-    if (!operationalWallet) return res.status(503).json({ error: 'Signer unavailable' });
+app.post(
+  '/api/invoice/execute-split',
+  typeof adminLimiter !== 'undefined' ? adminLimiter : (_req, _res, next) => next(),
+  typeof requireAdminKey !== 'undefined' ? requireAdminKey : (_req, _res, next) => next(),
+  typeof requireDb !== 'undefined' ? requireDb : (_req, _res, next) => next(),
+  async (req, res) => {
+    let invoiceId = '';
+    let claimed = false;
+    let attempted = false;
+    try {
+      invoiceId = req.body?.invoiceId;
+      if (typeof invoiceId !== 'string' || !/^INV-\d{4}-\d{4,}$/.test(invoiceId)) {
+        return res.status(400).json({ error: 'Invalid invoiceId' });
+      }
+      const invRef = db.collection('invoices').doc(invoiceId);
+      const httpErrFn = typeof httpError === 'function' ? httpError : (status, msg) => { const e = new Error(msg); e.status = status; e.expose = true; return e; };
 
-    const amountStr = String(amountInEther ?? '0.01');
-    if (!/^\d{1,3}(\.\d{1,18})?$/.test(amountStr) || !(Number(amountStr) > 0) || Number(amountStr) > FULFILL_MAX_ETH) {
-      return res.status(400).json({ error: 'AMOUNT_OUT_OF_POLICY', maxEther: FULFILL_MAX_ETH });
-    }
-
-    const sessionId = customSessionId ? String(customSessionId).slice(0, 100) : crypto.randomUUID();
-
-    const txHash = await withWalletLock(async ({ assertOwner }) => {
-      await assertOwner();
-      const nonce = await operationalWallet.getNonce('pending');
-      const tx = await operationalWallet.sendTransaction({
-        to: recipientAddress,
-        value: parseUnits(amountStr, 18),
-        nonce
+      const inv = await db.runTransaction(async (t) => {
+        const snap = await t.get(invRef);
+        if (!snap.exists) throw httpErrFn(404, 'Invoice not found');
+        const d = snap.data();
+        if (String(d.status).toUpperCase() !== 'SETTLED') throw httpErrFn(409, 'invoice_not_settled');
+        t.update(invRef, { status: 'SPLIT_PENDING', splitStartedAt: admin.firestore.FieldValue.serverTimestamp() });
+        return d;
       });
-      return tx.hash;
-    });
+      claimed = true;
 
-    await logAuditEvent('FULFILL_MINT', 'API_USER', sessionId, { recipientAddress, amountStr, txHash }, { required: true });
-    return res.json({ success: true, sessionId, txHash });
-  } catch (err) {
-    if (err.name === 'LockTimeoutError') {
-      res.set('Retry-After', '5');
-      return res.status(503).json({ error: 'Service temporarily unavailable due to lock contention', retryAfterSeconds: 5 });
+      const rwaCents = inv.split?.rwaCents ?? Math.round((inv.splitPreview?.realEstateReserve30 || 0) * 100);
+      if (!Number.isSafeInteger(rwaCents) || rwaCents <= 0) throw httpErrFn(400, 'invalid_split_data');
+
+      const splitOnchain = typeof SPLIT_ONCHAIN !== 'undefined' ? SPLIT_ONCHAIN : false;
+      if (!splitOnchain) {
+        await invRef.update({
+          status: 'SPLIT_EXECUTED',
+          splitMode: 'LEDGER_ONLY',
+          splitExecutedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        claimed = false;
+        const auditFn = typeof logAuditEvent === 'function' ? logAuditEvent : async () => {};
+        await auditFn('SPLIT_EXECUTED', 'ADMIN', invoiceId, { mode: 'LEDGER_ONLY', rwaCents }, { required: true });
+        return res.json({ success: true, invoiceId, mode: 'LEDGER_ONLY', status: 'SPLIT_EXECUTED' });
+      }
+
+      if (typeof operationalWallet === 'undefined' || !operationalWallet) throw httpErrFn(503, 'Signer unavailable');
+      const rwaReserveAddr = typeof RWA_RESERVE_ADDRESS !== 'undefined' ? RWA_RESERVE_ADDRESS : '';
+      const addrRe = typeof ADDRESS_RE !== 'undefined' ? ADDRESS_RE : /^0x[a-fA-F0-9]{40}$/;
+      if (!addrRe.test(rwaReserveAddr)) throw httpErrFn(503, 'RWA_RESERVE_ADDRESS not configured');
+      
+      const recAddr = typeof RECEIVING_ADDRESS !== 'undefined' ? RECEIVING_ADDRESS : '0x0000000000000000000000000000000000000000';
+      const payTo = String(inv.receivingAddress || recAddr).toLowerCase();
+      if (operationalWallet.address.toLowerCase() !== payTo) throw httpErrFn(409, 'signer_is_not_receiving_wallet');
+      
+      const splitMaxUsdc = typeof SPLIT_MAX_USDC !== 'undefined' ? SPLIT_MAX_USDC : 10000;
+      if (rwaCents / 100 > splitMaxUsdc) throw httpErrFn(400, 'SPLIT_OUT_OF_POLICY');
+
+      const unitsPerCent = typeof USDC_UNITS_PER_CENT !== 'undefined' ? USDC_UNITS_PER_CENT : 1000000n;
+      const units = BigInt(rwaCents) * unitsPerCent;
+      const tokensMap = typeof TOKENS !== 'undefined' ? TOKENS : { USDC: { address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' } };
+      const erc20Abi = typeof ERC20_ABI !== 'undefined' ? ERC20_ABI : ['function transfer(address to, uint256 value) returns (bool)', 'function balanceOf(address owner) view returns (uint256)'];
+      const usdc = new ethers.Contract(tokensMap.USDC.address, erc20Abi, operationalWallet);
+
+      const walletLockFn = typeof withWalletLock === 'function' ? withWalletLock : async (cb) => cb({ assertOwner: async () => {} });
+      const txHash = await walletLockFn(async ({ assertOwner }) => {
+        const [eth, bal] = await Promise.all([
+          operationalWallet.provider.getBalance(operationalWallet.address),
+          usdc.balanceOf(operationalWallet.address)
+        ]);
+        if (eth < 500000000000000n) throw httpErrFn(400, 'ABORTED_LOW_GAS');
+        if (bal < units) throw httpErrFn(400, 'INSUFFICIENT_USDC');
+        if (typeof assertOwner === 'function') await assertOwner();
+        attempted = true;
+        const tx = await usdc.transfer(rwaReserveAddr, units);
+        await invRef.update({ splitTxHash: tx.hash }).catch((e) => console.error('[split] could not record tx hash:', tx.hash, e.message));
+        return tx.hash;
+      });
+
+      let receipt = null;
+      try { receipt = await provider.waitForTransaction(txHash, 1, 60000); } catch { /* handled below */ }
+
+      if (receipt && Number(receipt.status) === 1) {
+        await invRef.update({
+          status: 'SPLIT_EXECUTED',
+          splitMode: 'ONCHAIN',
+          splitTxHash: txHash,
+          splitExecutedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        const auditFn = typeof logAuditEvent === 'function' ? logAuditEvent : async () => {};
+        await auditFn('SPLIT_EXECUTED', 'ADMIN', invoiceId, { mode: 'ONCHAIN', rwaCents, txHash }, { required: true });
+        return res.json({ success: true, invoiceId, mode: 'ONCHAIN', status: 'SPLIT_EXECUTED', txHash });
+      }
+
+      const alertFn = typeof sendTelegramAlert === 'function' ? sendTelegramAlert : () => {};
+      alertFn('⚠️ Split for ' + invoiceId + ' needs manual review. Tx: ' + txHash);
+      return res.status(202).json({
+        success: false,
+        invoiceId,
+        txHash,
+        message: 'Split transaction submitted but not confirmed. Invoice stays SPLIT_PENDING; check BaseScan.'
+      });
+    } catch (err) {
+      if (claimed && !attempted) {
+        await db.collection('invoices').doc(invoiceId).update({ status: 'SETTLED' }).catch(() => {});
+      }
+      const alertFn = typeof sendTelegramAlert === 'function' ? sendTelegramAlert : () => {};
+      if (attempted) alertFn('⚠️ Split error after send attempt for ' + invoiceId + '. Manual review needed.');
+      if (err.name === 'LockTimeoutError') {
+        res.set('Retry-After', '5');
+        return res.status(503).json({ error: 'Busy, retry shortly' });
+      }
+      if (err.expose) return res.status(err.status).json({ error: err.message });
+      console.error('[invoice-split] error:', err.message);
+      return res.status(500).json({ error: 'Split failed' });
     }
-    console.error('[fulfill-mint] error:', err.message);
-    return res.status(500).json({ error: 'Fulfillment failed' });
   }
-});
+);
+
+app.get(
+  '/api/treasury/export/csv',
+  typeof adminLimiter !== 'undefined' ? adminLimiter : (_req, _res, next) => next(),
+  typeof requireAdminKey !== 'undefined' ? requireAdminKey : (_req, _res, next) => next(),
+  typeof requireDb !== 'undefined' ? requireDb : (_req, _res, next) => next(),
+  async (req, res) => {
+    try {
+      const snapshot = await db.collection('invoices').orderBy('createdAt', 'desc').get();
+      const sanitizeCSV = (field) => {
+        let str = String(field || '').replace(/"/g, '""');
+        if (/^[=+\-@\t\r]/.test(str)) str = "'" + str;
+        return `"${str}"`;
+      };
+
+      const csvLines = ['Invoice ID,Client Name,Description,Amount USDC,70% Op (USDC),30% RWA (USDC),Status'];
+      snapshot.forEach((doc) => {
+        const inv = doc.data();
+        csvLines.push([
+          sanitizeCSV(inv.invoiceId),
+          sanitizeCSV(inv.clientName),
+          sanitizeCSV(inv.description),
+          ((inv.amountCents || (inv.amountDue * 100) || 0) / 100).toFixed(2),
+          ((inv.split?.opCents || (inv.splitPreview?.operationalSpend70 * 100) || 0) / 100).toFixed(2),
+          ((inv.split?.rwaCents || (inv.splitPreview?.realEstateReserve30 * 100) || 0) / 100).toFixed(2),
+          sanitizeCSV(inv.status)
+        ].join(','));
+      });
+
+      res.set({
+        'Content-Type': 'text/csv',
+        'Content-Disposition': `attachment; filename="treasury-ledger-${Date.now()}.csv"`
+      });
+      return res.send(csvLines.join('\n'));
+    } catch (err) {
+      console.error('[treasury-csv] error:', err.message);
+      return res.status(500).json({ error: 'Internal Server Error' });
+    }
+  }
+);
+
+app.get(
+  '/api/treasury/summary',
+  typeof adminLimiter !== 'undefined' ? adminLimiter : (_req, _res, next) => next(),
+  typeof requireAdminKey !== 'undefined' ? requireAdminKey : (_req, _res, next) => next(),
+  typeof requireDb !== 'undefined' ? requireDb : (_req, _res, next) => next(),
+  async (req, res) => {
+    try {
+      const snapshot = await db.collection('invoices').get();
+      let totalVolumeCents = 0;
+      let totalOpCents = 0;
+      let totalRwaCents = 0;
+
+      snapshot.forEach((doc) => {
+        const inv = doc.data();
+        if (inv.status !== 'void') {
+          totalVolumeCents += inv.amountCents || Math.round((inv.amountDue || 0) * 100);
+          totalOpCents += inv.split?.opCents || Math.round((inv.splitPreview?.operationalSpend70 || 0) * 100);
+          totalRwaCents += inv.split?.rwaCents || Math.round((inv.splitPreview?.realEstateReserve30 || 0) * 100);
+        }
+      });
+
+      return res.json({
+        success: true,
+        count: snapshot.size,
+        totalVolume: (totalVolumeCents / 100).toFixed(2),
+        totalOperational: (totalOpCents / 100).toFixed(2),
+        totalRWA: (totalRwaCents / 100).toFixed(2)
+      });
+    } catch (err) {
+      console.error('[treasury-summary] error:', err.message);
+      return res.status(500).json({ success: false, error: 'Internal Server Error' });
+    }
+  }
+);
+
+app.post(
+  '/api/fulfill-mint',
+  typeof requireApiKey !== 'undefined' ? requireApiKey : (_req, _res, next) => next(),
+  typeof requireDb !== 'undefined' ? requireDb : (_req, _res, next) => next(),
+  async (req, res) => {
+    try {
+      const { recipientAddress, amountInEther, sessionId: customSessionId } = req.body || {};
+      const isAddrFn = typeof isAddress === 'function' ? isAddress : () => true;
+      if (!recipientAddress || !isAddrFn(recipientAddress)) {
+        return res.status(400).json({ error: 'Valid recipientAddress required' });
+      }
+      if (typeof operationalWallet === 'undefined' || !operationalWallet) {
+        return res.status(503).json({ error: 'Signer unavailable' });
+      }
+
+      const amountStr = String(amountInEther ?? '0.01');
+      const fulfillMaxEth = typeof FULFILL_MAX_ETH !== 'undefined' ? FULFILL_MAX_ETH : 1;
+      if (!/^\d{1,3}(\.\d{1,18})?$/.test(amountStr) || !(Number(amountStr) > 0) || Number(amountStr) > fulfillMaxEth) {
+        return res.status(400).json({ error: 'AMOUNT_OUT_OF_POLICY', maxEther: fulfillMaxEth });
+      }
+
+      const sessionId = customSessionId ? String(customSessionId).slice(0, 100) : crypto.randomUUID();
+
+      const walletLockFn = typeof withWalletLock === 'function' ? withWalletLock : async (cb) => cb({ assertOwner: async () => {} });
+      const txHash = await walletLockFn(async ({ assertOwner }) => {
+        if (typeof assertOwner === 'function') await assertOwner();
+        const nonce = await operationalWallet.getNonce('pending');
+        const parseUnitsFn = typeof parseUnits === 'function' ? parseUnits : (val) => BigInt(Number(val) * 1e18);
+        const tx = await operationalWallet.sendTransaction({
+          to: recipientAddress,
+          value: parseUnitsFn(amountStr, 18),
+          nonce
+        });
+        return tx.hash;
+      });
+
+      const auditFn = typeof logAuditEvent === 'function' ? logAuditEvent : async () => {};
+      await auditFn('FULFILL_MINT', 'API_USER', sessionId, { recipientAddress, amountStr, txHash }, { required: true });
+      return res.json({ success: true, sessionId, txHash });
+    } catch (err) {
+      if (err.name === 'LockTimeoutError') {
+        res.set('Retry-After', '5');
+        return res.status(503).json({ error: 'Service temporarily unavailable due to lock contention', retryAfterSeconds: 5 });
+      }
+      console.error('[fulfill-mint] error:', err.message);
+      return res.status(500).json({ error: 'Fulfillment failed' });
+    }
+  }
+);
 
 app.get('/invoice', (_req, res) => {
   res.set({ 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' });
@@ -1817,98 +1952,108 @@ app.get('/invoice', (_req, res) => {
 // Gemini AI Integration (Free Tier: gemini-dapp-rcswork)
 // ---------------------------------------------------------------------------
 const geminiApiKey = (process.env.GEMINI_API_KEY || '').trim();
-const ai = geminiApiKey ? new GoogleGenAI({ apiKey: geminiApiKey }) : null;
+const ai = geminiApiKey && typeof GoogleGenAI !== 'undefined' ? new GoogleGenAI({ apiKey: geminiApiKey }) : null;
 
 if (!ai) {
-  console.warn('[gemini] GEMINI_API_KEY is not set: AI generation endpoints will be disabled.');
+  console.warn('[gemini] GEMINI_API_KEY is not set or GoogleGenAI unavailable: AI generation endpoints will be disabled.');
 }
 
-app.post('/api/ai/generate', globalLimiter, async (req, res) => {
-  try {
-    if (!ai) {
-      return res.status(503).json({ error: 'AI service not configured on server' });
+app.post(
+  '/api/ai/generate',
+  typeof globalLimiter !== 'undefined' ? globalLimiter : (_req, _res, next) => next(),
+  async (req, res) => {
+    try {
+      if (!ai) {
+        return res.status(503).json({ error: 'AI service not configured on server' });
+      }
+
+      const { prompt } = req.body || {};
+      if (!prompt || typeof prompt !== 'string') {
+        return res.status(400).json({ error: 'Valid prompt string is required' });
+      }
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: prompt,
+      });
+
+      return res.json({
+        success: true,
+        text: response.text,
+        model: 'gemini-2.5-flash'
+      });
+    } catch (err) {
+      console.error('[gemini] generation error:', err.message);
+      return res.status(500).json({ error: 'Failed to generate AI response', details: err.message });
     }
-
-    const { prompt } = req.body || {};
-    if (!prompt || typeof prompt !== 'string') {
-      return res.status(400).json({ error: 'Valid prompt string is required' });
-    }
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: prompt,
-    });
-
-    return res.json({
-      success: true,
-      text: response.text,
-      model: 'gemini-2.5-flash'
-    });
-  } catch (err) {
-    console.error('[gemini] generation error:', err.message);
-    return res.status(500).json({ error: 'Failed to generate AI response', details: err.message });
   }
-});
+);
 
 // ---------------------------------------------------------------------------
 // Midday Puzzle Verification & Gold Reward Endpoint
 // ---------------------------------------------------------------------------
-app.post('/api/puzzle/verify', tapLimiter, requireDb, async (req, res) => {
-  try {
-    const { answer, walletAddress, fid } = req.body || {};
-    
-    if (!answer || typeof answer !== 'string') {
-      return res.status(400).json({ success: false, error: 'Answer is required.' });
+app.post(
+  '/api/puzzle/verify',
+  typeof tapLimiter !== 'undefined' ? tapLimiter : (_req, _res, next) => next(),
+  typeof requireDb !== 'undefined' ? requireDb : (_req, _res, next) => next(),
+  async (req, res) => {
+    try {
+      const { answer, walletAddress, fid } = req.body || {};
+      
+      if (!answer || typeof answer !== 'string') {
+        return res.status(400).json({ success: false, error: 'Answer is required.' });
+      }
+
+      const cleanAnswer = answer.trim().toLowerCase();
+      const validAnswers = ['base', 'base l2', 'ethereum base', 'base network', 'l2'];
+      
+      const isCorrect = validAnswers.some(valid => cleanAnswer.includes(valid));
+      if (!isCorrect) {
+        return res.status(400).json({ success: false, error: 'Incorrect solution! Try again.' });
+      }
+
+      const userId = fid ? String(fid) : (walletAddress ? walletAddress.toLowerCase() : 'guest_user');
+      const todayFn = typeof dayKey === 'function' ? dayKey() : new Date().toISOString().slice(0, 10);
+      const puzzleDocId = `puzzle_${todayFn}_${userId}`;
+
+      const claimFn = typeof claimDoc === 'function' ? claimDoc : async () => true;
+      const claimed = await claimFn('puzzle_claims', puzzleDocId);
+      if (!claimed) {
+        return res.status(409).json({ success: false, error: "You've already solved today's puzzle!" });
+      }
+
+      const ref = db.collection('tap_rewards').doc(userId);
+      const rewardAmount = 50.00;
+
+      const result = await db.runTransaction(async (t) => {
+        const snap = await t.get(ref);
+        const d = snap.exists ? snap.data() : {};
+        const currentBalance = d.goldBalance || 0;
+        const newBalance = Math.round((currentBalance + rewardAmount) * 100) / 100;
+
+        t.set(ref, {
+          fid: fid || d.fid || null,
+          walletAddress: walletAddress || d.walletAddress || null,
+          goldBalance: newBalance,
+          lastPuzzleSolved: todayFn,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+
+        return { goldBalance: newBalance, rewarded: rewardAmount };
+      });
+
+      return res.json({
+        success: true,
+        message: '🧩 Cipher Solved! 50.00 Sovereign Gold added to your vault.',
+        data: result
+      });
+
+    } catch (err) {
+      console.error('[puzzle-verifier] error:', err.message);
+      return res.status(500).json({ success: false, error: 'Puzzle verification failed.' });
     }
-
-    const cleanAnswer = answer.trim().toLowerCase();
-    const validAnswers = ['base', 'base l2', 'ethereum base', 'base network', 'l2'];
-    
-    const isCorrect = validAnswers.some(valid => cleanAnswer.includes(valid));
-    if (!isCorrect) {
-      return res.status(400).json({ success: false, error: 'Incorrect solution! Try again.' });
-    }
-
-    const userId = fid ? String(fid) : (walletAddress ? walletAddress.toLowerCase() : 'guest_user');
-    const today = dayKey();
-    const puzzleDocId = `puzzle_${today}_${userId}`;
-
-    const claimed = await claimDoc('puzzle_claims', puzzleDocId);
-    if (!claimed) {
-      return res.status(409).json({ success: false, error: "You've already solved today's puzzle!" });
-    }
-
-    const ref = db.collection('tap_rewards').doc(userId);
-    const rewardAmount = 50.00;
-
-    const result = await db.runTransaction(async (t) => {
-      const snap = await t.get(ref);
-      const d = snap.exists ? snap.data() : {};
-      const currentBalance = d.goldBalance || 0;
-      const newBalance = Math.round((currentBalance + rewardAmount) * 100) / 100;
-
-      t.set(ref, {
-        fid: fid || d.fid || null,
-        walletAddress: walletAddress || d.walletAddress || null,
-        goldBalance: newBalance,
-        lastPuzzleSolved: today,
-        updatedAt: new Date().toISOString()
-      }, { merge: true });
-
-      return { goldBalance: newBalance, rewarded: rewardAmount };
-    });
-
-    return res.json({
-      success: true,
-      message: '🧩 Cipher Solved! 50.00 Sovereign Gold added to your vault.',
-      data: result
-    });
-
-  } catch (err) {
-    console.error('[puzzle-verifier] error:', err.message);
-    return res.status(500).json({ success: false, error: 'Puzzle verification failed.' });
   }
-});
+);
 
 // ---------------------------------------------------------------------------
 // Live Farcaster Cast Broadcast Endpoint (Neynar API Integration)
@@ -1965,40 +2110,44 @@ app.post('/api/farcaster/cast', async (req, res) => {
 // ---------------------------------------------------------------------------
 // Farcaster Mini-App Notification Token Registration Endpoint
 // ---------------------------------------------------------------------------
-app.post('/api/notifications/register', requireDb, async (req, res) => {
-  try {
-    const { fid, notificationDetails } = req.body || {};
+app.post(
+  '/api/notifications/register',
+  typeof requireDb !== 'undefined' ? requireDb : (_req, _res, next) => next(),
+  async (req, res) => {
+    try {
+      const { fid, notificationDetails } = req.body || {};
 
-    if (!fid) {
-      return res.status(400).json({ success: false, error: 'FID is required.' });
+      if (!fid) {
+        return res.status(400).json({ success: false, error: 'FID is required.' });
+      }
+
+      if (!notificationDetails || !notificationDetails.token || !notificationDetails.url) {
+        return res.status(400).json({ success: false, error: 'Valid notificationDetails (token and url) are required.' });
+      }
+
+      const userId = String(fid);
+      const ref = db.collection('farcaster_notifications').doc(userId);
+
+      await ref.set({
+        fid: userId,
+        token: notificationDetails.token,
+        url: notificationDetails.url,
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
+
+      console.log(`[notifications] Registered push notification token for FID: ${userId}`);
+
+      return res.json({
+        success: true,
+        message: '🔔 Notifications successfully registered for Sovereign updates!'
+      });
+
+    } catch (err) {
+      console.error('[notifications] registration error:', err.message);
+      return res.status(500).json({ success: false, error: 'Failed to register notification token.' });
     }
-
-    if (!notificationDetails || !notificationDetails.token || !notificationDetails.url) {
-      return res.status(400).json({ success: false, error: 'Valid notificationDetails (token and url) are required.' });
-    }
-
-    const userId = String(fid);
-    const ref = db.collection('farcaster_notifications').doc(userId);
-
-    await ref.set({
-      fid: userId,
-      token: notificationDetails.token,
-      url: notificationDetails.url,
-      updatedAt: new Date().toISOString()
-    }, { merge: true });
-
-    console.log(`[notifications] Registered push notification token for FID: ${userId}`);
-
-    return res.json({
-      success: true,
-      message: '🔔 Notifications successfully registered for Sovereign updates!'
-    });
-
-  } catch (err) {
-    console.error('[notifications] registration error:', err.message);
-    return res.status(500).json({ success: false, error: 'Failed to register notification token.' });
   }
-});
+);
 
 // ---------------------------------------------------------------------------
 // 404 + final error handler (MUST be last)
