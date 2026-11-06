@@ -1153,9 +1153,8 @@ app.post('/mcp/query', requireApiKey, async (req, res) => {
         checkedAt: new Date().toISOString()
       };
 
-    // 3. Wallet / Treasury Balance Checker
+    // 3. Wallet / Treasury Balance Checker (Protected with isolated error handling)
     } else if (prompt.includes('balance') || prompt.includes('treasury')) {
-      // NOTE: Removed contractAddress fallback so it requires a real wallet address or DEPLOYER_ADDRESS
       const targetAddress = req.body?.address || process.env.DEPLOYER_ADDRESS;
 
       if (!targetAddress || !ethers.isAddress(targetAddress)) {
@@ -1163,25 +1162,38 @@ app.post('/mcp/query', requireApiKey, async (req, res) => {
           error: 'Valid wallet address required. Pass it in the request body ({ address: "0x..." }) or set DEPLOYER_ADDRESS in environment variables.' 
         };
       } else {
-        const ethBalance = await provider.getBalance(targetAddress);
-        let tokenBalance = '0.0';
+        try {
+          const ethBalance = await provider.getBalance(targetAddress);
+          let tokenBalance = '0.0';
 
-        if (contractAddress && ethers.isAddress(contractAddress)) {
-          const erc20 = new ethers.Contract(
-            contractAddress,
-            ["function balanceOf(address) view returns (uint256)", "function decimals() view returns (uint8)"],
-            provider
-          );
-          const [bal, decimals] = await Promise.all([erc20.balanceOf(targetAddress), erc20.decimals()]);
-          tokenBalance = ethers.formatUnits(bal, decimals);
+          if (contractAddress && ethers.isAddress(contractAddress)) {
+            try {
+              const erc20 = new ethers.Contract(
+                contractAddress,
+                ["function balanceOf(address) view returns (uint256)", "function decimals() view returns (uint8)"],
+                provider
+              );
+              const [bal, decimals] = await Promise.all([
+                erc20.balanceOf(targetAddress), 
+                erc20.decimals()
+              ]);
+              tokenBalance = ethers.formatUnits(bal, Number(decimals));
+            } catch (tokenErr) {
+              console.error('[TOKEN-BALANCE-WARN]', tokenErr.message);
+              tokenBalance = '0.0 (Contract Read Failed)';
+            }
+          }
+
+          resultData = {
+            address: targetAddress,
+            ethBalance: ethers.formatEther(ethBalance),
+            rcsTokenBalance: tokenBalance,
+            checkedAt: new Date().toISOString()
+          };
+        } catch (innerErr) {
+          console.error('[BALANCE-ERR]', innerErr);
+          resultData = { error: 'Failed to query blockchain provider', details: innerErr.message };
         }
-
-        resultData = {
-          address: targetAddress,
-          ethBalance: ethers.formatEther(ethBalance),
-          rcsTokenBalance: tokenBalance,
-          checkedAt: new Date().toISOString()
-        };
       }
 
     // 4. Farcaster Manifest & App Verifier
