@@ -1090,7 +1090,8 @@ app.post('/mcp/query', requireApiKey, async (req, res) => {
 
   try {
     let resultData;
-    const providerUrl = process.env.BASE_RPC_URL || 'https://mainnet.base.org';
+    // Infura fallback chain integrated here
+    const providerUrl = process.env.INFURA_BASE_RPC_URL || process.env.BASE_RPC_URL || 'https://mainnet.base.org';
     const provider = new ethers.JsonRpcProvider(providerUrl);
     const contractAddress = process.env.CONTRACT_ADDRESS;
 
@@ -1206,28 +1207,37 @@ app.post('/mcp/query', requireApiKey, async (req, res) => {
         corsEnabled: true
       };
 
-    // 5. Recent Token Transfers Event Logger
+    // 5. Recent Token Transfers Event Logger (Optimized 100-block window + try/catch)
     } else if (prompt.includes('transfers') || prompt.includes('events')) {
       if (contractAddress && ethers.isAddress(contractAddress)) {
-        const erc20 = new ethers.Contract(
-          contractAddress,
-          ["event Transfer(address indexed from, address indexed to, uint256 value)"],
-          provider
-        );
-        const currentBlock = await provider.getBlockNumber();
-        const events = await erc20.queryFilter("Transfer", currentBlock - 500, currentBlock);
+        try {
+          const erc20 = new ethers.Contract(
+            contractAddress,
+            ["event Transfer(address indexed from, address indexed to, uint256 value)"],
+            provider
+          );
+          const currentBlock = await provider.getBlockNumber();
+          const fromBlock = Math.max(0, currentBlock - 100);
+          const events = await erc20.queryFilter("Transfer", fromBlock, currentBlock);
 
-        resultData = {
-          contractAddress,
-          scannedBlockRange: `${currentBlock - 500} to ${currentBlock}`,
-          recentTransferCount: events.length,
-          latestTransfers: events.slice(-3).map(e => ({
-            from: e.args.from,
-            to: e.args.to,
-            value: e.args.value.toString(),
-            txHash: e.transactionHash
-          }))
-        };
+          resultData = {
+            contractAddress,
+            scannedBlockRange: `${fromBlock} to ${currentBlock}`,
+            recentTransferCount: events.length,
+            latestTransfers: events.slice(-3).map(e => ({
+              from: e.args?.from || 'unknown',
+              to: e.args?.to || 'unknown',
+              value: e.args?.value ? e.args.value.toString() : '0',
+              txHash: e.transactionHash
+            }))
+          };
+        } catch (eventErr) {
+          console.error('[EVENT-QUERY-ERR]', eventErr);
+          resultData = { 
+            error: 'Failed to query transfer events from RPC', 
+            details: eventErr.message 
+          };
+        }
       } else {
         resultData = { error: 'CONTRACT_ADDRESS not configured' };
       }
