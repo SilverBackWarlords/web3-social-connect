@@ -1092,18 +1092,58 @@ app.post('/mcp/query', requireApiKey, async (req, res) => {
     let resultData;
 
     if (prompt.includes('verify contract parameters') || prompt.includes('contract')) {
-      resultData = {
-        verified: true,
-        network: 'Base Mainnet',
-        contractAddress: process.env.CONTRACT_ADDRESS || 'Not configured',
-        parameters: {
-          tokenName: 'RCS SOVEREIGN CONNECT',
-          standard: 'ERC-20',
-          decimals: 18,
-          status: 'Active'
-        },
-        checkedAt: new Date().toISOString()
-      };
+      const providerUrl = process.env.BASE_RPC_URL || 'https://mainnet.base.org';
+      const provider = new ethers.JsonRpcProvider(providerUrl);
+      
+      const contractAddress = process.env.CONTRACT_ADDRESS;
+      
+      let liveData = { error: 'Contract address not configured' };
+
+      if (contractAddress && ethers.isAddress(contractAddress)) {
+        // Minimal ABI for ERC-20 read functions
+        const erc20Abi = [
+          "function name() view returns (string)",
+          "function symbol() view returns (string)",
+          "function decimals() view returns (uint8)",
+          "function totalSupply() view returns (uint256)"
+        ];
+
+        try {
+          const contract = new ethers.Contract(contractAddress, erc20Abi, provider);
+          
+          // Execute concurrent RPC calls to Base Mainnet
+          const [name, symbol, decimals, totalSupply] = await Promise.all([
+            contract.name(),
+            contract.symbol(),
+            contract.decimals(),
+            contract.totalSupply()
+          ]);
+
+          liveData = {
+            verified: true,
+            network: 'Base Mainnet',
+            contractAddress,
+            parameters: {
+              tokenName: name,
+              symbol: symbol,
+              decimals: Number(decimals),
+              totalSupply: ethers.formatUnits(totalSupply, Number(decimals)),
+              status: 'Active on-chain'
+            },
+            checkedAt: new Date().toISOString()
+          };
+        } catch (rpcErr) {
+          console.error('[RPC-ERROR]', rpcErr);
+          liveData = {
+            verified: false,
+            error: 'Failed to fetch on-chain data from RPC',
+            details: rpcErr.message
+          };
+        }
+      }
+
+      resultData = liveData;
+
     } else if (prompt.includes('telemetry') || prompt.includes('pm2') || prompt.includes('system')) {
       resultData = {
         uptime: process.uptime(),
@@ -1112,6 +1152,7 @@ app.post('/mcp/query', requireApiKey, async (req, res) => {
         environment: process.env.NODE_ENV || 'production',
         timestamp: new Date().toISOString()
       };
+
     } else if (prompt.includes('list_tools') || prompt.includes('tools')) {
       resultData = {
         tools: [
@@ -1119,6 +1160,7 @@ app.post('/mcp/query', requireApiKey, async (req, res) => {
           { name: 'get_node_telemetry', description: 'Fetches node process telemetry and system memory usage.' }
         ]
       };
+
     } else {
       resultData = {
         message: 'Command processed successfully',
