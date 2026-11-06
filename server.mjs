@@ -1155,10 +1155,13 @@ app.post('/mcp/query', requireApiKey, async (req, res) => {
 
     // 3. Wallet / Treasury Balance Checker
     } else if (prompt.includes('balance') || prompt.includes('treasury')) {
-      const targetAddress = req.body?.address || process.env.DEPLOYER_ADDRESS || contractAddress;
+      // NOTE: Removed contractAddress fallback so it requires a real wallet address or DEPLOYER_ADDRESS
+      const targetAddress = req.body?.address || process.env.DEPLOYER_ADDRESS;
 
       if (!targetAddress || !ethers.isAddress(targetAddress)) {
-        resultData = { error: 'Valid wallet address required' };
+        resultData = { 
+          error: 'Valid wallet address required. Pass it in the request body ({ address: "0x..." }) or set DEPLOYER_ADDRESS in environment variables.' 
+        };
       } else {
         const ethBalance = await provider.getBalance(targetAddress);
         let tokenBalance = '0.0';
