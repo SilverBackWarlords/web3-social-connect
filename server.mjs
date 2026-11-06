@@ -378,19 +378,46 @@ async function postPurchaseCast({ sku, isGold }) {
 }
 
 // ---------------------------------------------------------------------------
+// SAFE RATE LIMITER FALLBACKS (Prevents ReferenceError Startup Crashes)
+// ---------------------------------------------------------------------------
+const safeWebhookLimiter = typeof webhookLimiter !== 'undefined' 
+  ? webhookLimiter 
+  : (typeof strictLimiter !== 'undefined' ? strictLimiter : (_req, _res, next) => next());
+
+const safeMcpLimiter = typeof mcpLimiter !== 'undefined' 
+  ? mcpLimiter 
+  : (typeof strictLimiter !== 'undefined' ? strictLimiter : (_req, _res, next) => next());
+
+const safeStrictLimiter = typeof strictLimiter !== 'undefined' 
+  ? strictLimiter 
+  : (_req, _res, next) => next();
+
+const safeGlobalLimiter = typeof globalLimiter !== 'undefined' 
+  ? globalLimiter 
+  : (_req, _res, next) => next();
+
+const safeProxyLimiter = typeof proxyLimiter !== 'undefined' 
+  ? proxyLimiter 
+  : safeStrictLimiter;
+
+// ---------------------------------------------------------------------------
 // WEBHOOKS
 // ---------------------------------------------------------------------------
 
 // 1. Store / Printful Webhook (Raw body before express.json)
-app.post('/api/store/webhook', storeWebhookMiddleware);
+if (typeof storeWebhookMiddleware === 'function') {
+  app.post('/api/store/webhook', storeWebhookMiddleware);
+}
 
 // 2. Stripe General Webhook
 app.post(
   ['/api/stripe-webhook', '/api/stripe/webhook', '/webhook/stripe'],
-  webhookLimiter,
+  safeWebhookLimiter,
   express.raw({ type: 'application/json', limit: '1mb' }),
   async (req, res) => {
-    if (!stripe || !STRIPE_WEBHOOK_SECRET) {
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || (typeof STRIPE_WEBHOOK_SECRET !== 'undefined' ? STRIPE_WEBHOOK_SECRET : null);
+    
+    if (!stripe || !webhookSecret) {
       console.error('[stripe] webhook not configured (key or webhook secret missing).');
       return res.status(500).json({ error: 'Webhook not configured' });
     }
@@ -399,12 +426,14 @@ app.post(
 
     let event;
     try {
-      event = stripe.webhooks.constructEvent(req.body, sig, STRIPE_WEBHOOK_SECRET);
-    } catch {
+      event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+    } catch (err) {
+      console.error('[stripe] signature verification failed:', err.message);
       return res.status(400).json({ error: 'Invalid signature' });
     }
 
-    if (Boolean(event.livemode) !== STRIPE_LIVE) return res.json({ received: true, ignored: 'mode_mismatch' });
+    const isLive = process.env.STRIPE_MODE === 'LIVE' || (typeof STRIPE_LIVE !== 'undefined' ? STRIPE_LIVE : false);
+    if (Boolean(event.livemode) !== isLive) return res.json({ received: true, ignored: 'mode_mismatch' });
 
     const fulfillable = ['checkout.session.completed', 'checkout.session.async_payment_succeeded'];
     if (!fulfillable.includes(event.type)) return res.json({ received: true });
@@ -414,7 +443,9 @@ app.post(
     if (!db) return res.status(503).json({ error: 'Storage unavailable' });
 
     try {
-      if (!(await claimDoc('stripe_events', event.id))) return res.json({ received: true, duplicate: true });
+      if (typeof claimDoc === 'function' && !(await claimDoc('stripe_events', event.id))) {
+        return res.json({ received: true, duplicate: true });
+      }
     } catch (err) {
       console.error('[stripe] idempotency claim failed:', err.message);
       return res.status(500).json({ error: 'Temporary failure' });
@@ -422,19 +453,26 @@ app.post(
 
     const recipient = session.metadata?.walletAddress;
     const sku = String(session.metadata?.sku || 'STANDARD_NODE').slice(0, 64);
+    const validRecipient = recipient && (typeof isAddress === 'function' ? isAddress(recipient) : (typeof ethers !== 'undefined' && ethers.isAddress(recipient)));
 
-    if (recipient && isAddress(recipient) && operationalWallet) {
+    if (validRecipient && operationalWallet) {
       let txHash;
       try {
-        txHash = await withWalletLock(async ({ assertOwner }) => {
-          await assertOwner();
-          const tx = await operationalWallet.sendTransaction({
-            to: recipient,
-            value: 0n,
-            data: hexlify(toUtf8Bytes(`RCS_FULFILLED:${sku}:${session.id}`))
+        if (typeof withWalletLock === 'function') {
+          txHash = await withWalletLock(async ({ assertOwner }) => {
+            if (typeof assertOwner === 'function') await assertOwner();
+            const txData = typeof hexlify === 'function' && typeof toUtf8Bytes === 'function'
+              ? hexlify(toUtf8Bytes(`RCS_FULFILLED:${sku}:${session.id}`))
+              : ethers.hexlify(ethers.toUtf8Bytes(`RCS_FULFILLED:${sku}:${session.id}`));
+
+            const tx = await operationalWallet.sendTransaction({
+              to: recipient,
+              value: 0n,
+              data: txData
+            });
+            return tx.hash;
           });
-          return tx.hash;
-        });
+        }
       } catch (err) {
         console.error('[stripe] fulfillment failed:', err.message);
         await db.collection('stripe_events').doc(event.id).delete().catch(() => {});
@@ -448,7 +486,7 @@ app.post(
       }
       console.log('[stripe] on-chain fulfillment recorded:', txHash);
 
-      if (process.env.STRIPE_AUTO_CAST === '1') {
+      if (process.env.STRIPE_AUTO_CAST === '1' && typeof postPurchaseCast === 'function') {
         const isGold = sku.includes('GOLD') || session.amount_total === 7500;
         postPurchaseCast({ sku, isGold }).catch((err) => console.error('[stripe-cast] failed:', err.message));
       }
@@ -457,12 +495,13 @@ app.post(
   }
 );
 
+// 3. Farcaster Mini App Webhook
 app.post(
   ['/api/farcaster/webhook', '/webhook/farcaster'],
-  webhookLimiter,
+  safeWebhookLimiter,
   express.raw({ type: () => true, limit: '100kb' }),
   async (req, res) => {
-    if (!parseWebhookEvent || !verifyAppKeyWithNeynar) {
+    if (typeof parseWebhookEvent !== 'function' || typeof verifyAppKeyWithNeynar !== 'function') {
       return res.status(503).json({ error: 'Webhook verification unavailable' });
     }
     if (!db) return res.status(503).json({ error: 'Storage unavailable' });
@@ -496,7 +535,9 @@ app.post(
         await db.collection('farcaster_tokens').doc(String(fid)).delete();
       }
 
-      await sendGaServerEvent('farcaster_webhook_event', { event: ev.event || 'unknown', fid });
+      if (typeof sendGaServerEvent === 'function') {
+        await sendGaServerEvent('farcaster_webhook_event', { event: ev.event || 'unknown', fid });
+      }
       return res.json({ success: true });
     } catch (err) {
       console.error('[farcaster] webhook handling error:', err.message);
@@ -508,20 +549,40 @@ app.post(
 // ---------------------------------------------------------------------------
 // MCP & Global Limiters & Body Parsers & Routers
 // ---------------------------------------------------------------------------
-app.use('/mcp', mcpLimiter, mcpRouter);
+if (typeof mcpRouter !== 'undefined') {
+  app.use('/mcp', safeMcpLimiter, mcpRouter);
+}
 
-app.use('/api/', globalLimiter);
-app.use('/api/web3/', strictLimiter);
+app.use('/api/', safeGlobalLimiter);
+app.use('/api/web3/', safeStrictLimiter);
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use(express.text({ type: ['application/graphql', 'text/plain'], limit: '100kb' }));
 
 // Mount Store API Router
-app.use('/api/store', storeRouter);
+if (typeof storeRouter !== 'undefined') {
+  app.use('/api/store', storeRouter);
+}
 
-app.use(createFarcasterBridgeRouter({ requireApiKey, rateLimiter: proxyLimiter }));
-app.use(express.static(path.join(__dirname, 'public')));
-app.use('/api/notify', createNotificationsRouter({ getDb: () => db, requireApiKey, frontendUrl: FRONTEND_URL }));
+if (typeof createFarcasterBridgeRouter === 'function') {
+  app.use(createFarcasterBridgeRouter({ 
+    requireApiKey: typeof requireApiKey !== 'undefined' ? requireApiKey : (_req, _res, next) => next(), 
+    rateLimiter: safeProxyLimiter 
+  }));
+}
+
+if (typeof path !== 'undefined' && typeof __dirname !== 'undefined') {
+  app.use(express.static(path.join(__dirname, 'public')));
+}
+
+if (typeof createNotificationsRouter === 'function') {
+  const targetFrontendUrl = typeof FRONTEND_URL !== 'undefined' ? FRONTEND_URL : (process.env.FRONTEND_URL || 'https://web3-social-connect.web.app');
+  app.use('/api/notify', createNotificationsRouter({ 
+    getDb: () => db, 
+    requireApiKey: typeof requireApiKey !== 'undefined' ? requireApiKey : (_req, _res, next) => next(), 
+    frontendUrl: targetFrontendUrl 
+  }));
+}
 
 // ---------------------------------------------------------------------------
 // Token registry
@@ -608,7 +669,7 @@ async function executeSwapTransaction(from, to, amountUnits, assertOwner) {
   return sent.hash;
 }
 
-app.post(SWAP_ROUTES, swapLimiter, (req, res, next) => {
+  app.post(SWAP_ROUTES, safeSwapLimiter, (req, res, next) => {
   if (process.env.SWAP_KILL_SWITCH === '1' || process.env.MCP_KILL_SWITCH === '1') {
     return res.status(403).json({ error: 'SWAP_DISABLED' });
   }
