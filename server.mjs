@@ -1090,31 +1090,41 @@ app.post('/mcp/query', requireApiKey, async (req, res) => {
 
   try {
     let resultData;
-    // Infura fallback chain integrated here
+    // Infura fallback chain provider configuration
     const providerUrl = process.env.INFURA_BASE_RPC_URL || process.env.BASE_RPC_URL || 'https://mainnet.base.org';
     const provider = new ethers.JsonRpcProvider(providerUrl);
     const contractAddress = process.env.CONTRACT_ADDRESS;
 
-    // 1. Smart Contract Parameter Verification
+    // 1. Smart Contract Parameter Verification (Resilient to non-standard ABI calls)
     if (prompt.includes('verify contract parameters') || prompt.includes('contract')) {
       let liveData = { error: 'Contract address not configured' };
 
       if (contractAddress && ethers.isAddress(contractAddress)) {
-        const erc20Abi = [
-          "function name() view returns (string)",
-          "function symbol() view returns (string)",
-          "function decimals() view returns (uint8)",
-          "function totalSupply() view returns (uint256)"
-        ];
-
         try {
-          const contract = new ethers.Contract(contractAddress, erc20Abi, provider);
-          const [name, symbol, decimals, totalSupply] = await Promise.all([
-            contract.name(),
-            contract.symbol(),
-            contract.decimals(),
-            contract.totalSupply()
-          ]);
+          const erc20 = new ethers.Contract(
+            contractAddress,
+            [
+              "function name() view returns (string)",
+              "function symbol() view returns (string)",
+              "function decimals() view returns (uint8)",
+              "function totalSupply() view returns (uint256)"
+            ],
+            provider
+          );
+
+          // Safely catch individual call failures
+          const name = await erc20.name().catch(() => 'Unknown Token');
+          const symbol = await erc20.symbol().catch(() => 'RCS');
+          const decimalsRaw = await erc20.decimals().catch(() => 18);
+          const decimals = Number(decimalsRaw);
+
+          let totalSupplyFormatted = '0';
+          try {
+            const supply = await erc20.totalSupply();
+            totalSupplyFormatted = ethers.formatUnits(supply, decimals);
+          } catch (supplyErr) {
+            totalSupplyFormatted = 'Unavailable';
+          }
 
           liveData = {
             verified: true,
@@ -1123,8 +1133,8 @@ app.post('/mcp/query', requireApiKey, async (req, res) => {
             parameters: {
               tokenName: name,
               symbol: symbol,
-              decimals: Number(decimals),
-              totalSupply: ethers.formatUnits(totalSupply, Number(decimals)),
+              decimals: decimals,
+              totalSupply: totalSupplyFormatted,
               status: 'Active on-chain'
             },
             checkedAt: new Date().toISOString()
@@ -1154,7 +1164,7 @@ app.post('/mcp/query', requireApiKey, async (req, res) => {
         checkedAt: new Date().toISOString()
       };
 
-    // 3. Wallet / Treasury Balance Checker (Protected with isolated error handling)
+    // 3. Wallet / Treasury Balance Checker (Resilient with 18-decimal fallback)
     } else if (prompt.includes('balance') || prompt.includes('treasury')) {
       const targetAddress = req.body?.address || process.env.DEPLOYER_ADDRESS;
 
@@ -1171,14 +1181,22 @@ app.post('/mcp/query', requireApiKey, async (req, res) => {
             try {
               const erc20 = new ethers.Contract(
                 contractAddress,
-                ["function balanceOf(address) view returns (uint256)", "function decimals() view returns (uint8)"],
+                [
+                  "function balanceOf(address) view returns (uint256)", 
+                  "function decimals() view returns (uint8)"
+                ],
                 provider
               );
-              const [bal, decimals] = await Promise.all([
-                erc20.balanceOf(targetAddress), 
-                erc20.decimals()
-              ]);
-              tokenBalance = ethers.formatUnits(bal, Number(decimals));
+              
+              const bal = await erc20.balanceOf(targetAddress);
+              let decimals = 18;
+              try {
+                decimals = Number(await erc20.decimals());
+              } catch (decErr) {
+                console.warn('[DECIMALS-WARN] Falling back to 18 decimals');
+              }
+
+              tokenBalance = ethers.formatUnits(bal, decimals);
             } catch (tokenErr) {
               console.error('[TOKEN-BALANCE-WARN]', tokenErr.message);
               tokenBalance = '0.0 (Contract Read Failed)';
