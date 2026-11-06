@@ -96,7 +96,6 @@ export default function App() {
       const addResult = await sdk.actions.addFrame();
       
       if (addResult?.notificationDetails) {
-        // Target backend directly to avoid 307 HTTP redirect issues on POST
         const backendBase = 'https://web3-social-connect.onrender.com';
 
         const res = await fetch(`${backendBase}/api/notifications/register`, {
@@ -169,64 +168,77 @@ export default function App() {
     }
   };
 
+  const withTimeout = (promise, ms, label) =>
+    Promise.race([
+      promise,
+      new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timed out`)), ms)),
+    ]);
+
   const handleOnChainUnlock = async () => {
     try {
       setTxPending(true);
-      setTxStatus("Initializing secure provider...");
-
-      let fromAccount = address;
+      setTxStatus("Looking for your wallet...");
       let provider = null;
-
-      if (surface === "warpcast") {
-        try {
-          provider = await sdk.wallet.getEthereumProvider();
-        } catch (err) {
-          console.warn("Farcaster wallet provider failed, attempting fallback:", err);
-        }
+      let source = "";
+      const inMiniApp = await sdk.isInMiniApp().catch(() => false);
+      if (inMiniApp) {
+        provider =
+          (await withTimeout(sdk.wallet.getEthereumProvider(), 4000, "Farcaster wallet").catch((e) => {
+            console.warn("[unlock]", e.message);
+            return null;
+          })) ||
+          sdk.wallet?.ethProvider ||
+          null;
+        if (provider) source = "farcaster";
       }
-      
-      if (!provider) {
+      if (!provider && window.ethereum) {
         provider = window.ethereum;
+        source = "browser";
       }
-
       if (!provider) {
-        throw new Error("No compatible Web3 provider found. Please open in Warpcast or connect a browser wallet.");
+        throw new Error(
+          inMiniApp
+            ? "Farcaster wallet is unavailable. Update the Farcaster app and try again."
+            : "No wallet found. Install MetaMask or open this in Farcaster."
+        );
       }
-
-      if (!fromAccount) {
-        const accounts = await provider.request({ method: 'eth_requestAccounts' });
-        if (accounts && accounts.length > 0) {
-          fromAccount = accounts[0];
-        } else {
-          throw new Error("No accounts available from wallet provider.");
-        }
+      console.log("[unlock] provider source:", source);
+      setTxStatus("Connecting wallet...");
+      const accounts = await withTimeout(provider.request({ method: "eth_requestAccounts" }), 60000, "Wallet connection");
+      const fromAccount = accounts && accounts[0];
+      if (!fromAccount) throw new Error("No accounts available from wallet.");
+      const chainId = await provider.request({ method: "eth_chainId" });
+      if (Number(chainId) !== 8453) {
+        setTxStatus("Switching to Base...");
+        await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x2105" }] });
       }
-
-      const rawCalldata = "0x" + BUILDER_CODE_SUFFIX;
       setTxStatus("Confirm transaction in your wallet...");
-
       const txHash = await provider.request({
-        method: 'eth_sendTransaction',
+        method: "eth_sendTransaction",
         params: [{
           from: fromAccount,
           to: TARGET_CONTRACT,
-          value: '0x2A5A058FC2900',
-          data: rawCalldata
-        }]
+          value: "0x2A5A058FC2900",
+          data: "0x" + BUILDER_CODE_SUFFIX,
+        }],
       });
-
       setTxStatus(`Submitted! Hash: ${txHash.slice(0, 10)}... Verifying on Native Backend...`);
-
-      const verifyData = await Web3Backend.verifyTx(txHash, fromAccount);
-      if (verifyData.verified) {
-        setTxStatus("✅ Pass Unlocked & Verified on Base L2!");
-      } else {
-        setTxStatus(`⚠️ Transaction pending: ${verifyData.message || 'Confirming on-chain...'}`);
+      let verifyData = {};
+      for (let i = 0; i < 20; i++) {
+        verifyData = await Web3Backend.verifyTx(txHash).catch(() => ({}));
+        if (verifyData.verified || verifyData.error || verifyData.reason) break;
+        setTxStatus(`⏳ Waiting for confirmations... (${i + 1}/20)`);
+        await new Promise((r) => setTimeout(r, 3000));
       }
+      setTxStatus(
+        verifyData.verified
+          ? "✅ Pass Unlocked & Verified on Base L2!"
+          : `⚠️ ${verifyData.error || verifyData.reason || verifyData.message || "Not confirmed yet. Check BaseScan."}`
+      );
     } catch (err) {
       console.error("Unlock error:", err);
-      setTxStatus(`❌ Error: ${err.message || 'Transaction canceled'}`);
-      alert(`Error: ${err.message || 'Transaction canceled'}`);
+      const msg = err && err.code === 4001 ? "Transaction canceled." : err.message || "Transaction failed.";
+      setTxStatus(`❌ ${msg}`);
     } finally {
       setTxPending(false);
     }

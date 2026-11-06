@@ -4,7 +4,6 @@
     "public": "dist",
     "ignore": [
       "firebase.json",
-      "**/.*",
       "**/node_modules/**"
     ],
     "redirects": [
@@ -35,6 +34,14 @@
       }
     ],
     "rewrites": [
+      {
+        "source": "/llms.txt",
+        "destination": "/llms.txt"
+      },
+      {
+        "source": "/.well-known/**",
+        "destination": "/.well-known/**"
+      },
       {
         "source": "/terms.html",
         "destination": "/terms.html"
@@ -123,3 +130,4 @@
     }
   }
 }
+

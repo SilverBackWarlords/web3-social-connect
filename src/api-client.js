@@ -85,7 +85,7 @@ export const Web3Backend = {
     const res = await fetch(`${API_BASE}/api/verify-tx`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ txHash, expectedAddress })
+      body: JSON.stringify({ txHash })
     });
     return res.json();
   }

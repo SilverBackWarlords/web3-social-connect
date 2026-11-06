@@ -1,139 +1,61 @@
-import { GoogleGenAI } from '@google/genai';
+import crypto from 'crypto';
+import fetch from 'node-fetch';
 import dotenv from 'dotenv';
-import { broadcastMiddayPuzzleNotification } from './send-puzzle-notifications.mjs';
 
+// Load environment variables from .env file
 dotenv.config();
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-const FRONTEND_URL = process.env.FRONTEND_URL || 'https://web3-social-connect.web.app';
-const PORT = process.env.PORT || 3000;
-const MCP_API_KEY = process.env.MCP_API_KEY;
-
-/**
- * Exponential backoff retry handler for Gemini API calls to gracefully resolve 503 capacity spikes
- */
-async function generateWithRetry(modelName, contents, config, maxRetries = 3, initialDelayMs = 2000) {
-  let delay = initialDelayMs;
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    try {
-      return await ai.models.generateContent({
-        model: modelName,
-        contents,
-        config
-      });
-    } catch (err) {
-      const is503 = err?.status === 503 || err?.error?.code === 503 || String(err?.message).includes('503');
-      if (is503 && attempt < maxRetries) {
-        console.warn(`⚠️ [marketing-engine] Model busy (503). Retrying in ${delay / 1000}s... (Attempt ${attempt}/${maxRetries})`);
-        await new Promise((resolve) => setTimeout(resolve, delay));
-        delay *= 2; // Exponential backoff: 2s -> 4s -> 8s
-      } else {
-        throw err;
-      }
-    }
-  }
+// Helper function to generate Meta's required appsecret_proof
+function getAppSecretProof(accessToken, appSecret) {
+  return crypto
+    .createHmac('sha256', appSecret)
+    .update(accessToken)
+    .digest('hex');
 }
 
-/**
- * Sends a cast through your local server's Farcaster bridge route
- */
-async function broadcastCast({ text, embedUrl }) {
-  if (!MCP_API_KEY) {
-    throw new Error('MCP_API_KEY is missing from environment variables.');
+async function postToFacebook(messageText) {
+  const pageId = process.env.FACEBOOK_PAGE_ID; // 101455089493750
+  const accessToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
+  const appSecret = process.env.META_APP_SECRET;
+
+  if (!pageId || !accessToken || !appSecret) {
+    console.error("❌ Missing Facebook credentials or App Secret in environment variables.");
+    return;
   }
 
-  const response = await fetch(`http://127.0.0.1:${PORT}/api/farcaster/cast`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${MCP_API_KEY}`
-    },
-    body: JSON.stringify({ text, embedUrl }),
-    signal: AbortSignal.timeout(10000)
-  });
+  // Generate the required security proof
+  const appsecretProof = getAppSecretProof(accessToken, appSecret);
+  console.log(`🔐 Generated appsecret_proof: ${appsecretProof}`);
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Cast broadcast failed [${response.status}]: ${errText}`);
-  }
-
-  return response.json();
-}
-
-/**
- * Generates the 3 daily posts using Gemini with retry handling and enforced JSON output
- */
-export async function generateDailyCampaign() {
-  const prompt = `
-You are the Lead Growth Engine for "Gemini DApp Companion" and "Sovereign Corridor 3D" on Base L2.
-
-Generate 3 high-converting Farcaster casts to drive app engagement, game playthroughs, and purchases of store tiers (Sentinel, Blueprint, Fleet Node, Sovereign Gold).
-
-Format your entire output exclusively as valid JSON without markdown wrapping:
-{
-  "morning": {
-    "text": "Morning thesis cast text under 260 chars on Web3 autonomy/Base L2.",
-    "embedUrl": "${FRONTEND_URL}"
-  },
-  "midday": {
-    "text": "Midday riddle cast text under 260 chars. Ask users to solve the daily puzzle in app for bonus Gold.",
-    "embedUrl": "${FRONTEND_URL}/game"
-  },
-  "evening": {
-    "text": "Evening store tier drop cast text under 260 chars highlighting Sovereign Gold/Passes.",
-    "embedUrl": "${FRONTEND_URL}"
-  }
-}
-`;
-
-  const config = {
-    responseMimeType: "application/json"
-  };
-
-  const response = await generateWithRetry('gemini-2.5-flash', prompt, config);
-  const cleanedText = response.text.replace(/```json/g, '').replace(/```/g, '').trim();
-  return JSON.parse(cleanedText);
-}
-
-/**
- * Main execution loop: Generates and posts the campaign
- */
-async function runCampaign(slot = 'all') {
-  console.log(`[marketing-engine] Starting campaign generation (slot: ${slot})...`);
   try {
-    const campaign = await generateDailyCampaign();
+    // Append access_token and appsecret_proof directly as URL query parameters to satisfy server-side security
+    const url = `https://graph.facebook.com/v19.0/${pageId}/feed?access_token=${encodeURIComponent(accessToken)}&appsecret_proof=${appsecretProof}`;
+    
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: messageText
+      }),
+    });
 
-    if (slot === 'morning' || slot === 'all') {
-      console.log('📡 Broadcasting Morning Cast...');
-      await broadcastCast(campaign.morning);
-      console.log('✅ Morning cast sent.');
+    const data = await res.json();
+    if (data.id) {
+      console.log(`✅ Successfully published to Facebook! Post ID: ${data.id}`);
+    } else {
+      console.error("❌ Facebook API Error Response:", JSON.stringify(data, null, 2));
     }
-
-    if (slot === 'midday' || slot === 'all') {
-      console.log('📡 Broadcasting Midday Puzzle Cast...');
-      await broadcastCast(campaign.midday);
-      console.log('✅ Midday cast sent.');
-
-      console.log('🔔 Triggering Farcaster Push Notifications to registered players...');
-      await broadcastMiddayPuzzleNotification().catch(err => 
-        console.error('Notification dispatch warning:', err.message)
-      );
-    }
-
-    if (slot === 'evening' || slot === 'all') {
-      console.log('📡 Broadcasting Evening Store Cast...');
-      await broadcastCast(campaign.evening);
-      console.log('✅ Evening cast sent.');
-    }
-
-    console.log('🎉 Marketing campaign broadcast complete!');
   } catch (err) {
-    console.error('[marketing-engine] Campaign error:', err.message);
+    console.error("❌ Facebook request failed:", err.message);
   }
 }
 
-// Execute from terminal: accepts an optional slot argument ('morning', 'midday', 'evening', or default 'all')
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const targetSlot = process.argv[2] || 'all';
-  runCampaign(targetSlot);
+// Master execution block to run the test script immediately via node
+async function runCampaign() {
+  console.log("🚀 Initiating Sovereign Hub automated pipeline test...");
+  await postToFacebook("🚀 Sovereign Hub automated pipeline live connection test via Node.js!");
+  console.log("✨ Campaign script execution complete.");
 }
+
+runCampaign()
+  .catch(err => console.error("❌ Script crashed:", err));
