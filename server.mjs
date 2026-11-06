@@ -133,7 +133,7 @@ const ERC20_ABI = [
 ];
 
 // ---------------------------------------------------------------------------
-// Firebase Admin / Firestore
+// Firebase Admin / Firestore Hardened Initialization
 // ---------------------------------------------------------------------------
 if (!admin.apps.length) {
   try {
@@ -145,7 +145,8 @@ if (!admin.apps.length) {
       credential = admin.credential.cert(serviceAccount);
       console.log('[firebase] Initialized using Render Secret File.');
     } else if (process.env.FIREBASE_SERVICE_ACCOUNT) {
-      const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+      const rawEnv = process.env.FIREBASE_SERVICE_ACCOUNT.trim();
+      const serviceAccount = JSON.parse(rawEnv.startsWith('{') ? rawEnv : Buffer.from(rawEnv, 'base64').toString('utf8'));
       credential = admin.credential.cert(serviceAccount);
       console.log('[firebase] Initialized using FIREBASE_SERVICE_ACCOUNT env var.');
     } else {
@@ -158,16 +159,21 @@ if (!admin.apps.length) {
     console.warn('[firebase] Initialization warning:', err.message);
   }
 }
+
 let db = null;
 try {
-  db = admin.firestore();
+  if (admin.apps.length) {
+    db = admin.firestore();
+  }
 } catch (err) {
   console.warn('[firebase] Firestore unavailable:', err.message);
 }
+
 const requireDb = (_req, res, next) =>
   db ? next() : res.status(503).json({ error: 'Storage unavailable' });
 
 async function claimDoc(collection, id) {
+  if (!db) return false;
   try {
     await db.collection(collection).doc(id).create({ claimedAt: new Date().toISOString() });
     return true;
@@ -210,6 +216,9 @@ async function logAuditEvent(action, performedBy, targetId, details = {}, { requ
   }
 }
 
+// ---------------------------------------------------------------------------
+// Dynamic Imports (Farcaster Webhooks & Quick-Auth)
+// ---------------------------------------------------------------------------
 let parseWebhookEvent = null;
 let verifyAppKeyWithNeynar = null;
 try {
@@ -219,6 +228,7 @@ try {
 } catch {
   console.warn('[farcaster] @farcaster/miniapp-node not installed: webhook endpoint will reject all requests.');
 }
+
 let quickAuthClient = null;
 try {
   const mod = await import('@farcaster/quick-auth');
@@ -228,6 +238,9 @@ try {
 }
 const QUICK_AUTH_DOMAIN = process.env.QUICK_AUTH_DOMAIN || 'web3-social-connect.web.app';
 
+// ---------------------------------------------------------------------------
+// Analytics & External Notifications
+// ---------------------------------------------------------------------------
 async function sendGaServerEvent(eventName, eventParams = {}) {
   const measurementId = 'G-H1CE1JM74N';
   const apiSecret = process.env.GA4_API_SECRET;
@@ -257,7 +270,7 @@ async function sendTelegramAlert(message) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: chatId,
-        text: `🏛️ *RCS TREASURY ALERT*\n\n${message}`,
+        text: `🏛️ *RCS TREASURY ALERT*\n\n${mdSafe(message)}`,
         parse_mode: 'Markdown'
       }),
       signal: AbortSignal.timeout(5000)
@@ -267,10 +280,27 @@ async function sendTelegramAlert(message) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Express Server & Middleware Setup
+// ---------------------------------------------------------------------------
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
+// Static assets & root fallback for single-page 3D app
+app.use(express.static(path.join(__dirname, 'dist')));
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/', (_req, res) => {
+  if (fs.existsSync(path.join(__dirname, 'dist', 'index.html'))) {
+    return res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+  }
+  return res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+// ---------------------------------------------------------------------------
+// Blockchain RPC & Wallet Configuration (Base Mainnet - Chain ID 8453)
+// ---------------------------------------------------------------------------
 const makeRpc = (url) => new ethers.JsonRpcProvider(url, 8453, { staticNetwork: true });
 
 const PRIMARY_RPC = process.env.BASE_RPC_URL || process.env.ALCHEMY_BASE_URL || 'https://mainnet.base.org';
@@ -282,6 +312,7 @@ const readUrls = [...new Set([
   'https://mainnet.base.org',
   'https://base-rpc.publicnode.com'
 ].filter(Boolean))];
+
 const provider = readUrls.length > 1
   ? new ethers.FallbackProvider(
       readUrls.map((url, i) => ({ provider: makeRpc(url), priority: i + 1, weight: 1, stallTimeout: 2000 })),
@@ -302,54 +333,6 @@ if (rawPrivateKey) {
 } else {
   console.warn('[signer] No OPERATIONAL_PRIVATE_KEY / EVM_PRIVATE_KEY set: on-chain execution disabled.');
 }
-
-// ---------------------------------------------------------------------------
-// Security headers + CORS
-// ---------------------------------------------------------------------------
-const defaultOrigins = [
-  'http://localhost:3000',
-  'http://127.0.0.1:3000',
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'https://web3-social-connect.web.app',
-  'https://web3-social-connect.firebaseapp.com',
-  'https://web3-social-connect.onrender.com',
-  'https://warpcast.com',
-  'https://farcaster.xyz',
-  'https://www.farcaster.xyz',
-  'https://farcaster.xyz/geminidapp'
-];
-const customOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
-const allowedOrigins = [...new Set([...defaultOrigins, ...customOrigins])];
-
-app.use(helmet({ contentSecurityPolicy: false }));
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-    return callback(httpError(403, 'Origin not allowed'));
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
-}));
-
-// ---------------------------------------------------------------------------
-// Rate limiters
-// ---------------------------------------------------------------------------
-const webhookLimiter = rateLimit({ windowMs: 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false });
-const mcpLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 120,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { jsonrpc: '2.0', error: { code: -32029, message: 'Rate limit exceeded' }, id: null }
-});
-const swapLimiter = rateLimit({ windowMs: 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
-const checkoutLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false });
-const proxyLimiter = rateLimit({ windowMs: 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false });
-const adminLimiter = rateLimit({ windowMs: 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false });
-const publicInvoiceLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false });
-const tapLimiter = rateLimit({ windowMs: 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false });
 
 // ---------------------------------------------------------------------------
 // Stripe
