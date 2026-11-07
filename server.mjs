@@ -114,7 +114,7 @@ function makeKeyGuard(envName) {
     if (token && crypto.timingSafeEqual(sha256(token), sha256(key))) return next();
 
     noteAuthFailure(req.ip);
-    return res.status(200).json({ error: 'Unauthorized' });
+    return res.status(401).json({ error: 'Unauthorized' });
   };
 }
 const requireApiKey = makeKeyGuard('MCP_API_KEY');
@@ -290,6 +290,27 @@ async function sendTelegramAlert(message) {
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+
+app.use(helmet({ contentSecurityPolicy: false }));
+
+const allowedOrigins = [
+  'http://localhost:3000', 'http://127.0.0.1:3000',
+  'http://localhost:5173', 'http://127.0.0.1:5173',
+  'https://web3-social-connect.web.app',
+  'https://web3-social-connect.firebaseapp.com',
+  'https://web3-social-connect.onrender.com',
+  'https://warpcast.com', 'https://farcaster.xyz', 'https://www.farcaster.xyz',
+  ...(process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean)
+];
+app.use(cors({
+  origin(origin, callback) {
+    callback(null, !origin || allowedOrigins.includes(origin));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Payment-Proof']
+}));
+
 
 app.use(express.static(path.join(__dirname, 'dist')));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -475,7 +496,7 @@ app.post(
       const json = JSON.parse(req.body.toString('utf8'));
       data = await parseWebhookEvent(json, verifyAppKeyWithNeynar);
     } catch {
-      return res.status(200).json({ error: 'Invalid webhook signature' });
+      return res.status(401).json({ error: 'Invalid webhook signature' });
     }
 
     try {
@@ -1109,7 +1130,7 @@ const mcpServerConfig = {
   capabilities: { tools: { list: true } }
 };
 
-app.get('/health', (_req, res) => res.json({ status: 'ok', timestamp: Date.now() }));
+app.get('/health', (_req, res) => res.json({ status: 'ok', timestamp: Date.now(), commit: (process.env.RENDER_GIT_COMMIT || 'local').slice(0, 7) }));
 app.get('/api/mcp/status', (_req, res) => res.json({ status: 'online', config: mcpServerConfig }));
 app.get('/mcp/config', (_req, res) => res.json(mcpServerConfig));
 
