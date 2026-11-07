@@ -8,7 +8,8 @@
       "currency": "USD"
     },
     "clickUrl": "https://www.cj.com",
-    "imageUrl": "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=300"
+    "imageUrl": "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=300",
+    "advertiserName": "Sovereign Precious Metals"
   },
   {
     "id": "cj-tech-02",
@@ -19,6 +20,19 @@
       "currency": "USD"
     },
     "clickUrl": "https://www.cj.com",
-    "imageUrl": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=300"
+    "imageUrl": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=300",
+    "advertiserName": "Sovereign Hardware"
+  },
+  {
+    "id": "cj-vault-03",
+    "title": "Encrypted Web3 Hardware Cold Wallet",
+    "description": "Air-gapped security hardware for sovereign multi-sig asset storage.",
+    "price": {
+      "amount": "179.99",
+      "currency": "USD"
+    },
+    "clickUrl": "https://www.cj.com",
+    "imageUrl": "https://images.unsplash.com/photo-1622979135225-d2ba269bc1bd?w=300",
+    "advertiserName": "Crypto Storage Direct"
   }
 ]
