@@ -13,12 +13,23 @@ dotenv.config();
 const app = express();
 app.set('trust proxy', 1);
 
+// -------------------------------------------------------------
+// CORS MIDDLEWARE (Must be at the very top of the stack)
+// -------------------------------------------------------------
 app.use(cors({
-  origin: ['https://web3-social-connect.web.app', 'http://localhost:5173', 'http://localhost:3000'],
-  methods: ['GET', 'POST', 'OPTIONS'],
+  origin: [
+    'https://web3-social-connect.web.app',
+    'https://web3-social-connect.firebaseapp.com',
+    'http://localhost:3000',
+    'http://localhost:5173'
+  ],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Payment-Proof'],
   credentials: true
 }));
+
+// Handle preflight OPTIONS requests explicitly across all routes
+app.options('*', cors());
 
 // -------------------------------------------------------------
 // CONFIGURATION & CONSTANTS
@@ -93,7 +104,7 @@ function calculateTreasurySplit(amount) {
 }
 
 // -------------------------------------------------------------
-// STRIPE WEBHOOK ROUTE
+// STRIPE WEBHOOK ROUTE (Uses express.raw parser specifically)
 // -------------------------------------------------------------
 app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), (req, res) => {
   const sig = req.headers['stripe-signature'];
@@ -130,7 +141,9 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), (req,
   res.json({ received: true });
 });
 
-// Apply JSON parser for remaining routes
+// -------------------------------------------------------------
+// GENERAL MIDDLEWARE (JSON parsing & rate limiters)
+// -------------------------------------------------------------
 app.use(express.json());
 
 app.use('/api/', globalLimiter);
@@ -158,7 +171,7 @@ if (ENABLE_ONCHAIN) {
 }
 
 // -------------------------------------------------------------
-// STRIPE CHECKOUT SESSION CREATION ROUTE (Fixes UI Buttons)
+// STRIPE CHECKOUT SESSION CREATION ROUTE
 // -------------------------------------------------------------
 app.post('/api/create-checkout-session', async (req, res) => {
   try {
@@ -193,7 +206,7 @@ app.post('/api/create-checkout-session', async (req, res) => {
 });
 
 // -------------------------------------------------------------
-// LIVE NARA CATALOG PROXY ROUTE (Fixes Knowledge Base Search)
+// LIVE NARA CATALOG PROXY ROUTE
 // -------------------------------------------------------------
 app.get('/api/nara', async (req, res) => {
   const queryTerm = req.query.q || 'RG 75';
