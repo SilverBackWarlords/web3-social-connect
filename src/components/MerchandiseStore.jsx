@@ -1,113 +1,108 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
+import catalog from '../data/printful-catalog.json';
+import { Web3Backend } from '../api-client';
 
 export default function MerchandiseStore() {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedSizes, setSelectedSizes] = useState({});
-  const [checkoutLoading, setCheckoutLoading] = useState(null);
+  // Parse products from the synced Printful JSON catalog
+  const products = Array.isArray(catalog) ? catalog : catalog.result || [];
 
-  useEffect(() => {
-    fetch('/api/store/products')
-      .then(res => res.json())
-      .then(data => {
-        if (Array.isArray(data)) {
-          setProducts(data);
-          const defaults = {};
-          data.forEach(p => {
-            if (p.sizes && p.sizes.length > 0) {
-              defaults[p.id] = p.sizes[0];
-            } else {
-              defaults[p.id] = 'ONE';
-            }
-          });
-          setSelectedSizes(defaults);
-        }
-        setLoading(false);
-      })
-      .catch(err => {
-        console.error('Failed to load merchandise catalog:', err);
-        setLoading(false);
-      });
-  }, []);
-
-  const handleSizeChange = (productId, size) => {
-    setSelectedSizes(prev => ({ ...prev, [productId]: size }));
-  };
-
-  const handleBuyNow = async (product) => {
-    const size = selectedSizes[product.id] || (product.sizes && product.sizes[0]) || 'ONE';
-    setCheckoutLoading(product.id);
+  const handleMerchandiseCheckout = async (item) => {
     try {
-      const res = await fetch('/api/store/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          items: [{ productId: product.id, size, quantity: 1 }]
-        })
-      });
-      const data = await res.json();
-      if (data.url) {
-        window.location.href = data.url;
-      } else {
-        alert(data.error || 'Could not initiate checkout.');
-      }
+      const variant = item.variants?.[0] || {};
+      const priceString = variant.retail_price || "29.99";
+      // Convert retail price to cents for Stripe (e.g. 29.99 -> 2999)
+      const amountInCents = Math.round(parseFloat(priceString) * 100);
+      const itemName = item.name || "Sovereign Merchandise Item";
+
+      alert(`Redirecting to Stripe Secure Checkout for: ${itemName} ($${priceString})`);
+      
+      // Trigger Stripe checkout session via backend client
+      await Web3Backend.createGoldCheckout(itemName, amountInCents);
     } catch (err) {
-      console.error('Checkout error:', err);
-      alert('Checkout error occurred. Please try again.');
-    } finally {
-      setCheckoutLoading(null);
+      console.error("Merchandise checkout error:", err);
+      alert("Failed to initialize checkout: " + err.message);
     }
   };
 
-  if (loading) {
-    return <div style={{ color: '#38bdf8', textAlign: 'center', padding: '40px' }}>Loading Merchandise Catalog...</div>;
+  if (products.length === 0) {
+    return (
+      <div style={{ background: "rgba(15, 23, 42, 0.9)", padding: "40px", borderRadius: "14px", textAlign: "center", border: "1px solid rgba(56, 189, 248, 0.3)" }}>
+        <h3 style={{ color: "#38bdf8", marginBottom: "8px" }}>⚠️ Catalog Empty</h3>
+        <p style={{ color: "#94a3b8", fontSize: "14px" }}>
+          No merchandise items found. Run <code style={{ color: "#38bdf8" }}>node sync-printful.js</code> in your terminal to fetch your 10 Printful items.
+        </p>
+      </div>
+    );
   }
 
   return (
-    <div style={{ background: 'rgba(15, 23, 42, 0.9)', padding: '28px', borderRadius: '14px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
-      <h2 style={{ color: '#38bdf8', margin: '0 0 8px 0', fontSize: '1.5rem' }}>🛍️ Sovereign Merchandise & Apparel</h2>
-      <p style={{ color: '#94a3b8', marginBottom: '24px', fontSize: '14px' }}>
-        Official Printful automated fulfillment catalog. Apparel locked to black across all sizes, premium drinkware, accessories, and home goods.
-      </p>
+    <div style={{ background: "rgba(15, 23, 42, 0.9)", padding: "28px", borderRadius: "14px", border: "1px solid rgba(56, 189, 248, 0.3)" }}>
+      <div style={{ marginBottom: "24px", textAlign: "center" }}>
+        <h2 style={{ color: "#38bdf8", margin: "0 0 6px 0", fontSize: "1.5rem" }}>🛍️ Sovereign Merchandise &amp; Apparel</h2>
+        <p style={{ color: "#94a3b8", fontSize: "13px", margin: 0 }}>
+          Official Printful automated fulfillment catalog. Ready for holiday delivery across all sizes, apparel, and accessories.
+        </p>
+      </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '20px' }}>
-        {products.map(product => (
-          <div key={product.id} style={{ background: 'rgba(30, 41, 59, 0.6)', border: '1px solid rgba(56, 189, 248, 0.2)', borderRadius: '12px', padding: '16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-            <div>
-              <div style={{ width: '100%', height: '180px', background: '#0f172a', borderRadius: '8px', overflow: 'hidden', marginBottom: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <img src={product.image} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e) => { e.target.src = 'https://files.cdn.printful.com/files/81d/81d53af0d24b2b74301c54afcf68f9bf_preview.png'; }} />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: "20px" }}>
+        {products.map((item) => {
+          const thumbnail = item.thumbnail_url || item.image || "https://via.placeholder.com/300";
+          const variant = item.variants?.[0] || {};
+          const price = variant.retail_price || "29.99";
+          const currency = variant.currency || "USD";
+
+          return (
+            <div 
+              key={item.id} 
+              style={{ 
+                background: "#090d16", 
+                border: "1px solid rgba(30, 41, 59, 0.8)", 
+                borderRadius: "12px", 
+                overflow: "hidden", 
+                display: "flex", 
+                flexDirection: "column", 
+                justifyContent: "space-between",
+                transition: "border-color 0.2s ease"
+              }}
+            >
+              <div>
+                <div style={{ height: "180px", background: "#1e293b", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", padding: "12px" }}>
+                  <img 
+                    src={thumbnail} 
+                    alt={item.name} 
+                    style={{ maxHeight: "100%", maxWidth: "100%", objectFit: "contain" }} 
+                  />
+                </div>
+                <div style={{ padding: "16px" }}>
+                  <h4 style={{ color: "#f8fafc", margin: "0 0 8px 0", fontSize: "14px", fontWeight: "600", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={item.name}>
+                    {item.name}
+                  </h4>
+                  <p style={{ color: "#38bdf8", margin: 0, fontSize: "15px", fontWeight: "bold" }}>
+                    ${price} {currency}
+                  </p>
+                </div>
               </div>
-              <h4 style={{ color: '#f8fafc', margin: '0 0 8px 0', fontSize: '1.1rem' }}>{product.name}</h4>
-              <p style={{ color: '#94a3b8', fontSize: '13px', margin: '0 0 14px 0', minHeight: '38px' }}>{product.blurb}</p>
-            </div>
-
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                <span style={{ color: '#fbbf24', fontWeight: 'bold', fontSize: '1.1rem' }}>${(product.priceCents / 100).toFixed(2)} USD</span>
-                
-                {product.sizes && product.sizes.length > 0 && (
-                  <select 
-                    value={selectedSizes[product.id] || product.sizes[0]} 
-                    onChange={(e) => handleSizeChange(product.id, e.target.value)}
-                    style={{ background: '#0f172a', color: '#38bdf8', border: '1px solid #38bdf8', padding: '6px 10px', borderRadius: '6px', fontSize: '12px', cursor: 'pointer' }}
-                  >
-                    {product.sizes.map(size => (
-                      <option key={size} value={size}>{size}</option>
-                    ))}
-                  </select>
-                )}
+              <div style={{ padding: "0 16px 16px 16px" }}>
+                <button 
+                  onClick={() => handleMerchandiseCheckout(item)}
+                  style={{ 
+                    width: "100%", 
+                    background: "linear-gradient(135deg, #0284c7, #0369a1)", 
+                    color: "#fff", 
+                    border: "none", 
+                    padding: "10px", 
+                    borderRadius: "8px", 
+                    fontWeight: "bold", 
+                    cursor: "pointer", 
+                    fontSize: "13px" 
+                  }}
+                >
+                  Buy Now &bull; Stripe Secure
+                </button>
               </div>
-
-              <button 
-                onClick={() => handleBuyNow(product)} 
-                disabled={checkoutLoading === product.id}
-                style={{ width: '100%', background: 'linear-gradient(135deg, #0284c7, #0369a1)', color: '#fff', border: 'none', padding: '10px', fontWeight: 'bold', borderRadius: '8px', cursor: 'pointer', transition: 'opacity 0.2s' }}
-              >
-                {checkoutLoading === product.id ? 'Starting Checkout...' : '🛒 Buy Now (Stripe)'}
-              </button>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

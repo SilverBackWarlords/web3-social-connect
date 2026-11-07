@@ -3,15 +3,23 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
-const apiKey = process.env.NEYNAR_API_KEY || "A4751BF9-87C2-4AB5-8D14-B0F7C4B53D2A";
-const signerUuid = process.env.FARCASTER_SIGNER_UUID || "6304b69c-6364-46c8-840c-e846f7b21b21";
+// Enforce strict environment variables (no hardcoded fallback credentials)
+const apiKey = process.env.NEYNAR_API_KEY;
+const signerUuid = process.env.FARCASTER_SIGNER_UUID;
+
+if (!apiKey || !signerUuid) {
+  console.error(`[${new Date().toISOString()}] ❌ Missing NEYNAR_API_KEY or FARCASTER_SIGNER_UUID in environment variables.`);
+  process.exit(1);
+}
 
 const client = new NeynarAPIClient({ apiKey });
 
+// Rotational messages focused on gameplay, earning Gold points, and sovereign utility
 const messages = [
-  "⚡ Certified Physical Gold Bullion ($75/g) now live on Base L2! Tap daily to earn rewards: https://web3-social-connect.web.app",
-  "🏆 Claim your daily Base L2 Gold rewards! Certified Physical Gold Bullion ($75/g) backing: https://web3-social-connect.web.app",
-  "🟡 Daily reward pool active! Tap to earn Physical Gold Bullion tokens on Base: https://web3-social-connect.web.app"
+  "🎮 Dive into the Gemini DApp Companion on Base L2! Explore interactive simulations, play, and stack Gold points through active daily participation.",
+  "✨ Earn as you play! Tap into the decentralized network, complete daily app challenges, and watch your Gold points grow. Built for sovereign players.",
+  "⚡ Sovereign utility meets immersive gameplay. Engage with the app, earn your points, and discover how our smart contract powers a decentralized ecosystem.",
+  "🏆 Play, engage, and earn. Step into the Gemini DApp Companion on Base, stack your Gold points, and explore true digital sovereignty."
 ];
 
 async function publishDailyCast() {
