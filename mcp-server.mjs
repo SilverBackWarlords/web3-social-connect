@@ -28,9 +28,6 @@ app.use(cors({
   credentials: true
 }));
 
-// Handle preflight OPTIONS requests explicitly across all routes
-app.options('*', cors());
-
 // -------------------------------------------------------------
 // CONFIGURATION & CONSTANTS
 // -------------------------------------------------------------
