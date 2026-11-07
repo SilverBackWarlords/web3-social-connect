@@ -3,13 +3,13 @@
   "type": "module",
   "version": "1.0.0",
   "description": "Decentralized social connect integration and e-commerce platform",
-  "main": "server.mjs",
+  "main": "mcp-server.mjs",
   "engines": {
     "node": "22"
   },
   "scripts": {
-    "start": "node server.mjs",
-    "server": "node --env-file=.env server.js",
+    "start": "node mcp-server.mjs",
+    "server": "node --env-file=.env mcp-server.mjs",
     "build": "vite build",
     "mcp-bridge": "node mcpDataBridge.js",
     "mcp-test": "node mcpDataBridge.js 'verify contract parameters'",
@@ -17,7 +17,7 @@
     "mcp-suite": "node scripts/mcp-client-suite.cjs"
   },
   "keywords": [],
-  "author": "",
+  "author": "RCS DISTRIBUTION AND RETAIL, LLC",
   "license": "ISC",
   "dependencies": {
     "@farcaster/miniapp-node": "^0.2.1",
@@ -57,3 +57,4 @@
     "vite": "^8.3.5"
   }
 }
+
