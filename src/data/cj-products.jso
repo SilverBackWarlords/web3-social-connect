@@ -1,0 +1,29 @@
+[
+  {
+    "id": "cj-gold-01",
+    "title": "Certified 1oz Sovereign Gold Bar (RWA Backed)",
+    "description": "High-purity physical gold bullion verified on-chain via NARA provenance.",
+    "price": { "amount": "2650.00", "currency": "USD" },
+    "clickUrl": "https://www.apmex.com",
+    "imageUrl": "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=300",
+    "advertiserName": "Sovereign Precious Metals"
+  },
+  {
+    "id": "cj-tech-02",
+    "title": "Sovereign Linux Node Server Rig",
+    "description": "Pre-configured hardware node for decentralized Web3 mesh hosting.",
+    "price": { "amount": "499.00", "currency": "USD" },
+    "clickUrl": "https://www.dell.com",
+    "imageUrl": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=300",
+    "advertiserName": "Sovereign Hardware"
+  },
+  {
+    "id": "cj-vault-03",
+    "title": "Encrypted Web3 Hardware Cold Wallet",
+    "description": "Air-gapped security hardware for sovereign multi-sig asset storage.",
+    "price": { "amount": "179.99", "currency": "USD" },
+    "clickUrl": "https://www.ledger.com",
+    "imageUrl": "https://images.unsplash.com/photo-1622979135225-d2ba269bc1bd?w=300",
+    "advertiserName": "Crypto Storage Direct"
+  }
+]
