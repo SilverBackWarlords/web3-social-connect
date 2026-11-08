@@ -19,6 +19,7 @@ google-merchant-key.json
 github-app-key.pem
 web3-social-bot-key.json
 blogger_token.json
+service-account.json
 
 # =========================
 # Node, Build & Output Artifacts
@@ -59,3 +60,5 @@ blogger-theme.xml.save
 .DS_Store
 Thumbs.db
 .env
+__pycache__/
+*.bak
