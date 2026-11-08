@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, lazy, Suspense } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
 import sdk from "@farcaster/miniapp-sdk";
@@ -6,9 +6,9 @@ import SovereignAncestryCard from "./components/SovereignAncestryCard";
 import SovereignFeed from "./components/SovereignFeed";
 import SovereignSettings from "./components/SovereignSettings";
 import SupplyChainHub from "./components/SupplyChainHub";
-import MerchandiseStore from "./components/MerchandiseStore";
+const MerchandiseStore = lazy(() => import("./components/MerchandiseStore"));
 import SovereignPassCard from "./components/SovereignPassCard";
-import GamingPage from "./pages/Gaming.jsx";
+const GamingPage = lazy(() => import("./pages/Gaming.jsx"));
 import { Web3Backend } from "./api-client";
 import SovereignSocialCard from "./components/SovereignSocialCard";
 import PuzzleModal from "./components/PuzzleModal";
@@ -381,7 +381,7 @@ export default function App() {
         )}
 
         {activeTab === "merchandise" && (
-          <MerchandiseStore />
+          <Suspense fallback={null}><MerchandiseStore /></Suspense>
         )}
 
         {activeTab === "storefront" && (
@@ -396,7 +396,7 @@ export default function App() {
 
         {activeTab === "gaming" && (
           <div style={{ background: "rgba(15, 23, 42, 0.9)", padding: "20px", borderRadius: "14px", border: "1px solid rgba(56, 189, 248, 0.3)" }}>
-            <GamingPage goldBalance={goldBalance} tapCount={tapCount} />
+            <Suspense fallback={null}><GamingPage goldBalance={goldBalance} tapCount={tapCount} /></Suspense>
           </div>
         )}
 
@@ -423,8 +423,12 @@ export default function App() {
             <a href="/refund.html" target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDecoration: "none" }}>
               Refund Policy
             </a>
+            <span style={{ color: "#334155" }}>&bull;</span>
+            <a href="/shipping.html" target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDecoration: "none" }}>
+              Shipping Policy
+            </a>
           </div>
-          <p style={{ margin: 0 }}>&copy; 2026 Gemini DApp Companion. Detroit, Michigan.</p>
+          <p style={{ margin: 0 }}>&copy; 2026 RCS DISTRIBUTION AND RETAIL, LLC. Detroit, Michigan.</p>
         </footer>
       </div>
     </div>

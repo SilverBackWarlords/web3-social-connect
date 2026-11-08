@@ -38,15 +38,12 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('viem') || id.includes('wagmi') || id.includes('ox') || id.includes('rainbowkit')) {
-              return 'web3-vendor';
-            }
-            if (id.includes('react') || id.includes('react-dom')) {
-              return 'react-vendor';
-            }
-            return 'vendor';
-          }
+          if (!id.includes('node_modules')) return;
+          const m = id.match(/.*node_modules\/((?:@[^/]+\/)?[^/]+)/);
+          const pkg = m ? m[1] : '';
+          if (['react', 'react-dom', 'scheduler'].includes(pkg)) return 'react-vendor';
+          if (['viem', 'wagmi', 'ox', '@rainbow-me/rainbowkit'].includes(pkg)) return 'web3-vendor';
+          return 'vendor';
         },
       },
     },

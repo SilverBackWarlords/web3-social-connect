@@ -51,10 +51,8 @@ This authoritative document tracks the verified application state, infrastructur
 - **Corporate Entity**: RCS DISTRIBUTION AND RETAIL, LLC (100% Beneficiary Verified).
 - **Corporate D-U-N-S Key**: `064164611`
 - **Merchant & Fiat Gateways**:
-  - **Stripe Production Merchant Account**: `acct_1MXBIiA8WGEzwz9i` (Card processing / Fiat checkout dropshipping fulfillment).
   - **PayPal Business Gateway**: `RCS Distribution PayPal` (Direct institutional fiat invoicing and settlement).
   - **Base L2 On-Chain Micropayments**: Native ETH / USDC micropayment resolution.
-  - **Primary Fiat Payout Bank**: Stride (Routing: `* * * * * 195` | Daily Settlement Cap: $20,000 USD)
 ### 💰 Corporate Revenue Allocation & Treasury Waterfall (70 / 15 / 15 Split)
 All incoming fiat sales (Stripe/PayPal) and on-chain liquidations are programmatically partitioned to guarantee operational continuity and personal sustainability:
 
@@ -73,3 +71,4 @@ All incoming fiat sales (Stripe/PayPal) and on-chain liquidations are programmat
 - **[COMPLETED]** Verified 5-field automated cron schedule: Farcaster broadcasts (12:00 PM), Blogger Publisher (7:00 AM), Marketing Engine (3x daily), daily cache/build artifact purge (3:30 AM), and weekly PM2 log truncation (Sun 4:00 AM).
 - **[COMPLETED]** Updated messaging guidelines to highlight **gameplay, earning Gold points, NARA archival provenance, and sovereign contract utility**.
 - **[QUEUED - SUNDAY BUILD]** Redesign Sovereign Hub UI for interactive fleet simulator modules, progressive point unlocks, and visual NARA registry lookup chips.
+@STORE_SIMPLIFY.md
