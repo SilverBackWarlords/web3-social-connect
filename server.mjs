@@ -972,12 +972,13 @@ app.post(
   async (req, res) => {
     try {
       if (!stripe) return res.status(503).json({ error: 'Payments unavailable' });
-      const { productKey, itemName, amountInCents, walletAddress } = req.body || {};
+      const { productKey, itemName, amountInCents, walletAddress, title, price, image, link } = req.body || {};
       const wallet = typeof walletAddress === 'string' && isAddress(walletAddress) ? walletAddress : 'none';
       
-      const urls = { success_url: `${FRONTEND_URL}/?success=true`, cancel_url: `${FRONTEND_URL}/?canceled=true` };
+      const urls = { success_url: `${FRONTEND_URL}/?success=true`, cancel_url: link || `${FRONTEND_URL}/?canceled=true` };
       const key = productKey ? String(productKey).toLowerCase().trim() : '';
 
+      // 1. If explicit catalog price map key exists
       if (key && PRICE_MAP[key]) {
         const session = await stripe.checkout.sessions.create({
           payment_method_types: ['card'],
@@ -989,24 +990,40 @@ app.post(
         return res.json({ id: session.id, url: session.url });
       }
 
-      const cents = amountInCents !== undefined
-        ? Number(amountInCents)
-        : (typeof itemName === 'string' && itemName.toLowerCase().includes('gold') ? 7500 : 75);
+      // 2. Determine cents safely (prioritizing dynamic frontend price if passed)
+      let cents = amountInCents !== undefined ? Number(amountInCents) : null;
+      if (!cents && price !== undefined) {
+        cents = Math.round(Number(price) * 100);
+      }
+      if (cents === null || isNaN(cents)) {
+        cents = (typeof itemName === 'string' && itemName.toLowerCase().includes('gold') ? 7500 : 75);
+      }
 
       if (!Number.isSafeInteger(cents) || cents <= 0 || cents > 100000000) {
         return res.status(400).json({ error: 'Invalid amount' });
       }
 
-      const product = CUSTOM_PRODUCTS[cents] || { name: 'Sovereign Digital Item', sku: 'ITEM_DEFAULT' };
+      // 3. Fallback or dynamic product naming (prevents generic digital item labels on physical merch)
+      const fallbackProduct = CUSTOM_PRODUCTS[cents] || { name: 'RCS Store Item', sku: 'ITEM_DEFAULT' };
+      const productName = title || itemName || fallbackProduct.name;
+      const productSku = key ? key.toUpperCase() : (fallbackProduct.sku || 'MERCH_ITEM');
+      const productImages = image ? [image] : [];
 
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
         line_items: [{
-          price_data: { currency: 'usd', product_data: { name: product.name }, unit_amount: cents },
+          price_data: { 
+            currency: 'usd', 
+            product_data: { 
+              name: productName,
+              images: productImages
+            }, 
+            unit_amount: cents 
+          },
           quantity: 1
         }],
         mode: 'payment',
-        metadata: { walletAddress: wallet, sku: product.sku },
+        metadata: { walletAddress: wallet, sku: productSku },
         ...urls
       });
       return res.json({ id: session.id, url: session.url });
