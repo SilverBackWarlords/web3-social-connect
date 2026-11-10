@@ -451,10 +451,18 @@ const PAYPAL_API_BASE = PAYPAL_MODE_VAL === 'live'
   : 'https://api-m.sandbox.paypal.com';
 const STORE_FRONTEND_URL = process.env.FRONTEND_URL || 'https://web3-social-connect.web.app';
 
+// Resolve Printful token from either possible environment variable name
+const getPrintfulToken = () => process.env.PRINTFUL_API_KEY || process.env.PRINTFUL_API_TOKEN;
+
 async function getPayPalAccessToken() {
-  const auth = Buffer.from(
-    `${process.env.PAYPAL_CLIENT_ID}:${process.env.PAYPAL_SECRET}`
-  ).toString('base64');
+  const clientId = process.env.PAYPAL_CLIENT_ID;
+  const secret = process.env.PAYPAL_SECRET;
+
+  if (!clientId || !secret) {
+    throw new Error('Missing PAYPAL_CLIENT_ID or PAYPAL_SECRET in environment variables.');
+  }
+
+  const auth = Buffer.from(`${clientId}:${secret}`).toString('base64');
 
   const response = await fetch(`${PAYPAL_API_BASE}/v1/oauth2/token`, {
     method: 'POST',
@@ -464,7 +472,12 @@ async function getPayPalAccessToken() {
       'Content-Type': 'application/x-www-form-urlencoded'
     }
   });
+
   const data = await response.json();
+  if (!response.ok || !data.access_token) {
+    throw new Error(`Failed to obtain PayPal access token: ${JSON.stringify(data)}`);
+  }
+
   return data.access_token;
 }
 
@@ -476,13 +489,10 @@ if (!global._paypalOrderEndpointRegistered) {
     try {
       const { productKey, itemName, price, image } = req.body;
       if (!productKey || !price) {
-        return res.status(400).json({ error: 'Missing product details for checkout.' });
+        return res.status(400).json({ error: 'Missing required productKey or price for checkout.' });
       }
 
       const accessToken = await getPayPalAccessToken();
-      if (!accessToken) {
-        return res.status(500).json({ error: 'Failed to authenticate with PayPal API. Check Client ID and Secret.' });
-      }
 
       const response = await fetch(`${PAYPAL_API_BASE}/v2/checkout/orders`, {
         method: 'POST',
@@ -494,7 +504,7 @@ if (!global._paypalOrderEndpointRegistered) {
           intent: 'CAPTURE',
           purchase_units: [{
             reference_id: productKey,
-            description: itemName || 'RCS Merchandise Item',
+            description: itemName || 'Sovereign Merchandise Item',
             amount: {
               currency_code: 'USD',
               value: Number(price).toFixed(2)
@@ -519,11 +529,11 @@ if (!global._paypalOrderEndpointRegistered) {
       if (approveLink) {
         return res.json({ id: order.id, url: approveLink });
       } else {
-        return res.status(400).json({ error: 'Failed to retrieve approval URL from PayPal', details: order });
+        return res.status(400).json({ error: 'Failed to retrieve approval URL from PayPal response.', details: order });
       }
     } catch (err) {
-      console.error('PayPal Order Error:', err.message);
-      res.status(500).json({ error: 'Server error while creating PayPal order: ' + err.message });
+      console.error('[paypal] Order Creation Error:', err.message);
+      return res.status(500).json({ error: 'Server error while creating PayPal order: ' + err.message });
     }
   });
 
@@ -531,8 +541,13 @@ if (!global._paypalOrderEndpointRegistered) {
   app.post('/api/capture-paypal-order', async (req, res) => {
     try {
       const { orderID, shippingDetails, productKey } = req.body;
+      if (!orderID || !productKey) {
+        return res.status(400).json({ error: 'Missing orderID or productKey for capture.' });
+      }
+
       const accessToken = await getPayPalAccessToken();
 
+      // Capture the authorized PayPal payment
       const captureRes = await fetch(`${PAYPAL_API_BASE}/v2/checkout/orders/${orderID}/capture`, {
         method: 'POST',
         headers: {
@@ -543,15 +558,22 @@ if (!global._paypalOrderEndpointRegistered) {
       const captureData = await captureRes.json();
 
       if (captureData.status === 'COMPLETED') {
+        const printfulToken = getPrintfulToken();
+        if (!printfulToken) {
+          console.error('[printful] Fulfillment failed: Missing PRINTFUL_API_KEY / PRINTFUL_API_TOKEN.');
+          return res.status(500).json({ error: 'Payment completed, but Printful API token is missing on server.' });
+        }
+
+        // Trigger automated order fulfillment on Printful
         const printfulRes = await fetch('https://api.printful.com/orders', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`
+            'Authorization': `Bearer ${printfulToken}`
           },
           body: JSON.stringify({
             recipient: {
-              name: shippingDetails?.name || 'Customer',
+              name: shippingDetails?.name || 'Valued Customer',
               address1: shippingDetails?.address1 || '123 Main St',
               city: shippingDetails?.city || 'Detroit',
               state_code: shippingDetails?.state || 'MI',
@@ -566,13 +588,18 @@ if (!global._paypalOrderEndpointRegistered) {
         });
 
         const printfulData = await printfulRes.json();
-        return res.json({ success: true, printful: printfulData });
+        if (!printfulRes.ok) {
+          console.error('[printful] Order submission error:', printfulData);
+          return res.status(500).json({ success: true, warning: 'PayPal captured, but Printful fulfillment submission failed.', printful: printfulData });
+        }
+
+        return res.json({ success: true, paypal: captureData, printful: printfulData });
       }
 
-      res.status(400).json({ error: 'Payment not completed' });
+      return res.status(400).json({ error: 'Payment not completed by PayPal.', status: captureData.status });
     } catch (err) {
-      console.error('Capture Error:', err);
-      res.status(500).json({ error: 'Failed to process fulfillment' });
+      console.error('[handshake] Capture & Fulfillment Error:', err);
+      return res.status(500).json({ error: 'Failed to process automated fulfillment handshake: ' + err.message });
     }
   });
 }
