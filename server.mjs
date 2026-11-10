@@ -443,7 +443,7 @@ if (typeof createNotificationsRouter === 'function') {
 }
 
 // ---------------------------------------------------------------------------
-// PayPal API & Printful Handshake Integration
+// PayPal API & Printful Handshake Integration (Optimized & Hardened)
 // ---------------------------------------------------------------------------
 const PAYPAL_MODE_VAL = process.env.PAYPAL_MODE || 'live';
 const PAYPAL_API_BASE = PAYPAL_MODE_VAL === 'live'
@@ -464,6 +464,7 @@ async function getPayPalAccessToken() {
 
   const auth = Buffer.from(`${clientId}:${secret}`).toString('base64');
 
+  console.log(`[paypal] Authenticating with PayPal (${PAYPAL_MODE_VAL}) at ${PAYPAL_API_BASE}...`);
   const response = await fetch(`${PAYPAL_API_BASE}/v1/oauth2/token`, {
     method: 'POST',
     body: 'grant_type=client_credentials',
@@ -475,7 +476,7 @@ async function getPayPalAccessToken() {
 
   const data = await response.json();
   if (!response.ok || !data.access_token) {
-    throw new Error(`Failed to obtain PayPal access token: ${JSON.stringify(data)}`);
+    throw new Error(`Failed to obtain PayPal access token (${response.status}): ${JSON.stringify(data)}`);
   }
 
   return data.access_token;
@@ -488,6 +489,8 @@ if (!global._paypalOrderEndpointRegistered) {
   app.post('/api/create-paypal-order', async (req, res) => {
     try {
       const { productKey, itemName, price, image } = req.body;
+      console.log(`[paypal] Incoming order request for SKU/ProductKey: ${productKey}, Price: ${price}`);
+
       if (!productKey || !price) {
         return res.status(400).json({ error: 'Missing required productKey or price for checkout.' });
       }
@@ -527,12 +530,14 @@ if (!global._paypalOrderEndpointRegistered) {
       const approveLink = order.links?.find(l => l.rel === 'approve')?.href;
       
       if (approveLink) {
+        console.log(`[paypal] Order created successfully: ${order.id}`);
         return res.json({ id: order.id, url: approveLink });
       } else {
+        console.error('[paypal] Missing approve link in response:', order);
         return res.status(400).json({ error: 'Failed to retrieve approval URL from PayPal response.', details: order });
       }
     } catch (err) {
-      console.error('[paypal] Order Creation Error:', err.message);
+      console.error('[paypal] Order Creation Exception:', err.message);
       return res.status(500).json({ error: 'Server error while creating PayPal order: ' + err.message });
     }
   });
@@ -547,7 +552,7 @@ if (!global._paypalOrderEndpointRegistered) {
 
       const accessToken = await getPayPalAccessToken();
 
-      // Capture the authorized PayPal payment
+      console.log(`[paypal] Capturing order ID: ${orderID}`);
       const captureRes = await fetch(`${PAYPAL_API_BASE}/v2/checkout/orders/${orderID}/capture`, {
         method: 'POST',
         headers: {
@@ -558,7 +563,9 @@ if (!global._paypalOrderEndpointRegistered) {
       const captureData = await captureRes.json();
 
       if (captureData.status === 'COMPLETED') {
+        console.log('[paypal] Payment captured successfully. Triggering Printful fulfillment...');
         const printfulToken = getPrintfulToken();
+        
         if (!printfulToken) {
           console.error('[printful] Fulfillment failed: Missing PRINTFUL_API_KEY / PRINTFUL_API_TOKEN.');
           return res.status(500).json({ error: 'Payment completed, but Printful API token is missing on server.' });
@@ -593,12 +600,14 @@ if (!global._paypalOrderEndpointRegistered) {
           return res.status(500).json({ success: true, warning: 'PayPal captured, but Printful fulfillment submission failed.', printful: printfulData });
         }
 
+        console.log('[printful] Order submitted to fulfillment successfully:', printfulData);
         return res.json({ success: true, paypal: captureData, printful: printfulData });
       }
 
+      console.warn(`[paypal] Payment status is not completed: ${captureData.status}`);
       return res.status(400).json({ error: 'Payment not completed by PayPal.', status: captureData.status });
     } catch (err) {
-      console.error('[handshake] Capture & Fulfillment Error:', err);
+      console.error('[handshake] Capture & Fulfillment Exception:', err);
       return res.status(500).json({ error: 'Failed to process automated fulfillment handshake: ' + err.message });
     }
   });
