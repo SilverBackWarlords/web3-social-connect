@@ -18,7 +18,17 @@ export async function publishCryptoMatrixToBlog(matrixData) {
 
   try {
     const oAuth2Client = new google.auth.OAuth2(clientId, clientSecret, 'http://localhost:8080/');
-    oAuth2Client.setCredentials(JSON.parse(fs.readFileSync(tokenPath, 'utf8')));
+    const tokenData = JSON.parse(fs.readFileSync(tokenPath, 'utf8'));
+    oAuth2Client.setCredentials(tokenData);
+
+    // Auto-save refreshed tokens to file whenever Google rotates them
+    oAuth2Client.on('tokens', (tokens) => {
+      const updatedTokens = { ...tokenData, ...tokens };
+      fs.writeFileSync(tokenPath, JSON.stringify(updatedTokens, null, 2), 'utf8');
+      console.log('⚡ [Blogger Auth]: Saved newly refreshed OAuth token to blogger_token.json');
+    });
+
+    // Ensure access token is valid (refreshes seamlessly if expired)
     await oAuth2Client.getAccessToken();
     
     const blogger = google.blogger({ version: 'v3', auth: oAuth2Client });

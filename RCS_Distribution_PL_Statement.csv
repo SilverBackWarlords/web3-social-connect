@@ -1,0 +1,13 @@
+Date,Transaction Type,SKU / Reference,Description / Memo,Debit (Expense),Credit (Revenue)
+2026-11-01,REVENUE,"PF-DH-001","Web3 Social Connect Dad Hat",0.00,24.99
+2026-11-02,EXPENSE,"PF-DH-001-COGS","Printful Base Manufacturing Cost",11.50,0.00
+2026-11-05,REVENUE,"CJ-AU-RWA","Physical Gold Tracking Token",0.00,100.00
+2026-11-05,EXPENSE,"CJ-AU-RWA-COGS","CJ Dropshipping Supplier Settlement",45.00,0.00
+
+,,,"TOTAL GROSS REVENUE",0.00,124.99
+,,,"TOTAL OPERATING EXPENSES",56.50,0.00
+,,,"NET OPERATING INCOME (NOI)",0.00,68.49
+
+,,,"TREASURY WATERFALL: 70% Ops & Commercial Inventory",0.00,47.94
+,,,"TREASURY WATERFALL: 15% Business & Living Quarters Reserve",0.00,10.27
+,,,"TREASURY WATERFALL: 15% Sovereign Real Estate & RWA Reserve",0.00,10.27

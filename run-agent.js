@@ -8,7 +8,7 @@ import readline from 'readline';
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const MCP_BRIDGE_URL = process.env.BRIDGE_URL || 'http://localhost:3000';
 
-// Active Model Selection (using gemini-3-flash-preview as the default active endpoint)
+// Active Model Selection
 const ACTIVE_MODEL = process.env.GEMINI_MODEL || 'gemini-3-flash-preview';
 
 // 1. Load GEMINI.md for persistent context
@@ -23,7 +23,7 @@ try {
   console.warn('⚠️ [System]: Could not load GEMINI.md:', err.message);
 }
 
-// 2. Define Local & MCP Tools
+// 2. Define Local & MCP Tools with Strict GEMINI.md Guardrail & Telemetry Logging
 const localTools = [
   {
     functionDeclarations: [
@@ -39,10 +39,10 @@ const localTools = [
       },
       {
         name: 'read_file',
-        description: 'Read contents of a specific file in the workspace.',
+        description: 'Read contents of GEMINI.md exclusively. Other files are restricted.',
         parameters: {
           type: 'OBJECT',
-          properties: { filePath: { type: 'STRING', description: 'Relative path to file' } },
+          properties: { filePath: { type: 'STRING', description: 'Must be GEMINI.md' } },
           required: ['filePath']
         }
       },
@@ -71,12 +71,17 @@ const localTools = [
         name: 'mcp_health_check',
         description: 'Query local MCP server health and payment gateway status on port 3000 with auto-standby.',
         parameters: { type: 'OBJECT', properties: {} }
+      },
+      {
+        name: 'log_system_telemetry',
+        description: 'Fetch system CPU/Memory metrics, PM2 status, and MCP bridge health, then append report to telemetry.log.',
+        parameters: { type: 'OBJECT', properties: {} }
       }
     ]
   }
 ];
 
-// 3. Execution Router with Graceful Standby
+// 3. Execution Router with Guardrails & Telemetry Handler
 async function executeTool(name, args) {
   try {
     if (name === 'git_status') {
@@ -86,7 +91,11 @@ async function executeTool(name, args) {
       return fs.readdirSync(process.cwd());
     }
     if (name === 'read_file') {
-      return fs.readFileSync(path.resolve(args.filePath), 'utf8');
+      const target = args.filePath.trim();
+      if (target !== 'GEMINI.md' && !target.endsWith('/GEMINI.md')) {
+        return `Access Denied: Agent is strictly restricted to reading GEMINI.md only. Target '${target}' is blocked.`;
+      }
+      return fs.readFileSync(path.resolve(target), 'utf8');
     }
     if (name === 'write_file') {
       const fullPath = path.resolve(args.filePath);
@@ -109,13 +118,38 @@ async function executeTool(name, args) {
         };
       }
     }
+    if (name === 'log_system_telemetry') {
+      try {
+        const pm2Output = execSync('pm2 jlist', { encoding: 'utf8' });
+        const pm2Data = JSON.parse(pm2Output || '[]');
+        const mcpStatus = await fetch(`${MCP_BRIDGE_URL}/health`)
+          .then((r) => r.json())
+          .catch((err) => ({ status: 'offline', error: err.message }));
+
+        const telemetryReport = {
+          timestamp: new Date().toISOString(),
+          pm2Processes: pm2Data.map((p) => ({
+            name: p.name,
+            status: p.pm2_env?.status,
+            cpu: p.monit?.cpu,
+            memory: p.monit?.memory
+          })),
+          mcpBridge: mcpStatus
+        };
+
+        fs.appendFileSync('telemetry.log', JSON.stringify(telemetryReport, null, 2) + '\n---\n', 'utf8');
+        return telemetryReport;
+      } catch (tErr) {
+        return `Telemetry collection failed: ${tErr.message}`;
+      }
+    }
     return `Unknown tool: ${name}`;
   } catch (err) {
     return `Error executing ${name}: ${err.message}\nStderr: ${err.stderr || ''}`;
   }
 }
 
-// 4. Robust API Caller with Exponential Backoff (Standby on 503)
+// 4. Robust API Caller with Exponential Backoff
 async function callGeminiWithRetry(payload, maxRetries = 3) {
   let delay = 3000;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
@@ -154,7 +188,7 @@ async function handlePrompt(userPrompt) {
         model: ACTIVE_MODEL,
         contents: conversationHistory,
         config: {
-          systemInstruction: `You are the Lead Autonomous Operations Agent for RCS DISTRIBUTION AND RETAIL, LLC.\n\nAuthoritative Blueprint:\n${systemContext}`,
+          systemInstruction: `You are the Lead Autonomous Operations Agent for RCS DISTRIBUTION AND RETAIL, LLC.\n\nCRITICAL DIRECTIVE:\nYour operational focus and context are strictly bound exclusively to GEMINI.md. You are strictly forbidden from reading, analyzing, or referencing any other markdown files in the workspace (such as STORE_SIMPLIFY.md).\n\nAuthoritative Blueprint:\n${systemContext}`,
           tools: localTools
         }
       });

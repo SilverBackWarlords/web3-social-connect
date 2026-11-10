@@ -3,9 +3,9 @@
 // Packages:   express cors helmet express-rate-limit stripe ethers firebase-admin dotenv
 //             @farcaster/miniapp-node @farcaster/quick-auth
 //
-// Two separate API keys:
-//   MCP_API_KEY     machine routes: swaps, fulfill-mint, farcaster cast, notify, /mcp/query, /mcp
-//   ADMIN_API_KEY   dashboard routes: invoice create/list/settle/execute-split, treasury summary/CSV
+// API Key Guards:
+//   MCP_API_KEY    machine routes: swaps, fulfill-mint, farcaster cast, notify, /mcp/query, /mcp
+//   ADMIN_API_KEY  dashboard routes: invoice create/list/settle/execute-split, treasury summary/CSV
 
 import 'dotenv/config'; // must stay first: later modules may read env at import time
 import express from 'express';
@@ -137,22 +137,17 @@ const ERC20_ABI = [
 ];
 
 // ---------------------------------------------------------------------------
-// Firebase Admin / Firestore Initialization
+// Firebase Admin / Firestore Initialization (Using Local Service Account File)
 // ---------------------------------------------------------------------------
 if (!admin.apps.length) {
   try {
     let credential;
-    const secretFilePath = '/etc/secrets/firebase-service-account.json';
+    const secretFilePath = path.join(__dirname, 'web3-social-connect-e492a47dbe54.json');
 
     if (fs.existsSync(secretFilePath)) {
       const serviceAccount = JSON.parse(fs.readFileSync(secretFilePath, 'utf8'));
       credential = admin.credential.cert(serviceAccount);
-      console.log('[firebase] Initialized using Render Secret File.');
-    } else if (process.env.FIREBASE_SERVICE_ACCOUNT) {
-      const rawEnv = process.env.FIREBASE_SERVICE_ACCOUNT.trim();
-      const serviceAccount = JSON.parse(rawEnv.startsWith('{') ? rawEnv : Buffer.from(rawEnv, 'base64').toString('utf8'));
-      credential = admin.credential.cert(serviceAccount);
-      console.log('[firebase] Initialized using FIREBASE_SERVICE_ACCOUNT env var.');
+      console.log('[firebase] Initialized successfully using local service account file.');
     } else {
       credential = admin.credential.applicationDefault();
       console.log('[firebase] Initialized using applicationDefault.');
@@ -358,48 +353,7 @@ if (rawPrivateKey) {
   console.warn('[signer] No operational private key set: on-chain execution disabled.');
 }
 
-// ---------------------------------------------------------------------------
-// Stripe Setup
-// ---------------------------------------------------------------------------
-const rawStripeKey = (process.env.STRIPE_SECRET_KEY || '').trim();
-let cleanStripeKey = rawStripeKey.replace(/[^a-zA-Z0-9_]/g, '');
-if (cleanStripeKey.length > 110 && cleanStripeKey.includes('hub')) cleanStripeKey = cleanStripeKey.split('hub')[0];
-const stripe = cleanStripeKey ? new Stripe(cleanStripeKey) : null;
-
-const STRIPE_LIVE = /^(sk|rk)_live_/.test(cleanStripeKey);
-const STRIPE_WEBHOOK_SECRET = STRIPE_LIVE
-  ? process.env.STRIPE_WEBHOOK_SECRET
-  : (process.env.STRIPE_WEBHOOK_SECRET_TEST || process.env.STRIPE_WEBHOOK_SECRET);
-console.log(`[stripe] mode: ${STRIPE_LIVE ? 'LIVE' : 'test'}`);
-
-const PRICE_MAP = {
-  sentinel: process.env.STRIPE_SENTINEL_INIT_PRICE_ID || 'price_1TT4jiA8WGEzwz9iRpybcGTq',
-  'sentinel-init': process.env.STRIPE_SENTINEL_INIT_PRICE_ID || 'price_1TT4jiA8WGEzwz9iRpybcGTq',
-  blueprint: process.env.STRIPE_DIGITAL_BLUEPRINT_PRICE_ID || 'price_1TT4oTA8WGEzwz9iJ1rxFts1',
-  'digital-blueprint': process.env.STRIPE_DIGITAL_BLUEPRINT_PRICE_ID || 'price_1TT4oTA8WGEzwz9iJ1rxFts1',
-  fleet: process.env.STRIPE_FLEET_NODE_PRICE_ID || 'price_1TT4vNA8WGEzwz9iFalhZDk6',
-  'fleet-node': process.env.STRIPE_FLEET_NODE_PRICE_ID || 'price_1TT4vNA8WGEzwz9iFalhZDk6'
-};
-const CUSTOM_PRODUCTS = {
-  75: { name: 'Sovereign Minting Pass (75c Micro-Fee)', sku: 'MICRO_FEE_75C' },
-  7500: { name: 'Sovereign RWA Gold (1g)', sku: 'RWA_GOLD_1G' }
-};
 const FRONTEND_URL = process.env.FRONTEND_URL || 'https://web3-social-connect.web.app';
-
-async function postPurchaseCast({ sku, isGold }) {
-  const text = isGold
-    ? 'Gold purchase fulfilled on Base L2 via @geminidapp.'
-    : `Payment fulfilled on Base L2 via @geminidapp. SKU: ${sku}`;
-  const headers = { 'Content-Type': 'application/json' };
-  if (process.env.MCP_API_KEY) headers.Authorization = `Bearer ${process.env.MCP_API_KEY}`;
-  const r = await fetch(`http://127.0.0.1:${process.env.PORT || 3000}/api/farcaster/cast`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ text, embedUrl: FRONTEND_URL }),
-    signal: AbortSignal.timeout(5000)
-  });
-  if (!r.ok) throw new Error(`cast endpoint responded ${r.status}`);
-}
 
 // ---------------------------------------------------------------------------
 // Webhooks (Raw Body)
@@ -407,79 +361,6 @@ async function postPurchaseCast({ sku, isGold }) {
 if (typeof storeWebhookMiddleware === 'function') {
   app.post('/api/store/webhook', storeWebhookMiddleware);
 }
-
-app.post(
-  ['/api/stripe-webhook', '/api/stripe/webhook', '/webhook/stripe'],
-  safeWebhookLimiter,
-  express.raw({ type: 'application/json', limit: '1mb' }),
-  async (req, res) => {
-    if (!stripe || !STRIPE_WEBHOOK_SECRET) {
-      console.error('[stripe] webhook not configured.');
-      return res.status(500).json({ error: 'Webhook not configured' });
-    }
-    const sig = req.headers['stripe-signature'];
-    if (!sig) return res.status(400).json({ error: 'Missing signature' });
-
-    let event;
-    try {
-      event = stripe.webhooks.constructEvent(req.body, sig, STRIPE_WEBHOOK_SECRET);
-    } catch (err) {
-      console.error('[stripe] signature verification failed:', err.message);
-      return res.status(400).json({ error: 'Invalid signature' });
-    }
-
-    if (Boolean(event.livemode) !== STRIPE_LIVE) return res.json({ received: true, ignored: 'mode_mismatch' });
-
-    const fulfillable = ['checkout.session.completed', 'checkout.session.async_payment_succeeded'];
-    if (!fulfillable.includes(event.type)) return res.json({ received: true });
-
-    const session = event.data.object;
-    if (session.payment_status !== 'paid') return res.json({ received: true, ignored: 'not_paid' });
-    if (!db) return res.status(503).json({ error: 'Storage unavailable' });
-
-    try {
-      if (!(await claimDoc('stripe_events', event.id))) {
-        return res.json({ received: true, duplicate: true });
-      }
-    } catch (err) {
-      console.error('[stripe] idempotency claim failed:', err.message);
-      return res.status(500).json({ error: 'Temporary failure' });
-    }
-
-    const recipient = session.metadata?.walletAddress;
-    const sku = String(session.metadata?.sku || 'STANDARD_NODE').slice(0, 64);
-    const validRecipient = recipient && isAddress(recipient);
-
-    if (validRecipient && operationalWallet) {
-      let txHash;
-      try {
-        txHash = await withWalletLock(async ({ assertOwner }) => {
-          await assertOwner();
-          const txData = hexlify(toUtf8Bytes(`RCS_FULFILLED:${sku}:${session.id}`));
-          const tx = await operationalWallet.sendTransaction({
-            to: recipient,
-            value: 0n,
-            data: txData
-          });
-          return tx.hash;
-        });
-      } catch (err) {
-        console.error('[stripe] fulfillment failed:', err.message);
-        await db.collection('stripe_events').doc(event.id).delete().catch(() => {});
-        return res.status(500).json({ error: 'Fulfillment failed' });
-      }
-
-      await db.collection('stripe_events').doc(event.id).set({ status: 'fulfilled', txHash }, { merge: true }).catch(() => {});
-      console.log('[stripe] on-chain fulfillment recorded:', txHash);
-
-      if (process.env.STRIPE_AUTO_CAST === '1') {
-        const isGold = sku.includes('GOLD') || session.amount_total === 7500;
-        postPurchaseCast({ sku, isGold }).catch((err) => console.error('[stripe-cast] failed:', err.message));
-      }
-    }
-    return res.json({ received: true });
-  }
-);
 
 app.post(
   ['/api/farcaster/webhook', '/webhook/farcaster'],
@@ -559,6 +440,141 @@ if (typeof createNotificationsRouter === 'function') {
     requireApiKey, 
     frontendUrl: FRONTEND_URL 
   }));
+}
+
+// ---------------------------------------------------------------------------
+// PayPal API & Printful Handshake Integration
+// ---------------------------------------------------------------------------
+const PAYPAL_MODE_VAL = process.env.PAYPAL_MODE || 'live';
+const PAYPAL_API_BASE = PAYPAL_MODE_VAL === 'live'
+  ? 'https://api-m.paypal.com'
+  : 'https://api-m.sandbox.paypal.com';
+const STORE_FRONTEND_URL = process.env.FRONTEND_URL || 'https://web3-social-connect.web.app';
+
+async function getPayPalAccessToken() {
+  const auth = Buffer.from(
+    `${process.env.PAYPAL_CLIENT_ID}:${process.env.PAYPAL_SECRET}`
+  ).toString('base64');
+
+  const response = await fetch(`${PAYPAL_API_BASE}/v1/oauth2/token`, {
+    method: 'POST',
+    body: 'grant_type=client_credentials',
+    headers: {
+      'Authorization': `Basic ${auth}`,
+      'Content-Type': 'application/x-www-form-urlencoded'
+    }
+  });
+  const data = await response.json();
+  return data.access_token;
+}
+
+// 1. Create PayPal Order Endpoint
+if (!global._paypalOrderEndpointRegistered) {
+  global._paypalOrderEndpointRegistered = true;
+
+  app.post('/api/create-paypal-order', async (req, res) => {
+    try {
+      const { productKey, itemName, price, image } = req.body;
+      if (!productKey || !price) {
+        return res.status(400).json({ error: 'Missing product details for checkout.' });
+      }
+
+      const accessToken = await getPayPalAccessToken();
+      if (!accessToken) {
+        return res.status(500).json({ error: 'Failed to authenticate with PayPal API. Check Client ID and Secret.' });
+      }
+
+      const response = await fetch(`${PAYPAL_API_BASE}/v2/checkout/orders`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${accessToken}`
+        },
+        body: JSON.stringify({
+          intent: 'CAPTURE',
+          purchase_units: [{
+            reference_id: productKey,
+            description: itemName || 'RCS Merchandise Item',
+            amount: {
+              currency_code: 'USD',
+              value: Number(price).toFixed(2)
+            }
+          }],
+          application_context: {
+            return_url: `${STORE_FRONTEND_URL}/success.html`,
+            cancel_url: `${STORE_FRONTEND_URL}/cancel.html`
+          }
+        })
+      });
+
+      const order = await response.json();
+      
+      if (!response.ok) {
+        console.error('[paypal] Order creation rejected by PayPal:', order);
+        return res.status(400).json({ error: order.message || 'PayPal rejected order creation.', details: order });
+      }
+
+      const approveLink = order.links?.find(l => l.rel === 'approve')?.href;
+      
+      if (approveLink) {
+        return res.json({ id: order.id, url: approveLink });
+      } else {
+        return res.status(400).json({ error: 'Failed to retrieve approval URL from PayPal', details: order });
+      }
+    } catch (err) {
+      console.error('PayPal Order Error:', err.message);
+      res.status(500).json({ error: 'Server error while creating PayPal order: ' + err.message });
+    }
+  });
+
+  // 2. Capture PayPal Payment & Trigger Printful Fulfillment
+  app.post('/api/capture-paypal-order', async (req, res) => {
+    try {
+      const { orderID, shippingDetails, productKey } = req.body;
+      const accessToken = await getPayPalAccessToken();
+
+      const captureRes = await fetch(`${PAYPAL_API_BASE}/v2/checkout/orders/${orderID}/capture`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${accessToken}`
+        }
+      });
+      const captureData = await captureRes.json();
+
+      if (captureData.status === 'COMPLETED') {
+        const printfulRes = await fetch('https://api.printful.com/orders', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${process.env.PRINTFUL_API_KEY}`
+          },
+          body: JSON.stringify({
+            recipient: {
+              name: shippingDetails?.name || 'Customer',
+              address1: shippingDetails?.address1 || '123 Main St',
+              city: shippingDetails?.city || 'Detroit',
+              state_code: shippingDetails?.state || 'MI',
+              country_code: shippingDetails?.country || 'US',
+              zip: shippingDetails?.zip || '48201'
+            },
+            items: [{
+              sync_variant_id: productKey,
+              quantity: 1
+            }]
+          })
+        });
+
+        const printfulData = await printfulRes.json();
+        return res.json({ success: true, printful: printfulData });
+      }
+
+      res.status(400).json({ error: 'Payment not completed' });
+    } catch (err) {
+      console.error('Capture Error:', err);
+      res.status(500).json({ error: 'Failed to process fulfillment' });
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -964,76 +980,8 @@ app.post(
 );
 
 // ---------------------------------------------------------------------------
-// Stripe Checkout & Proxy Endpoints
+// Etherscan Proxy Endpoints
 // ---------------------------------------------------------------------------
-app.post(
-  ['/api/create-checkout-session', '/api/stripe/create-checkout'],
-  safeCheckoutLimiter,
-  async (req, res) => {
-    try {
-      if (!stripe) return res.status(503).json({ error: 'Payments unavailable' });
-      const { productKey, itemName, amountInCents, walletAddress, title, price, image, link } = req.body || {};
-      const wallet = typeof walletAddress === 'string' && isAddress(walletAddress) ? walletAddress : 'none';
-      
-      const urls = { success_url: `${FRONTEND_URL}/?success=true`, cancel_url: link || `${FRONTEND_URL}/?canceled=true` };
-      const key = productKey ? String(productKey).toLowerCase().trim() : '';
-
-      // 1. If explicit catalog price map key exists
-      if (key && PRICE_MAP[key]) {
-        const session = await stripe.checkout.sessions.create({
-          payment_method_types: ['card'],
-          line_items: [{ price: PRICE_MAP[key], quantity: 1 }],
-          mode: 'payment',
-          metadata: { walletAddress: wallet, sku: key.toUpperCase() },
-          ...urls
-        });
-        return res.json({ id: session.id, url: session.url });
-      }
-
-      // 2. Determine cents safely (prioritizing dynamic frontend price if passed)
-      let cents = amountInCents !== undefined ? Number(amountInCents) : null;
-      if (!cents && price !== undefined) {
-        cents = Math.round(Number(price) * 100);
-      }
-      if (cents === null || isNaN(cents)) {
-        cents = (typeof itemName === 'string' && itemName.toLowerCase().includes('gold') ? 7500 : 75);
-      }
-
-      if (!Number.isSafeInteger(cents) || cents <= 0 || cents > 100000000) {
-        return res.status(400).json({ error: 'Invalid amount' });
-      }
-
-      // 3. Fallback or dynamic product naming (prevents generic digital item labels on physical merch)
-      const fallbackProduct = CUSTOM_PRODUCTS[cents] || { name: 'RCS Store Item', sku: 'ITEM_DEFAULT' };
-      const productName = title || itemName || fallbackProduct.name;
-      const productSku = key ? key.toUpperCase() : (fallbackProduct.sku || 'MERCH_ITEM');
-      const productImages = image ? [image] : [];
-
-      const session = await stripe.checkout.sessions.create({
-        payment_method_types: ['card'],
-        line_items: [{
-          price_data: { 
-            currency: 'usd', 
-            product_data: { 
-              name: productName,
-              images: productImages
-            }, 
-            unit_amount: cents 
-          },
-          quantity: 1
-        }],
-        mode: 'payment',
-        metadata: { walletAddress: wallet, sku: productSku },
-        ...urls
-      });
-      return res.json({ id: session.id, url: session.url });
-    } catch (err) {
-      console.error('[checkout] error:', err.message);
-      return res.status(500).json({ error: 'Checkout failed' });
-    }
-  }
-);
-
 const ETHERSCAN_ALLOWED = new Set([
   'account:balance', 'account:tokenbalance', 'account:txlist', 'account:tokentx',
   'contract:getabi', 'contract:getsourcecode'
@@ -1108,38 +1056,8 @@ app.post(
 );
 
 // ---------------------------------------------------------------------------
-// NARA / BLM Search Links & MCP Query Engine
+// MCP Query Engine
 // ---------------------------------------------------------------------------
-app.get('/api/nara/search', (req, res) => {
-  const query = String(req.query.query || req.query.q || '').trim().slice(0, 200);
-  if (!query) return res.status(400).json({ error: 'Search query parameter is required' });
-  const q = encodeURIComponent(query);
-  return res.json({
-    success: true,
-    query,
-    records: [
-      {
-        id: 'nara-catalog-001',
-        naId: '603842',
-        title: `National Archives Catalog Search: "${query}"`,
-        archive: 'National Archives and Records Administration (NARA)',
-        status: 'Search link (results not verified by this service)',
-        url: `https://catalog.archives.gov/search?q=${q}`,
-        sourceType: 'NARA Catalog'
-      },
-      {
-        id: 'blm-patent-002',
-        naId: 'BLM-PATENT',
-        title: `Federal Land Patent Search for "${query}"`,
-        archive: 'Bureau of Land Management / General Land Office',
-        status: 'Search link (results not verified by this service)',
-        url: `https://glorecords.blm.gov/results/default.aspx?searchCriteria=type%3Dpatent%7Cname%3D${q}`,
-        sourceType: 'BLM GLO'
-      }
-    ]
-  });
-});
-
 const mcpServerConfig = {
   name: 'RCS-Sovereign-MCP-Bridge',
   version: '2026.1.0',

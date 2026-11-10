@@ -1,107 +1,126 @@
-import React from 'react';
-import catalog from '../data/printful-catalog.json';
+import React, { useState } from 'react';
+import productsData from '../../products.json'; // Loads your 10 products with their sync variant IDs & prices
 import cjCatalog from '../data/cj-products.json';
-import { Web3Backend } from '../api-client';
 
 export default function MerchandiseStore() {
-  // Parse products from both synced catalogs
-  const printfulProducts = Array.isArray(catalog) ? catalog : catalog.result || [];
+  const [loadingId, setLoadingId] = useState(null);
   const cjProducts = Array.isArray(cjCatalog) ? cjCatalog : [];
 
-  const handleMerchandiseCheckout = async (item) => {
+  // Function to trigger backend PayPal order creation directly via Render and redirect to PayPal checkout
+  const handlePayPalCheckout = async (item) => {
     try {
-      const variant = item.variants?.[0] || {};
-      const priceString = variant.retail_price || "29.99";
-      const amountInCents = Math.round(parseFloat(priceString) * 100);
-      const itemName = item.name || "Sovereign Merchandise Item";
-
-      alert(`Redirecting to Stripe Secure Checkout for: ${itemName} ($${priceString})`);
+      setLoadingId(item.id);
       
-      // Trigger Stripe checkout session via backend client
-      await Web3Backend.createGoldCheckout(itemName, amountInCents);
+      const response = await fetch('https://web3-social-connect.onrender.com/api/create-paypal-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productKey: item.id || item.sync_variant_id || item.sku, // Maps to Printful sync variant ID
+          itemName: item.title,
+          price: item.price
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to initialize PayPal checkout.');
+      }
+
+      if (data.url) {
+        // Seamlessly redirect user to PayPal checkout window
+        window.location.href = data.url;
+      } else {
+        alert('Could not retrieve PayPal redirect URL.');
+        setLoadingId(null);
+      }
     } catch (err) {
-      console.error("Merchandise checkout error:", err);
-      alert("Failed to initialize checkout: " + err.message);
+      console.error('Checkout Error:', err);
+      alert('Checkout error: ' + err.message);
+      setLoadingId(null);
     }
   };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "32px" }}>
-      {/* 🛍️ Section 1: Printful Merchandise */}
+      {/* 🛍️ Section 1: Official Merchandise Catalog with Automated PayPal & Printful Backend */}
       <div style={{ background: "rgba(15, 23, 42, 0.9)", padding: "28px", borderRadius: "14px", border: "1px solid rgba(56, 189, 248, 0.3)" }}>
         <div style={{ marginBottom: "24px", textAlign: "center" }}>
           <h2 style={{ color: "#38bdf8", margin: "0 0 6px 0", fontSize: "1.5rem" }}>🛍️ Sovereign Merchandise &amp; Apparel</h2>
           <p style={{ color: "#94a3b8", fontSize: "13px", margin: 0 }}>
-            Official Printful automated fulfillment catalog. Ready for holiday delivery across all sizes, apparel, and accessories.
+            Automated print-on-demand store. Pay securely via PayPal to trigger instant Printful fulfillment.
           </p>
         </div>
 
-        {printfulProducts.length === 0 ? (
-          <p style={{ color: "#94a3b8", textAlign: "center", fontSize: "14px" }}>
-            No Printful merchandise items found. Run <code style={{ color: "#38bdf8" }}>node sync-printful.js</code> to populate catalog.
-          </p>
-        ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: "20px" }}>
-            {printfulProducts.map((item) => {
-              const thumbnail = item.thumbnail_url || item.image || "https://via.placeholder.com/300";
-              const variant = item.variants?.[0] || {};
-              const price = variant.retail_price || "29.99";
-              const currency = variant.currency || "USD";
-
-              return (
-                <div 
-                  key={item.id} 
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: "20px" }}>
+          {productsData.map((item) => (
+            <div 
+              key={item.id} 
+              style={{ 
+                background: "#090d16", 
+                border: "1px solid rgba(30, 41, 59, 0.8)", 
+                borderRadius: "12px", 
+                overflow: "hidden", 
+                display: "flex", 
+                flexDirection: "column", 
+                justifyContent: "space-between" 
+              }}
+            >
+              <div>
+                <div style={{ height: "180px", background: "#1e293b", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", padding: "12px" }}>
+                  <img 
+                    src={item.image} 
+                    alt={item.title} 
+                    style={{ maxHeight: "100%", maxWidth: "100%", objectFit: "contain" }} 
+                  />
+                </div>
+                <div style={{ padding: "16px" }}>
+                  <h4 style={{ color: "#f8fafc", margin: "0 0 8px 0", fontSize: "14px", fontWeight: "600", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={item.title}>
+                    {item.title}
+                  </h4>
+                  <p style={{ color: "#38bdf8", margin: 0, fontSize: "15px", fontWeight: "bold" }}>
+                    ${Number(item.price).toFixed(2)} USD
+                  </p>
+                </div>
+              </div>
+              <div style={{ padding: "0 16px 16px 16px", display: "flex", flexDirection: "column", gap: "8px" }}>
+                {/* 🚀 Direct PayPal Checkout Button */}
+                <button 
+                  onClick={() => handlePayPalCheckout(item)}
+                  disabled={loadingId === item.id}
                   style={{ 
-                    background: "#090d16", 
-                    border: "1px solid rgba(30, 41, 59, 0.8)", 
-                    borderRadius: "12px", 
-                    overflow: "hidden", 
-                    display: "flex", 
-                    flexDirection: "column", 
-                    justifyContent: "space-between",
-                    transition: "border-color 0.2s ease"
+                    width: "100%", 
+                    background: loadingId === item.id ? "#475569" : "linear-gradient(135deg, #0284c7, #0369a1)", 
+                    color: "#fff", 
+                    border: "none",
+                    cursor: loadingId === item.id ? "not-allowed" : "pointer",
+                    padding: "10px", 
+                    borderRadius: "8px", 
+                    fontWeight: "bold", 
+                    fontSize: "13px" 
                   }}
                 >
-                  <div>
-                    <div style={{ height: "180px", background: "#1e293b", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", padding: "12px" }}>
-                      <img 
-                        src={thumbnail} 
-                        alt={item.name} 
-                        style={{ maxHeight: "100%", maxWidth: "100%", objectFit: "contain" }} 
-                      />
-                    </div>
-                    <div style={{ padding: "16px" }}>
-                      <h4 style={{ color: "#f8fafc", margin: "0 0 8px 0", fontSize: "14px", fontWeight: "600", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={item.name}>
-                        {item.name}
-                      </h4>
-                      <p style={{ color: "#38bdf8", margin: 0, fontSize: "15px", fontWeight: "bold" }}>
-                        ${price} {currency}
-                      </p>
-                    </div>
-                  </div>
-                  <div style={{ padding: "0 16px 16px 16px" }}>
-                    <button 
-                      onClick={() => handleMerchandiseCheckout(item)}
-                      style={{ 
-                        width: "100%", 
-                        background: "linear-gradient(135deg, #0284c7, #0369a1)", 
-                        color: "#fff", 
-                        border: "none", 
-                        padding: "10px", 
-                        borderRadius: "8px", 
-                        fontWeight: "bold", 
-                        cursor: "pointer", 
-                        fontSize: "13px" 
-                      }}
-                    >
-                      Buy Now &bull; Stripe Secure
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                  {loadingId === item.id ? "Connecting to PayPal..." : "Buy Now with PayPal 💳"}
+                </button>
+
+                <a 
+                  href={item.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ 
+                    display: "block",
+                    textAlign: "center",
+                    color: "#94a3b8", 
+                    textDecoration: "none",
+                    fontSize: "11px" 
+                  }}
+                >
+                  View Static Page ↗
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* 🌐 Section 2: CJ Affiliate Partner Deals */}

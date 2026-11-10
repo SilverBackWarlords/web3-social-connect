@@ -1,0 +1,8 @@
+[user-fetch] error: 7 PERMISSION_DENIED: Missing or insufficient permissions.
+[tap] error: 7 PERMISSION_DENIED: Missing or insufficient permissions.
+[tap] error: 7 PERMISSION_DENIED: Missing or insufficient permissions.
+[tap] error: 7 PERMISSION_DENIED: Missing or insufficient permissions.
+[tap] error: 7 PERMISSION_DENIED: Missing or insufficient permissions.
+[tap] error: 7 PERMISSION_DENIED: Missing or insufficient permissions.
+[tap] error: 7 PERMISSION_DENIED: Missing or insufficient permissions.
+[firebase] Initialization warning: Bad control character in string literal in JSON at position 164 (line 1 column 165)

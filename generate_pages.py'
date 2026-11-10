@@ -1,0 +1,99 @@
+import json, html, pathlib
+
+SITE = "https://web3-social-connect.web.app"
+OUT = pathlib.Path("public/merch")
+
+with open("products.json") as f:
+    products = json.load(f)
+
+for p in products:
+    p_id = html.escape(p["id"])
+    title = html.escape(p["title"])
+    desc = html.escape(p["description"])
+    image = html.escape(p["image"])
+    price_val = float(p["price"])
+    price_str = f'{price_val:.2f}'
+    url = f'{SITE}/merch/{p["id"]}'
+    
+    ld = json.dumps({
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "name": p["title"],
+        "description": p["description"],
+        "image": p["image"],
+        "offers": {
+            "@type": "Offer",
+            "price": price_str,
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/InStock",
+            "url": url,
+        },
+    })
+    
+    page = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title} | RCS Distribution and Retail</title>
+<meta name="description" content="{desc}">
+<link rel="canonical" href="{url}">
+<script type="application/ld+json">{ld}</script>
+<style>
+body{{font-family:system-ui,sans-serif;max-width:640px;margin:2rem auto;padding:0 1rem;color:#111}}
+img{{max-width:100%;height:auto;border-radius:8px}}
+.price{{font-size:1.5rem;font-weight:700;margin:1rem 0}}
+.buy-btn{{display:inline-block;background:#0284c7;color:#fff;border:none;padding:.8rem 1.6rem;border-radius:8px;font-size:1rem;font-weight:700;cursor:pointer;transition:background 0.2s}}
+.buy-btn:hover{{background:#0369a1}}
+.buy-btn:disabled{{background:#94a3b8;cursor:not-allowed}}
+</style>
+</head>
+<body>
+<h1>{title}</h1>
+<img src="{image}" alt="{title}">
+<p>{desc}</p>
+<p class="price">${price_str} USD</p>
+<button id="checkout-btn" class="buy-btn">Buy now</button>
+
+<script>
+document.getElementById('checkout-btn').addEventListener('click', async () => {{
+  const btn = document.getElementById('checkout-btn');
+  btn.disabled = true;
+  btn.innerText = 'Connecting to Stripe...';
+
+  try {{
+    const response = await fetch('/api/create-checkout-session', {{
+      method: 'POST',
+      headers: {{ 'Content-Type': 'application/json' }},
+      body: JSON.stringify({{
+        productKey: "{p_id}",
+        itemName: "{title}",
+        price: {price_val},
+        image: "{image}",
+        link: "{url}"
+      }})
+    }});
+
+    const data = await response.json();
+    if (data.url) {{
+      window.location.href = data.url;
+    }} else {{
+      alert('Checkout error: ' + (data.error || 'Failed to initialize session.'));
+      btn.disabled = false;
+      btn.innerText = 'Buy now';
+    }}
+  }} catch (err) {{
+    console.error('Checkout error:', err);
+    alert('Failed to connect to checkout server.');
+    btn.disabled = false;
+    btn.innerText = 'Buy now';
+  }}
+}});
+</script>
+</body>
+</html>
+"""
+    d = OUT / p["id"]
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "index.html").write_text(page)
+    print("wrote", d / "index.html")
