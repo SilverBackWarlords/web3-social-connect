@@ -1,3 +1,4 @@
+import { registerMerchRoutes } from './merchRoutes.mjs';
 // server.mjs — Hardened, Clean, Fully Merged Sovereign Backend (ESM)
 //
 // Packages:   express cors helmet express-rate-limit stripe ethers firebase-admin dotenv
@@ -443,7 +444,7 @@ if (typeof createNotificationsRouter === 'function') {
 }
 
 // ---------------------------------------------------------------------------
-// PayPal API & Printful Handshake Integration (Optimized & Hardened)
+// PayPal API & Printful Handshake Integration (Optimized & Itemized)
 // ---------------------------------------------------------------------------
 const PAYPAL_MODE_VAL = process.env.PAYPAL_MODE || 'live';
 const PAYPAL_API_BASE = PAYPAL_MODE_VAL === 'live'
@@ -495,6 +496,9 @@ if (!global._paypalOrderEndpointRegistered) {
         return res.status(400).json({ error: 'Missing required productKey or price for checkout.' });
       }
 
+      const formattedPrice = Number(price).toFixed(2);
+      const itemTitle = itemName || 'Sovereign Merchandise Item';
+
       const accessToken = await getPayPalAccessToken();
 
       const response = await fetch(`${PAYPAL_API_BASE}/v2/checkout/orders`, {
@@ -507,11 +511,26 @@ if (!global._paypalOrderEndpointRegistered) {
           intent: 'CAPTURE',
           purchase_units: [{
             reference_id: productKey,
-            description: itemName || 'Sovereign Merchandise Item',
+            description: itemTitle,
             amount: {
               currency_code: 'USD',
-              value: Number(price).toFixed(2)
-            }
+              value: formattedPrice,
+              breakdown: {
+                item_total: {
+                  currency_code: 'USD',
+                  value: formattedPrice
+                }
+              }
+            },
+            items: [{
+              name: itemTitle,
+              unit_amount: {
+                currency_code: 'USD',
+                value: formattedPrice
+              },
+              quantity: '1',
+              sku: productKey
+            }]
           }],
           application_context: {
             return_url: `${STORE_FRONTEND_URL}/success.html`,
@@ -1891,6 +1910,7 @@ app.post(
 // ---------------------------------------------------------------------------
 // Error Handlers & Server Listen
 // ---------------------------------------------------------------------------
+registerMerchRoutes(app, { getPayPalAccessToken, paypalBase: PAYPAL_API_BASE, getPrintfulToken });
 app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 
 app.use((err, _req, res, _next) => {
