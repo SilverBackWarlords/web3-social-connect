@@ -981,14 +981,40 @@ app.post(
   requireDb,
   async (req, res) => {
     try {
-      const { answer, walletAddress, fid } = req.body || {};
+      const { answer, puzzleId, walletAddress, fid } = req.body || {};
       if (!answer || typeof answer !== 'string') {
         return res.status(400).json({ success: false, error: 'Answer is required.' });
       }
 
+      // Exact mirror of the frontend daily riddles array and answers
+      const DAILY_RIDDLES = [
+        { id: 1, answer: "genesis" },
+        { id: 2, answer: "gas" },
+        { id: 3, answer: "private key" },
+        { id: 4, answer: "smart contract" },
+        { id: 5, answer: "satoshi" },
+        { id: 6, answer: "hard fork" },
+        { id: 7, answer: "node" },
+        { id: 8, answer: "base" },
+        { id: 9, answer: "wallet" },
+        { id: 10, answer: "nft" }
+      ];
+
+      const targetPuzzle = DAILY_RIDDLES.find(p => p.id === Number(puzzleId));
+      if (!targetPuzzle) {
+        return res.status(400).json({ success: false, error: 'Invalid puzzle identifier.' });
+      }
+
       const cleanAnswer = answer.trim().toLowerCase();
-      const validAnswers = ['base', 'base l2', 'ethereum base', 'base network', 'l2'];
-      if (!validAnswers.some(valid => cleanAnswer.includes(valid))) {
+      const expectedAnswer = targetPuzzle.answer.toLowerCase();
+
+      // Flexible matching: handles exact, substring, or descriptive answers (e.g. "blockchain node")
+      const isValid = cleanAnswer === expectedAnswer || 
+                      cleanAnswer.includes(expectedAnswer) ||
+                      (expectedAnswer === "node" && (cleanAnswer.includes("node") || cleanAnswer.includes("validator"))) ||
+                      (expectedAnswer === "private key" && cleanAnswer.includes("key"));
+
+      if (!isValid) {
         return res.status(400).json({ success: false, error: 'Incorrect solution! Try again.' });
       }
 
@@ -1015,21 +1041,22 @@ app.post(
           fid: fid || d.fid || null,
           walletAddress: walletAddress || d.walletAddress || null,
           goldBalance: newBalance,
-          lastPuzzleSolved: today,
+          tapCount: d.tapCount || 0,
           updatedAt: new Date().toISOString()
         }, { merge: true });
 
-        return { goldBalance: newBalance, rewarded: rewardAmount };
+        return newBalance;
       });
 
       return res.json({
         success: true,
-        message: '🧩 Cipher Solved! 50.00 Sovereign Gold added to your vault.',
-        data: result
+        message: '🧩 Cipher Solved! +50.00 Sovereign Gold Added.',
+        data: { goldBalance: result }
       });
+
     } catch (err) {
-      console.error('[puzzle-verifier] error:', err.message);
-      return res.status(500).json({ success: false, error: 'Puzzle verification failed.' });
+      console.error('Puzzle verification error:', err);
+      return res.status(500).json({ success: false, error: 'Internal server verification error.' });
     }
   }
 );
