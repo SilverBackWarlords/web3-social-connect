@@ -34,18 +34,6 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    chunkSizeWarningLimit: 1000,
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return;
-          const m = id.match(/.*node_modules\/((?:@[^/]+\/)?[^/]+)/);
-          const pkg = m ? m[1] : '';
-          if (['react', 'react-dom', 'scheduler'].includes(pkg)) return 'react-vendor';
-          if (['viem', 'wagmi', 'ox', '@rainbow-me/rainbowkit'].includes(pkg)) return 'web3-vendor';
-          return 'vendor';
-        },
-      },
-    },
+    chunkSizeWarningLimit: 500,
   },
 });

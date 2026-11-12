@@ -4,22 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
+    <!-- ⚡ Preload LCP Image for Maximum Speed -->
+    <link rel="preload" as="image" href="/merch/stainless-steel-tumbler.webp" fetchpriority="high" />
+
     <!-- ⚡ Preconnect & Early Resource Hints -->
     <link rel="preconnect" href="https://web3-social-connect.onrender.com" crossorigin />
     <link rel="dns-prefetch" href="https://web3-social-connect.onrender.com" />
     <link rel="preconnect" href="https://us.i.posthog.com" crossorigin />
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
 
-    <!-- 3D Graphics Engine & Controls (Three.js & OrbitControls) -->
-    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-
-    <!-- Google Analytics (gtag.js - Deferred Event-Based Load; No Google Ads) -->
+    <!-- Google Analytics (gtag.js - Deferred Event-Based Load) -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){ dataLayer.push(arguments); }
       
-      // Explicitly disable Google Ads remarketing & signal beacons
       gtag('js', new Date());
       gtag('config', 'G-H1CE1JM74N', {
         allow_google_signals: false,
@@ -50,38 +48,37 @@
         document.head.appendChild(script);
       }
 
-      // Load GA4 only upon user interaction or 6-second timeout
       ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(evt =>
         window.addEventListener(evt, loadGA, { once: true, passive: true }));
       setTimeout(loadGA, 6000);
     </script>
     
     <!-- Primary SEO & Search Metadata -->
-    <title>Gemini DApp Companion | Tap-to-Earn Gold & Base L2 Rewards</title>
-    <meta name="title" content="Gemini DApp Companion | Tap-to-Earn Gold & Base L2 Rewards" />
-    <meta name="description" content="Turn daily taps into physical gold rewards! Explore certified 1g gold bullion, build interactive node mesh simulators, and mint digital assets instantly on Base Mainnet." />
-    <meta name="keywords" content="gemini dapp companion, farcaster mini app, tap to earn gold, physical gold bullion, base l2 rewards, web3 social connect, rcs sovereign" />
+    <title>Gemini DApp Companion | Sovereign Store & Base L2 Network</title>
+    <meta name="title" content="Gemini DApp Companion | Sovereign Store & Base L2 Network" />
+    <meta name="description" content="Official Merchandise Store and Web3 Companion. Shop exclusive apparel, build interactive node mesh simulators, and interact with smart contracts on Base Mainnet." />
+    <meta name="keywords" content="gemini dapp companion, farcaster mini app, sovereign merchandise, base l2 network, web3 social connect, rcs distribution" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <link rel="canonical" href="https://web3-social-connect.web.app" />
 
-    <!-- Universal Open Graph (WhatsApp, Telegram, Facebook, LinkedIn, Discord) -->
+    <!-- Universal Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Gemini DApp Companion" />
-    <meta property="og:title" content="✨ Tap-to-Earn Gold & Base L2 Rewards | Gemini DApp Companion" />
-    <meta property="og:description" content="Turn daily taps into physical gold rewards! Explore certified 1g gold bullion, build interactive node mesh simulators, and mint digital assets instantly on Base Mainnet." />
+    <meta property="og:title" content="✨ Gemini DApp Companion | Sovereign Store & Base L2" />
+    <meta property="og:description" content="Shop official merchandise, explore node telemetry simulations, and manage decentralized assets on Base Mainnet." />
     <meta property="og:url" content="https://web3-social-connect.web.app" />
     <meta property="og:image" content="https://web3-social-connect.web.app/splash.png" />
     <meta property="og:image:secure_url" content="https://web3-social-connect.web.app/splash.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Gemini DApp Companion & Tap-to-Earn Gold" />
+    <meta property="og:image:alt" content="Gemini DApp Companion Web Application" />
 
     <!-- Twitter / X Card Previews -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@RCSDistribution" />
-    <meta name="twitter:title" content="Tap-to-Earn Gold & Base L2 Rewards ⛏️" />
-    <meta name="twitter:description" content="Turn daily taps into physical gold rewards! Explore certified 1g gold bullion and node mesh simulators on Base L2." />
+    <meta name="twitter:title" content="Gemini DApp Companion 🚀" />
+    <meta name="twitter:description" content="Explore official merchandise and node mesh simulators on Base L2." />
     <meta name="twitter:image" content="https://web3-social-connect.web.app/splash.png" />
 
     <!-- Coinbase Wallet & Web3 dApp Browser Integration -->
@@ -89,41 +86,20 @@
     <meta name="coinbase:app_name" content="Gemini DApp Companion" />
     <meta name="coinbase:chain_id" content="8453" />
 
-    <!-- Farcaster Mini App & Frame Protocol Meta (v2 JSON Standard) -->
-    <meta name="fc:frame" content='{"version":"1","name":"Gemini DApp Companion","iconUrl":"https://web3-social-connect.web.app/icon.png","homeUrl":"https://web3-social-connect.web.app/","imageUrl":"https://web3-social-connect.web.app/splash.png","buttonTitle":"Play & Earn Gold","splashImageUrl":"https://web3-social-connect.web.app/splash.png","splashBackgroundColor":"#06080d"}' />
+    <!-- Farcaster Mini App & Frame Protocol Meta (v2 Standard) -->
+    <meta name="fc:frame" content='{"version":"1","name":"Gemini DApp Companion","iconUrl":"https://web3-social-connect.web.app/icon.png","homeUrl":"https://web3-social-connect.web.app/","imageUrl":"https://web3-social-connect.web.app/splash.png","buttonTitle":"Launch App","splashImageUrl":"https://web3-social-connect.web.app/splash.png","splashBackgroundColor":"#06080d"}' />
     <meta name="fc:frame:image" content="https://web3-social-connect.web.app/splash.png" />
 
     <!-- Blogger Feed Sync -->
     <link rel="alternate" type="application/atom+xml" title="RCS Companion Feed" href="https://geminidappcompanion.blogspot.com/feeds/posts/default" />
 
-    <!-- Schema.org JSON-LD for Search Engines -->
+    <!-- Schema.org JSON-LD -->
     <script type="application/ld+json">
     [
       {
         "@context": "https://schema.org/",
-        "@type": "Product",
-        "name": "Certified Pure Physical Gold Bullion (1 Gram)",
-        "image": [
-          "https://web3-social-connect.web.app/splash.png"
-        ],
-        "description": "Certified pure 1g physical gold bullion bar with NARA supply chain verification and instant HTTP 402 direct pay support.",
-        "sku": "RCS-GOLD-75",
-        "brand": {
-          "@type": "Brand",
-          "name": "RCS Retail & Sovereign Store"
-        },
-        "offers": {
-          "@type": "Offer",
-          "url": "https://web3-social-connect.web.app",
-          "priceCurrency": "USD",
-          "price": "75.00",
-          "availability": "https://schema.org/InStock"
-        }
-      },
-      {
-        "@context": "https://schema.org/",
         "@type": "WebApplication",
-        "name": "Gemini DApp Companion Mining Node",
+        "name": "Gemini DApp Companion",
         "url": "https://web3-social-connect.web.app",
         "applicationCategory": "ShoppingApplication",
         "operatingSystem": "All",
@@ -145,7 +121,7 @@
     <meta name="theme-color" content="#06080d" />
   </head>
   <body style="background: #06080d; margin: 0; color: #fff; overflow-x: hidden;">
-    <div id="root"></div>
+    <main id="root"></main>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

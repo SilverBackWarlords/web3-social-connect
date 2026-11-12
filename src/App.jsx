@@ -1,64 +1,61 @@
 import React, { useState, useEffect, lazy, Suspense } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
-import sdk from "@farcaster/miniapp-sdk";
-import SovereignAncestryCard from "./components/SovereignAncestryCard";
 import SovereignFeed from "./components/SovereignFeed";
 import SovereignSettings from "./components/SovereignSettings";
 import SupplyChainHub from "./components/SupplyChainHub";
-const MerchandiseStore = lazy(() => import("./components/MerchandiseStore"));
+import SovereignTapCard from "./components/SovereignTapCard";
+import MerchandiseStore from "./components/MerchandiseStore";
 const GamingPage = lazy(() => import("./pages/Gaming.jsx"));
 import { Web3Backend } from "./api-client";
 import SovereignSocialCard from "./components/SovereignSocialCard";
 import PuzzleModal from "./components/PuzzleModal";
 
-const BUILDER_CODE_SUFFIX = "62635f6a6738717a7662760b0080218021802180218021802180218021";
-const TARGET_CONTRACT = "0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A";
+const getSdk = () => import("@farcaster/miniapp-sdk").then((m) => m.default).catch(() => null);
+const maybeMiniApp = () => typeof window !== 'undefined' && (window.parent !== window || !!window.ReactNativeWebView);
 
 export default function App() {
   const { address } = useAccount();
-  const [activeTab, setActiveTab] = useState("merchandise"); // Default to clean merchandise store
+  const [activeTab, setActiveTab] = useState("merchandise");
   const [fcContext, setFcContext] = useState(null);
   const [surface, setSurface] = useState("browser");
 
   const [goldBalance, setGoldBalance] = useState(0.00);
   const [tapCount, setTapCount] = useState(0);
-  const [isTapping, setIsTapping] = useState(false);
   const [serverStatus, setServerStatus] = useState("Connecting...");
   const [isPuzzleOpen, setIsPuzzleOpen] = useState(false);
   const [notifRegistering, setNotifRegistering] = useState(false);
 
-  const MAX_SANDBOX_CLICKS = 10;
-
   useEffect(() => {
     async function initApp() {
-      let activeFid = 3342325;
-      try {
-        if (await sdk.isInMiniApp()) {
-          const ctx = await sdk.context;
-          if (ctx && ctx.user) {
-            setFcContext(ctx);
-            setSurface("warpcast");
-            if (ctx.user.fid) activeFid = ctx.user.fid;
-          }
-        }
-      } catch (err) {
-        console.warn("Standard browser environment detected:", err);
-        setSurface("browser");
-      } finally {
+      let activeFid = null;
+      if (maybeMiniApp()) {
         try {
-          await sdk.actions.ready();
-        } catch (e) {
-          // Fallback if ready action is unsupported
+          const sdk = await getSdk();
+          if (sdk && await sdk.isInMiniApp()) {
+            const ctx = await sdk.context;
+            if (ctx && ctx.user) {
+              setFcContext(ctx);
+              setSurface("warpcast");
+              if (ctx.user.fid) activeFid = ctx.user.fid;
+            }
+          }
+          if (sdk?.actions?.ready) {
+            await sdk.actions.ready().catch(() => {});
+          }
+        } catch (err) {
+          console.warn("MiniApp init fallback:", err);
         }
       }
 
       try {
-        const userIdentifier = activeFid || address || "guest_user";
-        const remoteData = await Web3Backend.getUserData(userIdentifier);
-        if (remoteData?.success && remoteData?.data) {
-          setTapCount(remoteData.data.tapCount || 0);
-          setGoldBalance(remoteData.data.goldBalance || 0.0);
+        const userIdentifier = activeFid || address;
+        if (userIdentifier) {
+          const remoteData = await Web3Backend.getUserData(userIdentifier);
+          if (remoteData?.success && remoteData?.data) {
+            setTapCount(remoteData.data.tapCount || 0);
+            setGoldBalance(remoteData.data.goldBalance || 0.0);
+          }
         }
       } catch (err) {
         console.warn("Failed to load persistent user state:", err);
@@ -82,8 +79,8 @@ export default function App() {
   const handleEnableNotifications = async () => {
     setNotifRegistering(true);
     try {
-      const inMiniApp = await sdk.isInMiniApp();
-      if (!inMiniApp || !sdk.actions?.addFrame) {
+      const sdk = await getSdk();
+      if (!sdk || !(await sdk.isInMiniApp()) || !sdk.actions?.addFrame) {
         alert("⚠️ Push notification permissions must be enabled inside the official Warpcast app frame.");
         return;
       }
@@ -119,41 +116,13 @@ export default function App() {
     }
   };
 
-  const handleTapAction = async () => {
-    if (tapCount >= MAX_SANDBOX_CLICKS) {
-      alert("⚠️ Sandbox limit reached. Unlock the Sovereign Pass to continue!");
-      return;
-    }
-
-    setIsTapping(true);
-
-    try {
-      const fid = fcContext?.user?.fid || 3342325;
-      const response = await Web3Backend.recordTap(fid, address || "guest_user");
-      
-      if (response?.success && response?.data) {
-        setTapCount(response.data.tapCount);
-        setGoldBalance(response.data.goldBalance);
-      } else {
-        setTapCount(prev => {
-          const nextTap = prev + 1;
-          setGoldBalance(nextTap * 5.00);
-          return nextTap;
-        });
-      }
-    } catch (err) {
-      console.error("Tap telemetry error:", err);
-    } finally {
-      setTimeout(() => setIsTapping(false), 150);
-    }
-  };
-
   const handleShareCast = async () => {
     const castText = `⚡ Syncing Fleet Swarm on @geminidapp!\n\n📡 Node Mesh: Active (${20 + Math.floor(tapCount * 3)} nodes)\n\nExplore Sovereign Hub on Base L2:`;
     const targetUrl = "https://web3-social-connect.web.app/";
 
     try {
-      if (surface === "warpcast" && sdk.actions.openUrl) {
+      const sdk = await getSdk();
+      if (surface === "warpcast" && sdk?.actions?.openUrl) {
         await sdk.actions.openUrl(`https://warpcast.com/~/compose?text=${encodeURIComponent(castText)}&embeds[]=${encodeURIComponent(targetUrl)}`);
       } else {
         window.open(`https://warpcast.com/~/compose?text=${encodeURIComponent(castText)}&embeds[]=${encodeURIComponent(targetUrl)}`, "_blank");
@@ -224,14 +193,19 @@ export default function App() {
         </div>
 
         {/* 🎛️ Active Tab Content */}
-        {activeTab === "merchandise" && (
-          <Suspense fallback={null}><MerchandiseStore /></Suspense>
-        )}
+        {activeTab === "merchandise" && <MerchandiseStore />}
 
         {activeTab === "dashboard" && (
           <main style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "20px" }}>
+            <SovereignTapCard 
+              fcContext={fcContext} 
+              address={address} 
+              goldBalance={goldBalance} 
+              setGoldBalance={setGoldBalance} 
+              tapCount={tapCount} 
+              setTapCount={setTapCount} 
+            />
             <SovereignSocialCard fcContext={fcContext} goldBalance={goldBalance} tapCount={tapCount} surface={surface} />
-            <SovereignAncestryCard />
             <SupplyChainHub />
             <SovereignFeed />
             <SovereignSettings />
@@ -268,7 +242,7 @@ export default function App() {
               Refund Policy
             </a>
             <span style={{ color: "#334155" }}>&bull;</span>
-            <a href="/shipping.html" target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDecoration: "none" }}>
+            <a href="/shipping.html" target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDirective: "none", textDecoration: "none" }}>
               Shipping Policy
             </a>
           </div>
