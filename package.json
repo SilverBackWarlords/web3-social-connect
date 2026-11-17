@@ -3,13 +3,13 @@
   "type": "module",
   "version": "1.0.0",
   "description": "Decentralized social connect integration and e-commerce platform",
-  "main": "mcp-server.mjs",
+  "main": "server.mjs",
   "engines": {
     "node": "22"
   },
   "scripts": {
-    "start": "node mcp-server.mjs",
-    "server": "node --env-file=.env mcp-server.mjs",
+    "start": "node server.mjs",
+    "server": "node --env-file=.env server.mjs",
     "build": "vite build",
     "mcp-bridge": "node mcpDataBridge.js",
     "mcp-test": "node mcpDataBridge.js 'verify contract parameters'",
@@ -57,4 +57,3 @@
     "vite": "^8.3.5"
   }
 }
-

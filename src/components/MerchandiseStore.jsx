@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 
 const API = import.meta.env.VITE_API_BASE || 'https://web3-social-connect.onrender.com';
+const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID;
 
 async function call(path, opts) {
   const r = await fetch(API + path, opts);
@@ -15,126 +16,139 @@ const optionLabel = (p, v) => {
 };
 
 const S = {
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 18, minHeight: '850px' },
-  card: { background: '#0b1220', border: '1px solid #1e293b', borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column' },
-  img: { width: '100%', aspectRatio: '1 / 1', objectFit: 'contain', background: '#fff', display: 'block' },
-  body: { padding: 14, display: 'flex', flexDirection: 'column', gap: 10, flex: 1 },
-  name: { margin: 0, fontSize: 15, fontWeight: 600, color: '#f8fafc' },
-  price: { color: '#38bdf8', fontSize: 18, fontWeight: 700 },
-  select: { width: '100%', padding: 9, borderRadius: 8, background: '#0f172a', color: '#f8fafc', border: '1px solid #334155' },
-  btn: { width: '100%', padding: 12, border: 0, borderRadius: 10, background: '#0070ba', color: '#fff', fontWeight: 700, cursor: 'pointer' },
-  err: { padding: '10px 14px', borderRadius: 10, background: '#3b0d0d', border: '1px solid #dc2626', color: '#fecaca', marginBottom: 16 },
-  successBox: { padding: 24, borderRadius: 14, background: '#052e16', border: '1px solid #166534', color: '#bbf7d0', textAlign: 'center', marginBottom: 24 }
+  container: { width: '100%', maxWidth: '1200px', margin: '0 auto', padding: '0 12px' },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '16px', paddingBottom: '40px' },
+  card: { background: '#0b1220', border: '1px solid #1e293b', borderRadius: '12px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' },
+  img: { width: '100%', aspectRatio: '1 / 1', objectFit: 'contain', background: '#ffffff', display: 'block' },
+  body: { padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 },
+  name: { margin: 0, fontSize: '14px', fontWeight: 600, color: '#f8fafc', lineHeight: '1.3' },
+  price: { color: '#38bdf8', fontSize: '16px', fontWeight: 700 },
+  select: { width: '100%', padding: '8px', borderRadius: '8px', background: '#0f172a', color: '#f8fafc', border: '1px solid #334155', fontSize: '13px' },
+  gpayWrap: { width: '100%', minHeight: '44px', marginTop: 'auto', paddingTop: '8px', display: 'flex', justifyContent: 'center', alignItems: 'center' },
+  err: { padding: '10px 14px', borderRadius: '10px', background: '#3b0d0d', border: '1px solid #dc2626', color: '#fecaca', marginBottom: '16px' },
+  successBox: { padding: '24px', borderRadius: '14px', background: '#052e16', border: '1px solid #166534', color: '#bbf7d0', textAlign: 'center', marginBottom: '24px' }
 };
 
-function ProductCard({ p, index, onError, onOrderSuccess }) {
+function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
   const [vid, setVid] = useState(String(p.variants[0].id));
-  const [busy, setBusy] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const gpayContainerRef = useRef(null);
   const v = p.variants.find((x) => String(x.id) === vid) || p.variants[0];
 
   const webpImage = p.image ? p.image.replace(/\.png$/, '.webp') : '';
-
-  const buyWithPaypal = async () => {
-    setBusy(true);
-    onError('');
-    try {
-      const { url } = await call('/api/merch/create-order', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ variantId: Number(v.id), quantity: 1 }),
-      });
-      window.location.href = url;
-    } catch (e) {
-      onError(e.message);
-      setBusy(false);
-    }
-  };
+  const totalAmount = (Number(v.price) + Number(shippingUsd || 0)).toFixed(2);
 
   useEffect(() => {
     let active = true;
 
-    const renderGPayButton = () => {
-      if (!window.google?.payments?.api || !gpayContainerRef.current) return;
+    const initPayPalGooglePay = async () => {
+      if (!window.paypal || !window.google?.payments?.api || !gpayContainerRef.current) return;
+      if (!PAYPAL_CLIENT_ID) {
+        console.error("VITE_PAYPAL_CLIENT_ID is missing from environment configuration.");
+        return;
+      }
 
-      const paymentsClient = new window.google.payments.api.PaymentsClient({
-        environment: 'TEST',
-        merchantInfo: {
-          merchantId: 'BCR2DN6DWL4NDOR2',
-          merchantName: 'RCS Distribution and Retail, LLC'
-        }
-      });
+      try {
+        const sdkInstance = await window.paypal.createInstance({
+          clientId: PAYPAL_CLIENT_ID,
+          components: ['googlepay-payments'],
+          pageType: 'checkout',
+        });
 
-      const allowedPaymentMethods = [{
-        type: 'CARD',
-        parameters: {
-          allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'],
-          allowedCardNetworks: ['AMEX', 'DISCOVER', 'MASTERCARD', 'VISA']
-        },
-        tokenizationSpecification: {
-          type: 'PAYMENT_GATEWAY',
-          parameters: {
-            'gateway': 'braintree',
-            'braintree:apiVersion': 'v1',
-            'braintree:sdkVersion': '3.96.0',
-            'braintree:merchantId': 'BCR2DN6DWL4NDOR2'
+        const googlePaySession = sdkInstance.createGooglePayOneTimePaymentSession();
+        const googlePayConfig = await googlePaySession.getGooglePayConfig();
+
+        const paymentsClient = new window.google.payments.api.PaymentsClient({
+          environment: 'PRODUCTION',
+          paymentDataCallbacks: {
+            onPaymentAuthorized: async (paymentData) => {
+              try {
+                const result = await call('/api/merch/paypal-gpay-checkout', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    variantId: v.id,
+                    productName: p.name,
+                    amount: totalAmount,
+                    paymentData,
+                  })
+                });
+
+                onOrderSuccess({
+                  productName: p.name,
+                  price: totalAmount,
+                  orderId: result.orderId || ('RCS-' + Date.now())
+                });
+                return { transactionState: 'SUCCESS' };
+              } catch (err) {
+                onOrderError(err.message || 'Payment capture failed.');
+                return { transactionState: 'ERROR' };
+              }
+            }
           }
-        }
-      }];
+        });
 
-      paymentsClient.isReadyToPay({
-        apiVersion: 2,
-        apiVersionMinor: 0,
-        allowedPaymentMethods: allowedPaymentMethods
-      }).then((response) => {
-        if (response.result && active && gpayContainerRef.current) {
+        const isReadyToPay = await paymentsClient.isReadyToPay({
+          allowedPaymentMethods: googlePayConfig.allowedPaymentMethods,
+          apiVersion: googlePayConfig.apiVersion,
+          apiVersionMinor: googlePayConfig.apiVersionMinor,
+        });
+
+        if (isReadyToPay.result && active && gpayContainerRef.current) {
           gpayContainerRef.current.innerHTML = '';
 
           const button = paymentsClient.createButton({
-            buttonColor: 'default',
+            buttonColor: 'white',
             buttonType: 'buy',
+            buttonRadius: 4,
+            buttonBorderType: 'default_border',
             buttonSizeMode: 'fill',
-            onClick: () => {
-              paymentsClient.loadPaymentData({
-                apiVersion: 2,
-                apiVersionMinor: 0,
-                allowedPaymentMethods: allowedPaymentMethods,
-                transactionInfo: {
-                  totalPriceStatus: 'FINAL',
-                  totalPrice: String(v.price),
-                  currencyCode: 'USD',
-                  countryCode: 'US'
-                },
-                merchantInfo: {
-                  merchantId: 'BCR2DN6DWL4NDOR2',
-                  merchantName: 'RCS Distribution and Retail, LLC'
+            onClick: async () => {
+              if (processing) return;
+              onOrderError('');
+              setProcessing(true);
+
+              try {
+                const paymentDataRequest = {
+                  ...googlePayConfig,
+                  transactionInfo: {
+                    totalPriceStatus: 'FINAL',
+                    totalPrice: totalAmount,
+                    currencyCode: 'USD',
+                    countryCode: 'US',
+                    checkoutOption: 'COMPLETE_IMMEDIATE_PURCHASE'
+                  },
+                  callbackIntents: ['PAYMENT_AUTHORIZATION']
+                };
+
+                await paymentsClient.loadPaymentData(paymentDataRequest);
+              } catch (err) {
+                if (err.statusCode !== 'CANCELED') {
+                  console.error('Google Pay Error:', err);
+                  onOrderError('Google Pay checkout could not be completed.');
                 }
-              }).then(() => {
-                onOrderSuccess({
-                  productName: p.name,
-                  price: v.price,
-                  orderId: 'RCS-TEST-' + Math.floor(100000 + Math.random() * 900000)
-                });
-              }).catch((err) => console.error('GPay Error:', err));
+              } finally {
+                setProcessing(false);
+              }
             }
           });
 
           gpayContainerRef.current.appendChild(button);
         }
-      }).catch((err) => console.error('Google Pay Readiness Error:', err));
+      } catch (e) {
+        console.error('PayPal Google Pay Init Exception:', e);
+      }
     };
 
     const timer = setTimeout(() => {
-      if (window.google?.payments?.api) {
-        renderGPayButton();
-      }
+      initPayPalGooglePay();
     }, 500);
 
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [v.price, p.name, onOrderSuccess]);
+  }, [v.id, v.price, totalAmount, p.name, processing, onOrderSuccess, onOrderError]);
 
   return (
     <article style={S.card}>
@@ -157,15 +171,8 @@ function ProductCard({ p, index, onError, onOrderSuccess }) {
             ))}
           </select>
         )}
-        
-        <button type="button" style={{ ...S.btn, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={buyWithPaypal}>
-          {busy ? 'Starting secure checkout...' : 'Buy with PayPal'}
-        </button>
-        
-        <div 
-          ref={gpayContainerRef} 
-          style={{ width: '100%', height: '44px', marginTop: '4px', display: 'block' }} 
-        />
+
+        <div ref={gpayContainerRef} style={S.gpayWrap} />
       </div>
     </article>
   );
@@ -178,19 +185,24 @@ export default function MerchandiseStore() {
 
   useEffect(() => {
     if (!document.querySelector('script[src="https://pay.google.com/gp/p/js/pay.js"]')) {
-      const script = document.createElement('script');
-      script.src = 'https://pay.google.com/gp/p/js/pay.js';
-      script.async = true;
-      document.head.appendChild(script);
+      const gpayScript = document.createElement('script');
+      gpayScript.src = 'https://pay.google.com/gp/p/js/pay.js';
+      gpayScript.async = true;
+      document.head.appendChild(gpayScript);
     }
 
-    // Try fetching instant local snapshot first for immediate render
+    if (PAYPAL_CLIENT_ID && !document.querySelector(`script[src*="paypal.com/sdk/js"]`)) {
+      const paypalScript = document.createElement('script');
+      paypalScript.src = `https://www.paypal.com/sdk/js?client-id=${PAYPAL_CLIENT_ID}&components=googlepay-payments`;
+      paypalScript.async = true;
+      document.head.appendChild(paypalScript);
+    }
+
     fetch('/merch-snapshot.json')
       .then((res) => res.json())
       .then((snapshot) => setData(snapshot))
       .catch(() => {})
       .finally(() => {
-        // Fetch fresh data from live Render backend in background
         call('/api/merch/products')
           .then((live) => setData(live))
           .catch(() => {
@@ -200,43 +212,46 @@ export default function MerchandiseStore() {
   }, []);
 
   return (
-    <section style={{ minHeight: data ? undefined : 1400 }}>
-      <h2 style={{ margin: '0 0 6px', color: '#f8fafc' }}>Sovereign Merchandise</h2>
-      <p style={{ margin: '0 0 18px', color: '#94a3b8' }}>
-        Secure checkout with PayPal & Google Pay. Printed and shipped by Printful.
-        {data && Number(data.shippingUsd) > 0 ? ` Flat-rate shipping of $${data.shippingUsd} is added at checkout.` : ''}
-      </p>
+    <div style={S.container}>
+      <section>
+        <h2 style={{ margin: '0 0 6px', color: '#f8fafc', fontSize: '22px' }}>Sovereign Merchandise</h2>
+        <p style={{ margin: '0 0 18px', color: '#94a3b8', fontSize: '14px' }}>
+          Secure checkout with Google Pay & PayPal. Printed and shipped by Printful.
+          {data && Number(data.shippingUsd) > 0 ? ` Flat-rate shipping of $${data.shippingUsd} is added at checkout.` : ''}
+        </p>
 
-      {completedOrder && (
-        <div style={S.successBox}>
-          <h3 style={{ margin: '0 0 8px', fontSize: 20 }}>🎉 Order Confirmed!</h3>
-          <p style={{ margin: '0 0 4px' }}>Thank you for your purchase from RCS Distribution and Retail, LLC.</p>
-          <p style={{ margin: '0 0 12px', fontSize: 13, color: '#86efac' }}>Order Number: <strong>{completedOrder.orderId}</strong></p>
-          <p style={{ margin: '0 0 16px' }}>Item: {completedOrder.productName} (${completedOrder.price} USD)</p>
-          <button 
-            onClick={() => setCompletedOrder(null)} 
-            style={{ padding: '8px 16px', background: '#166534', color: '#fff', border: 0, borderRadius: 8, cursor: 'pointer', fontWeight: 600 }}
-          >
-            Back to Store
-          </button>
-        </div>
-      )}
+        {completedOrder && (
+          <div style={S.successBox}>
+            <h3 style={{ margin: '0 0 8px', fontSize: 20 }}>🎉 Order Confirmed!</h3>
+            <p style={{ margin: '0 0 4px' }}>Thank you for your purchase from RCS Distribution and Retail, LLC.</p>
+            <p style={{ margin: '0 0 12px', fontSize: 13, color: '#86efac' }}>Order Number: <strong>{completedOrder.orderId}</strong></p>
+            <p style={{ margin: '0 0 16px' }}>Item: {completedOrder.productName} (${completedOrder.price} USD)</p>
+            <button
+              onClick={() => setCompletedOrder(null)}
+              style={{ padding: '8px 16px', background: '#166534', color: '#fff', border: 0, borderRadius: 8, cursor: 'pointer', fontWeight: 600 }}
+            >
+              Back to Store
+            </button>
+          </div>
+        )}
 
-      {error && <div style={S.err} role="alert">{error}</div>}
-      {!data && !error && <p style={{ color: '#94a3b8' }}>Loading products...</p>}
-      {data && (
-        <div style={S.grid}>
-          {data.products.map((p, index) => (
-            <ProductCard 
-              key={p.id} 
-              p={p} 
-              index={index}
-              onError={setError} 
-              onOrderSuccess={setCompletedOrder} 
-            />
-          ))}
-        </div>
-      )}
-    </section>
+        {error && <div style={S.err} role="alert">{error}</div>}
+        {!data && !error && <p style={{ color: '#94a3b8' }}>Loading products...</p>}
+        {data && (
+          <div style={S.grid}>
+            {data.products.map((p, index) => (
+              <ProductCard
+                key={p.id}
+                p={p}
+                index={index}
+                shippingUsd={data.shippingUsd}
+                onOrderSuccess={setCompletedOrder}
+                onOrderError={setError}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
   );
 }

@@ -1,9 +1,3 @@
-◇ injected env (76) from .env
-🚀 Initiating Sovereign Hub automated pipeline test...
-✨ Campaign script execution complete.
-◇ injected env (79) from .env
-🚀 Initiating Sovereign Hub automated pipeline test...
-✨ Campaign script execution complete.
 ◇ injected env (85) from .env
 ◇ injected env (0) from .env
 ◇ injected env (0) from .env
@@ -14,10 +8,17 @@
 ✅ GA Measurement Event [evening] transmitted successfully!
 
 ❌ CRITICAL API EXCEPTION: invalid_grant
+✨ Campaign pipeline execution complete for [EVENING].
 
 ❌ CRITICAL API EXCEPTION: invalid_grant
-✨ Campaign pipeline execution complete for [EVENING].
-◇ injected env (86) from .env
+◇ injected env (85) from .env
+◇ injected env (0) from .env
+◇ injected env (0) from .env
+🚀 Initiating Sovereign Hub automated pipeline for slot: [MORNING]...
+📡 Transmitting cast to Farcaster network...
+⚠️ Neynar API key or Signer UUID missing in environment. Skipping Farcaster broadcast.
+📝 Publishing synchronized briefing to Blogger matrix...
+◇ injected env (85) from .env
 ◇ injected env (0) from .env
 ◇ injected env (0) from .env
 🚀 Initiating Sovereign Hub automated pipeline for slot: [MIDDAY]...

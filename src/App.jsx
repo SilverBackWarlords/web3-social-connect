@@ -1,9 +1,7 @@
 import React, { useState, useEffect, lazy, Suspense } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
-import SovereignFeed from "./components/SovereignFeed";
 import SovereignSettings from "./components/SovereignSettings";
-import SupplyChainHub from "./components/SupplyChainHub";
 import SovereignTapCard from "./components/SovereignTapCard";
 import MerchandiseStore from "./components/MerchandiseStore";
 const GamingPage = lazy(() => import("./pages/Gaming.jsx"));
@@ -206,8 +204,6 @@ export default function App() {
               setTapCount={setTapCount} 
             />
             <SovereignSocialCard fcContext={fcContext} goldBalance={goldBalance} tapCount={tapCount} surface={surface} />
-            <SupplyChainHub />
-            <SovereignFeed />
             <SovereignSettings />
           </main>
         )}
@@ -242,7 +238,7 @@ export default function App() {
               Refund Policy
             </a>
             <span style={{ color: "#334155" }}>&bull;</span>
-            <a href="/shipping.html" target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDirective: "none", textDecoration: "none" }}>
+            <a href="/shipping.html" target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDecoration: "none" }}>
               Shipping Policy
             </a>
           </div>
