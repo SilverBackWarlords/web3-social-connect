@@ -13,17 +13,11 @@
     <link rel="preconnect" href="https://us.i.posthog.com" crossorigin />
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
 
-    <!-- Google Tag Manager & Google Analytics (GTM-KPM7M3R9 + G-H1CE1JM74N) -->
+    <!-- Google Tag Manager (GTM-KPM7M3R9) -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){ dataLayer.push(arguments); }
-      
       gtag('js', new Date());
-      gtag('config', 'G-H1CE1JM74N', {
-        allow_google_signals: false,
-        allow_ad_personalization_signals: false,
-        restricted_data_processing: true
-      });
 
       let tagsLoaded = false;
       function loadGoogleTags() {
@@ -37,28 +31,20 @@
         ];
 
         if (!allowedHostnames.includes(window.location.hostname)) {
-          console.warn('Google tags suppressed on unofficial host:', window.location.hostname);
           return;
         }
 
         tagsLoaded = true;
 
-        // Load Google Tag Manager / Google Tag (GTM-KPM7M3R9)
         const gtmScript = document.createElement('script');
         gtmScript.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-KPM7M3R9';
         gtmScript.async = true;
         document.head.appendChild(gtmScript);
-
-        // Load Google Analytics 4 (G-H1CE1JM74N)
-        const gaScript = document.createElement('script');
-        gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-H1CE1JM74N';
-        gaScript.async = true;
-        document.head.appendChild(gaScript);
       }
 
       ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(evt =>
         window.addEventListener(evt, loadGoogleTags, { once: true, passive: true }));
-      setTimeout(loadGoogleTags, 6000);
+      setTimeout(loadGoogleTags, 4000);
     </script>
     
     <!-- Primary SEO & Search Metadata -->
@@ -69,7 +55,7 @@
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <link rel="canonical" href="https://web3-social-connect.web.app" />
 
-    <!-- Universal Open Graph (WhatsApp, Telegram, Facebook, LinkedIn, Discord) -->
+    <!-- Universal Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="RCS Sovereign Store" />
     <meta property="og:title" content="✨ RCS Sovereign Store | Official Merchandise & Apparel" />
@@ -80,7 +66,6 @@
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="RCS Sovereign Store Merchandise Application" />
 
     <!-- Twitter / X Card Previews -->
     <meta name="twitter:card" content="summary_large_image" />
@@ -101,7 +86,7 @@
     <!-- Blogger Feed Sync -->
     <link rel="alternate" type="application/atom+xml" title="RCS Companion Feed" href="https://geminidappcompanion.blogspot.com/feeds/posts/default" />
 
-    <!-- Schema.org JSON-LD for Merchant & WebApp Verification -->
+    <!-- Schema.org JSON-LD -->
     <script type="application/ld+json">
     [
       {

@@ -1,7 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 
 const API = import.meta.env.VITE_PAYPAL_API_BASE || 'https://web3-social-connect.onrender.com';
-const GA_MEASUREMENT_ID = import.meta.env.VITE_GA_TRACKING_ID || '';
 
 async function call(path, opts) {
   const r = await fetch(API + path, opts);
@@ -55,9 +54,7 @@ function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
             allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'],
             allowedCardNetworks: ['AMEX', 'DISCOVER', 'MASTERCARD', 'VISA'],
             billingAddressRequired: true,
-            billingAddressParameters: {
-              format: 'FULL'
-            }
+            billingAddressParameters: { format: 'FULL' }
           },
           tokenizationSpecification: {
             type: 'PAYMENT_GATEWAY',
@@ -86,7 +83,6 @@ function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
                 if (processing) return;
                 onOrderError('');
 
-                // Track Add to Cart and Begin Checkout in GA4 funnel
                 if (typeof window.gtag === 'function') {
                   window.gtag('event', 'add_to_cart', {
                     currency: 'USD',
@@ -120,17 +116,12 @@ function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
                   shippingAddressParameters: {
                     phoneNumberRequired: true,
                     allowedCountryCodes: [
-                      // North America
                       'US', 'CA', 'MX', 'CR', 'PA', 'PR',
-                      // Europe
                       'GB', 'FR', 'DE', 'IT', 'ES', 'NL', 'BE', 'AT', 'CH', 'SE', 'NO', 'DK', 'FI',
                       'PL', 'CZ', 'IE', 'PT', 'GR', 'RO', 'SK', 'HU', 'LV', 'LT', 'EE', 'LU', 'HR',
                       'BG', 'SI',
-                      // Asia-Pacific
                       'AU', 'NZ', 'JP', 'KR', 'IN', 'SG', 'MY', 'ID', 'PH', 'TH', 'VN', 'HK', 'TW',
-                      // Latin America
                       'BR', 'AR', 'CL', 'CO', 'PE', 'EC', 'PY', 'UY',
-                      // Middle East & Africa
                       'AE', 'SA', 'IL', 'ZA', 'EG', 'KW', 'QA', 'BH', 'JO', 'NG', 'KE', 'OM'
                     ]
                   }
@@ -150,7 +141,6 @@ function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
 
                     const orderId = result.orderId || ('RCS-' + Date.now());
 
-                    // Track successful Purchase in GA4 funnel
                     if (typeof window.gtag === 'function') {
                       window.gtag('event', 'purchase', {
                         transaction_id: orderId,
@@ -191,7 +181,7 @@ function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
       if (window.google?.payments?.api) {
         renderGPayButton();
       }
-    }, 300);
+    }, 200);
 
     return () => {
       active = false;
@@ -240,23 +230,6 @@ export default function MerchandiseStore() {
   const [completedOrder, setCompletedOrder] = useState(null);
 
   useEffect(() => {
-    // Inject Google Analytics script dynamically if VITE_GA_TRACKING_ID is configured in .env
-    if (GA_MEASUREMENT_ID && !document.querySelector(`script[src*="googletagmanager.com/gtag/js"]`)) {
-      const gaScript1 = document.createElement('script');
-      gaScript1.async = true;
-      gaScript1.src = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
-      document.head.appendChild(gaScript1);
-
-      const gaScript2 = document.createElement('script');
-      gaScript2.innerHTML = `
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        gtag('config', '${GA_MEASUREMENT_ID}');
-      `;
-      document.head.appendChild(gaScript2);
-    }
-
     if (!document.querySelector('script[src="https://pay.google.com/gp/p/js/pay.js"]')) {
       const script = document.createElement('script');
       script.src = 'https://pay.google.com/gp/p/js/pay.js';
@@ -264,6 +237,7 @@ export default function MerchandiseStore() {
       document.head.appendChild(script);
     }
 
+    // Load static snapshot instantly for zero-latency initial paint
     fetch('/merch-snapshot.json')
       .then((res) => res.json())
       .then((snapshot) => setData(snapshot))
@@ -271,9 +245,7 @@ export default function MerchandiseStore() {
       .finally(() => {
         call('/api/merch/products')
           .then((live) => setData(live))
-          .catch(() => {
-            if (!data) setError('Store is waking up. Please refresh in a few seconds.');
-          });
+          .catch(() => {});
       });
   }, []);
 
@@ -302,7 +274,7 @@ export default function MerchandiseStore() {
         )}
 
         {error && <div style={S.err} role="alert">{error}</div>}
-        {!data && !error && <p style={{ color: '#94a3b8' }}>Loading products...</p>}
+        {!data && <p style={{ color: '#94a3b8' }}>Loading products...</p>}
         {data && (
           <div style={S.grid}>
             {data.products.map((p, index) => (
