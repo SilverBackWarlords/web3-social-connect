@@ -188,7 +188,14 @@ function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
         <h3 style={S.name}>{p.name}</h3>
         <div style={S.price}>${v.price} USD</div>
         {p.variants.length > 1 && (
-          <select style={S.select} value={vid} onChange={(e) => setVid(e.target.value)} aria-label={`Options for ${p.name}`}>
+          <select
+            id={`variant-select-${p.id}`}
+            name={`variant-${p.id}`}
+            style={S.select}
+            value={vid}
+            onChange={(e) => setVid(e.target.value)}
+            aria-label={`Options for ${p.name}`}
+          >
             {p.variants.map((x) => (
               <option key={x.id} value={String(x.id)}>{optionLabel(p, x)} - ${x.price}</option>
             ))}
