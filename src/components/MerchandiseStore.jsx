@@ -86,6 +86,20 @@ function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
                 if (processing) return;
                 onOrderError('');
 
+                // Track Add to Cart and Begin Checkout in GA4 funnel
+                if (typeof window.gtag === 'function') {
+                  window.gtag('event', 'add_to_cart', {
+                    currency: 'USD',
+                    value: totalAmount,
+                    items: [{ item_id: String(v.id), item_name: p.name, price: v.price, quantity: 1 }]
+                  });
+                  window.gtag('event', 'begin_checkout', {
+                    currency: 'USD',
+                    value: totalAmount,
+                    items: [{ item_id: String(v.id), item_name: p.name, price: v.price, quantity: 1 }]
+                  });
+                }
+
                 paymentsClient.loadPaymentData({
                   apiVersion: 2,
                   apiVersionMinor: 0,
@@ -134,10 +148,22 @@ function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
                       })
                     });
 
+                    const orderId = result.orderId || ('RCS-' + Date.now());
+
+                    // Track successful Purchase in GA4 funnel
+                    if (typeof window.gtag === 'function') {
+                      window.gtag('event', 'purchase', {
+                        transaction_id: orderId,
+                        value: totalAmount,
+                        currency: 'USD',
+                        items: [{ item_id: String(v.id), item_name: p.name, price: v.price, quantity: 1 }]
+                      });
+                    }
+
                     onOrderSuccess({
                       productName: p.name,
                       price: totalAmount,
-                      orderId: result.orderId || ('RCS-' + Date.now())
+                      orderId: orderId
                     });
                   } catch (apiErr) {
                     onOrderError(apiErr.message || 'Payment authorization failed.');
