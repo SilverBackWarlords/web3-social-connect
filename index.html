@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://us.i.posthog.com" crossorigin />
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
 
-    <!-- Google Analytics (gtag.js - Deferred Event-Based Load) -->
+    <!-- Google Tag Manager & Google Analytics (GTM-KPM7M3R9 + G-H1CE1JM74N) -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){ dataLayer.push(arguments); }
@@ -25,9 +25,9 @@
         restricted_data_processing: true
       });
 
-      let gaLoaded = false;
-      function loadGA() {
-        if (gaLoaded) return;
+      let tagsLoaded = false;
+      function loadGoogleTags() {
+        if (tagsLoaded) return;
         
         const allowedHostnames = [
           'web3-social-connect.web.app',
@@ -37,20 +37,28 @@
         ];
 
         if (!allowedHostnames.includes(window.location.hostname)) {
-          console.warn('Google Analytics suppressed on unofficial host:', window.location.hostname);
+          console.warn('Google tags suppressed on unofficial host:', window.location.hostname);
           return;
         }
 
-        gaLoaded = true;
-        const script = document.createElement('script');
-        script.src = 'https://www.googletagmanager.com/gtag/js?id=G-H1CE1JM74N';
-        script.async = true;
-        document.head.appendChild(script);
+        tagsLoaded = true;
+
+        // Load Google Tag Manager / Google Tag (GTM-KPM7M3R9)
+        const gtmScript = document.createElement('script');
+        gtmScript.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-KPM7M3R9';
+        gtmScript.async = true;
+        document.head.appendChild(gtmScript);
+
+        // Load Google Analytics 4 (G-H1CE1JM74N)
+        const gaScript = document.createElement('script');
+        gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-H1CE1JM74N';
+        gaScript.async = true;
+        document.head.appendChild(gaScript);
       }
 
       ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(evt =>
-        window.addEventListener(evt, loadGA, { once: true, passive: true }));
-      setTimeout(loadGA, 6000);
+        window.addEventListener(evt, loadGoogleTags, { once: true, passive: true }));
+      setTimeout(loadGoogleTags, 6000);
     </script>
     
     <!-- Primary SEO & Search Metadata -->
@@ -106,7 +114,7 @@
           "@type": "Brand",
           "name": "RCS Sovereign"
         },
-        "areaServed": "US",
+        "areaServed": "Worldwide",
         "currenciesAccepted": "USD",
         "offers": {
           "@type": "Offer",
