@@ -1,13 +1,14 @@
 import React, { useState, useEffect, lazy, Suspense } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
-import SovereignSettings from "./components/SovereignSettings";
-import SovereignTapCard from "./components/SovereignTapCard";
 import MerchandiseStore from "./components/MerchandiseStore";
-const GamingPage = lazy(() => import("./pages/Gaming.jsx"));
 import { Web3Backend } from "./api-client";
-import SovereignSocialCard from "./components/SovereignSocialCard";
-import PuzzleModal from "./components/PuzzleModal";
+
+const SovereignSettings = lazy(() => import("./components/SovereignSettings"));
+const SovereignTapCard = lazy(() => import("./components/SovereignTapCard"));
+const SovereignSocialCard = lazy(() => import("./components/SovereignSocialCard"));
+const GamingPage = lazy(() => import("./pages/Gaming.jsx"));
+const PuzzleModal = lazy(() => import("./components/PuzzleModal"));
 
 const getSdk = () => import("@farcaster/miniapp-sdk").then((m) => m.default).catch(() => null);
 const maybeMiniApp = () => typeof window !== 'undefined' && (window.parent !== window || !!window.ReactNativeWebView);
@@ -131,11 +132,11 @@ export default function App() {
   };
 
   return (
-    <div style={{ background: "#06080d", minHeight: "100vh", color: "#f8fafc", fontFamily: "Inter, system-ui, sans-serif" }}>
-      <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "16px", display: "flex", flexDirection: "column" }}>
+    <div style={{ background: "#06080d", minHeight: "100vh", color: "#f8fafc", fontFamily: "Inter, system-ui, sans-serif", display: "flex", flexDirection: "column" }}>
+      <div style={{ maxWidth: "1280px", width: "100%", margin: "0 auto", padding: "16px", display: "flex", flexDirection: "column", flex: 1, boxSizing: "border-box" }}>
         
-        {/* 🚀 Clean Moving Ticker */}
-        <div style={{ background: "rgba(15, 23, 42, 0.7)", border: "1px solid rgba(56, 189, 248, 0.2)", padding: "8px 12px", fontSize: "12px", color: "#38bdf8", overflow: "hidden", whiteSpace: "nowrap", marginBottom: "20px", borderRadius: "8px", backdropFilter: "blur(8px)" }}>
+        {/* 🚀 Clean Moving Ticker (High Contrast) */}
+        <div style={{ background: "#0f172a", border: "1px solid rgba(56, 189, 248, 0.3)", padding: "8px 12px", fontSize: "12px", color: "#7dd3fc", overflow: "hidden", whiteSpace: "nowrap", marginBottom: "20px", borderRadius: "8px", minHeight: "34px", boxSizing: "border-box" }}>
           <div style={{ display: "inline-block", animation: "marquee 25s linear infinite", paddingLeft: "100%" }}>
             ⚡ BASE L2 MAINNET: ACTIVE &bull; OFFICIAL MERCHANDISE STORE &bull; RUNTIME: {surface.toUpperCase()} &bull; DAEMON: {serverStatus} &bull; RCS DISTRIBUTION AND RETAIL, LLC — DETROIT, MI
           </div>
@@ -190,54 +191,64 @@ export default function App() {
           </button>
         </div>
 
-        {/* 🎛️ Active Tab Content */}
-        {activeTab === "merchandise" && <MerchandiseStore />}
+        {/* 🎛️ Active Tab Content (Reserved minHeight prevents Footer CLS) */}
+        <div style={{ flex: 1, minHeight: "650px" }}>
+          {activeTab === "merchandise" && <MerchandiseStore />}
 
-        {activeTab === "dashboard" && (
-          <main style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "20px" }}>
-            <SovereignTapCard 
-              fcContext={fcContext} 
-              address={address} 
-              goldBalance={goldBalance} 
-              setGoldBalance={setGoldBalance} 
-              tapCount={tapCount} 
-              setTapCount={setTapCount} 
-            />
-            <SovereignSocialCard fcContext={fcContext} goldBalance={goldBalance} tapCount={tapCount} surface={surface} />
-            <SovereignSettings />
-          </main>
-        )}
+          {activeTab === "dashboard" && (
+            <Suspense fallback={<p style={{ color: "#94a3b8" }}>Loading Hub Modules...</p>}>
+              <main style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "20px" }}>
+                <SovereignTapCard 
+                  fcContext={fcContext} 
+                  address={address} 
+                  goldBalance={goldBalance} 
+                  setGoldBalance={setGoldBalance} 
+                  tapCount={tapCount} 
+                  setTapCount={setTapCount} 
+                />
+                <SovereignSocialCard fcContext={fcContext} goldBalance={goldBalance} tapCount={tapCount} surface={surface} />
+                <SovereignSettings />
+              </main>
+            </Suspense>
+          )}
 
-        {activeTab === "gaming" && (
-          <div style={{ background: "rgba(15, 23, 42, 0.9)", padding: "20px", borderRadius: "14px", border: "1px solid rgba(56, 189, 248, 0.3)" }}>
-            <Suspense fallback={null}><GamingPage goldBalance={goldBalance} tapCount={tapCount} /></Suspense>
-          </div>
-        )}
+          {activeTab === "gaming" && (
+            <div style={{ background: "rgba(15, 23, 42, 0.9)", padding: "20px", borderRadius: "14px", border: "1px solid rgba(56, 189, 248, 0.3)" }}>
+              <Suspense fallback={<p style={{ color: "#94a3b8" }}>Loading Simulator...</p>}>
+                <GamingPage goldBalance={goldBalance} tapCount={tapCount} />
+              </Suspense>
+            </div>
+          )}
+        </div>
 
         {/* 🧩 Midday Puzzle Overlay Modal */}
-        <PuzzleModal
-          isOpen={isPuzzleOpen}
-          onClose={() => setIsPuzzleOpen(false)}
-          userFid={fcContext?.user?.fid || 3342325}
-          userWalletAddress={address}
-          onGoldRewarded={(newBalance) => setGoldBalance(newBalance)}
-        />
+        {isPuzzleOpen && (
+          <Suspense fallback={null}>
+            <PuzzleModal
+              isOpen={isPuzzleOpen}
+              onClose={() => setIsPuzzleOpen(false)}
+              userFid={fcContext?.user?.fid || 3342325}
+              userWalletAddress={address}
+              onGoldRewarded={(newBalance) => setGoldBalance(newBalance)}
+            />
+          </Suspense>
+        )}
 
-        {/* 🏛️ Enterprise Footer */}
-        <footer style={{ textAlign: "center", padding: "40px 0 20px 0", marginTop: "60px", borderTop: "1px solid rgba(30, 41, 59, 0.8)", fontSize: "13px", color: "#64748b" }}>
+        {/* 🏛️ Enterprise Footer (Fixed minHeight + WCAG AA Contrast) */}
+        <footer style={{ textAlign: "center", padding: "40px 0 20px 0", marginTop: "60px", minHeight: "110px", boxSizing: "border-box", borderTop: "1px solid rgba(30, 41, 59, 0.8)", fontSize: "13px", color: "#94a3b8" }}>
           <div style={{ display: "flex", justifyContent: "center", gap: "24px", marginBottom: "14px", flexWrap: "wrap" }}>
             <a href="/terms.html" target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDecoration: "none" }}>
               Terms of Service
             </a>
-            <span style={{ color: "#334155" }}>&bull;</span>
+            <span style={{ color: "#475569" }}>&bull;</span>
             <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDecoration: "none" }}>
               Privacy Policy
             </a>
-            <span style={{ color: "#334155" }}>&bull;</span>
+            <span style={{ color: "#475569" }}>&bull;</span>
             <a href="/refund.html" target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDecoration: "none" }}>
               Refund Policy
             </a>
-            <span style={{ color: "#334155" }}>&bull;</span>
+            <span style={{ color: "#475569" }}>&bull;</span>
             <a href="/shipping.html" target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDecoration: "none" }}>
               Shipping Policy
             </a>
