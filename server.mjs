@@ -153,22 +153,59 @@ const ERC20_ABI = [
   'function totalSupply() view returns (uint256)'
 ];
 
-// Explicit Firebase Initialization (Fixes PERMISSION_DENIED)
+// Explicit Firebase Initialization (Fixes PERMISSION_DENIED & Render default credentials)
+function loadFirebaseCredential() {
+  const inlineJson = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+  if (inlineJson) {
+    const parsed = JSON.parse(inlineJson);
+    if (parsed.private_key) {
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+    }
+    return {
+      credential: admin.credential.cert(parsed),
+      source: 'FIREBASE_SERVICE_ACCOUNT_JSON'
+    };
+  }
+
+  const base64Json = String(process.env.FIREBASE_SERVICE_ACCOUNT_BASE64 || '').trim();
+  if (base64Json) {
+    const decoded = Buffer.from(base64Json, 'base64').toString('utf8');
+    const parsed = JSON.parse(decoded);
+    if (parsed.private_key) {
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+    }
+    return {
+      credential: admin.credential.cert(parsed),
+      source: 'FIREBASE_SERVICE_ACCOUNT_BASE64'
+    };
+  }
+
+  const secretPath =
+    process.env.GOOGLE_APPLICATION_CREDENTIALS ||
+    '/home/rcsonework/secrets/merchant-service-account.json';
+
+  if (fs.existsSync(secretPath)) {
+    const parsed = JSON.parse(fs.readFileSync(secretPath, 'utf8'));
+    if (parsed.private_key) {
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+    }
+    return {
+      credential: admin.credential.cert(parsed),
+      source: `file:${secretPath}`
+    };
+  }
+
+  return {
+    credential: admin.credential.applicationDefault(),
+    source: 'applicationDefault'
+  };
+}
+
 if (!admin.apps.length) {
   try {
-    let credential;
-    const secretPath = process.env.GOOGLE_APPLICATION_CREDENTIALS || '/home/rcsonework/secrets/merchant-service-account.json';
-
-    if (fs.existsSync(secretPath)) {
-      const serviceAccount = JSON.parse(fs.readFileSync(secretPath, 'utf8'));
-      credential = admin.credential.cert(serviceAccount);
-      console.log('[firebase] Initialized successfully using explicit service account path:', secretPath);
-    } else {
-      credential = admin.credential.applicationDefault();
-      console.log('[firebase] Initialized using applicationDefault fallback.');
-    }
-
+    const { credential, source } = loadFirebaseCredential();
     admin.initializeApp({ credential });
+    console.log(`[firebase] Initialized successfully using ${source}.`);
   } catch (err) {
     console.warn('[firebase] Initialization warning:', err.message);
   }
@@ -195,10 +232,17 @@ async function claimDoc(collection, id) {
   }
 }
 
-const walletLockImpl = db ? createLock(db) : null;
+let walletLockImpl = null;
+function getWalletLock() {
+  if (!db || typeof createLock !== 'function') return null;
+  if (!walletLockImpl) walletLockImpl = createLock(db);
+  return walletLockImpl;
+}
+
 function withWalletLock(fn, opts = {}) {
-  if (!walletLockImpl) return Promise.reject(new Error('Wallet lock unavailable'));
-  return walletLockImpl('hot-wallet', fn, { ttlMs: 60000, acquireTimeoutMs: 30000, ...opts });
+  const lock = getWalletLock();
+  if (!lock) return Promise.reject(new Error('Wallet lock unavailable'));
+  return lock('hot-wallet', fn, { ttlMs: 60000, acquireTimeoutMs: 30000, ...opts });
 }
 
 function calculateSplitCents(totalCents) {
@@ -212,7 +256,10 @@ async function logAuditEvent(action, performedBy, targetId, details = {}, { requ
   try {
     if (!db) throw new Error('Storage unavailable');
     await db.collection('audit_logs').add({
-      action, performedBy, targetId, details,
+      action,
+      performedBy,
+      targetId,
+      details,
       timestamp: admin.firestore.FieldValue.serverTimestamp()
     });
     return true;
