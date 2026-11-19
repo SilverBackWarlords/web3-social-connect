@@ -261,26 +261,6 @@ export default function App() {
               zIndex: 20,
             }}
           >
-            {!fcContext?.user && (
-              <button
-                type="button"
-                onClick={openFarcasterApp}
-                style={{
-                  background: "rgba(138, 99, 210, 0.18)",
-                  color: "#e9d5ff",
-                  border: "1px solid #a855f7",
-                  padding: "8px 14px",
-                  borderRadius: "8px",
-                  fontSize: "12px",
-                  fontWeight: "bold",
-                  cursor: "pointer",
-                  flexShrink: 0,
-                }}
-              >
-                🟣 Get Farcaster App
-              </button>
-            )}
-
             <button
               type="button"
               onClick={handleEnableNotifications}
@@ -363,15 +343,15 @@ export default function App() {
               gap: "14px",
             }}
           >
-            <div style={{ maxWidth: "780px" }}>
+            <div style={{ maxWidth: "820px" }}>
               <strong style={{ color: "#e9d5ff", fontSize: "14px", display: "block", marginBottom: "6px" }}>
                 📜 Midday Cipher Rules: Farcaster Account or Connected Wallet Required
               </strong>
               <p style={{ margin: 0, fontSize: "13px", color: "#cbd5e1", lineHeight: 1.5 }}>
-                To prevent duplicate claims and track your <strong>+50.00 Sovereign Gold</strong> rewards fairly, each daily cipher can be claimed once per Farcaster account or connected wallet. Open the app in <strong>Farcaster / Warpcast</strong> or <strong>connect your wallet</strong> first.
+                Each daily cipher can be claimed once per Farcaster account or connected wallet to track <strong>+50.00 Sovereign Gold</strong> rewards fairly. Open in <strong>Farcaster / Warpcast</strong> or use <strong>Connect Wallet</strong> in the header above.
               </p>
             </div>
-            <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap", position: "relative", zIndex: 25 }}>
+            <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
               <button
                 type="button"
                 onClick={openFarcasterApp}
@@ -387,11 +367,8 @@ export default function App() {
                   flexShrink: 0,
                 }}
               >
-                🟣 Get / Open Farcaster
+                🟣 Get Farcaster App
               </button>
-              <div style={{ flexShrink: 0 }}>
-                <ConnectButton showBalance={false} chainStatus="none" accountStatus="address" />
-              </div>
             </div>
           </div>
         )}
