@@ -13,6 +13,9 @@ const PuzzleModal = lazy(() => import("./components/PuzzleModal"));
 const getSdk = () => import("@farcaster/miniapp-sdk").then((m) => m.default).catch(() => null);
 const maybeMiniApp = () => typeof window !== 'undefined' && (window.parent !== window || !!window.ReactNativeWebView);
 
+const FARCASTER_APP_URL = "https://warpcast.com/";
+const MINI_APP_URL = "https://web3-social-connect.web.app/";
+
 export default function App() {
   const { address } = useAccount();
   const [activeTab, setActiveTab] = useState("merchandise");
@@ -24,6 +27,10 @@ export default function App() {
   const [serverStatus, setServerStatus] = useState("Connecting...");
   const [isPuzzleOpen, setIsPuzzleOpen] = useState(false);
   const [notifRegistering, setNotifRegistering] = useState(false);
+
+  // Prefer Farcaster fid, else connected wallet (passing null for userFid so server.mjs uses walletAddress)
+  const resolvedFid = fcContext?.user?.fid || null;
+  const resolvedWallet = address || null;
 
   useEffect(() => {
     async function initApp() {
@@ -75,6 +82,19 @@ export default function App() {
     }
   }, []);
 
+  const openFarcasterApp = async () => {
+    try {
+      const sdk = await getSdk();
+      if (surface === "warpcast" && sdk?.actions?.openUrl) {
+        await sdk.actions.openUrl(FARCASTER_APP_URL);
+        return;
+      }
+    } catch (err) {
+      console.warn("Farcaster openUrl fallback:", err);
+    }
+    window.open(FARCASTER_APP_URL, "_blank", "noopener,noreferrer");
+  };
+
   const handleEnableNotifications = async () => {
     setNotifRegistering(true);
     try {
@@ -85,7 +105,7 @@ export default function App() {
       }
 
       const addResult = await sdk.actions.addFrame();
-      
+
       if (addResult?.notificationDetails) {
         const backendBase = 'https://web3-social-connect.onrender.com';
 
@@ -93,7 +113,7 @@ export default function App() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            fid: fcContext?.user?.fid || 3342325,
+            fid: resolvedFid || 3342325,
             notificationDetails: addResult.notificationDetails
           })
         });
@@ -117,14 +137,13 @@ export default function App() {
 
   const handleShareCast = async () => {
     const castText = `⚡ Syncing Fleet Swarm on @geminidapp!\n\n📡 Node Mesh: Active (${20 + Math.floor(tapCount * 3)} nodes)\n\nExplore Sovereign Hub on Base L2:`;
-    const targetUrl = "https://web3-social-connect.web.app/";
 
     try {
       const sdk = await getSdk();
       if (surface === "warpcast" && sdk?.actions?.openUrl) {
-        await sdk.actions.openUrl(`https://warpcast.com/~/compose?text=${encodeURIComponent(castText)}&embeds[]=${encodeURIComponent(targetUrl)}`);
+        await sdk.actions.openUrl(`https://warpcast.com/~/compose?text=${encodeURIComponent(castText)}&embeds[]=${encodeURIComponent(MINI_APP_URL)}`);
       } else {
-        window.open(`https://warpcast.com/~/compose?text=${encodeURIComponent(castText)}&embeds[]=${encodeURIComponent(targetUrl)}`, "_blank");
+        window.open(`https://warpcast.com/~/compose?text=${encodeURIComponent(castText)}&embeds[]=${encodeURIComponent(MINI_APP_URL)}`, "_blank");
       }
     } catch (err) {
       console.error("Cast share error:", err);
@@ -134,7 +153,7 @@ export default function App() {
   return (
     <div style={{ background: "#06080d", minHeight: "100vh", color: "#f8fafc", fontFamily: "Inter, system-ui, sans-serif", display: "flex", flexDirection: "column" }}>
       <div style={{ maxWidth: "1280px", width: "100%", margin: "0 auto", padding: "16px", display: "flex", flexDirection: "column", flex: 1, boxSizing: "border-box" }}>
-        
+
         {/* 🚀 Clean Moving Ticker (High Contrast) */}
         <div style={{ background: "#0f172a", border: "1px solid rgba(56, 189, 248, 0.3)", padding: "8px 12px", fontSize: "12px", color: "#7dd3fc", overflow: "hidden", whiteSpace: "nowrap", marginBottom: "20px", borderRadius: "8px", minHeight: "34px", boxSizing: "border-box" }}>
           <div style={{ display: "inline-block", animation: "marquee 25s linear infinite", paddingLeft: "100%" }}>
@@ -149,12 +168,21 @@ export default function App() {
               ⚡ Sovereign Hub &bull; Base L2 Terminal
             </h1>
             <p style={{ margin: 0, fontSize: "13px", color: "#94a3b8" }}>
-              {fcContext?.user ? `Connected as @${fcContext.user.username || fcContext.user.fid}` : "Official Merchandise & Web3 Ecosystem"}
+              {fcContext?.user ? `Connected as @${fcContext.user.username || fcContext.user.fid}` : "Official Merchandise & Web3 Ecosystem — Get the Farcaster app or connect a wallet"}
             </p>
           </div>
-          
+
           <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-            <button 
+            {!fcContext?.user && (
+              <button
+                onClick={openFarcasterApp}
+                style={{ background: "rgba(138, 99, 210, 0.18)", color: "#e9d5ff", border: "1px solid #a855f7", padding: "8px 14px", borderRadius: "8px", fontSize: "12px", fontWeight: "bold", cursor: "pointer" }}
+              >
+                🟣 Get Farcaster App
+              </button>
+            )}
+
+            <button
               onClick={handleEnableNotifications}
               disabled={notifRegistering}
               style={{ background: "linear-gradient(135deg, #7c3aed, #9333ea)", color: "#fff", border: "1px solid #c084fc", padding: "8px 14px", borderRadius: "8px", fontSize: "12px", fontWeight: "bold", cursor: "pointer", boxShadow: "0 0 10px rgba(147, 51, 234, 0.3)" }}
@@ -162,7 +190,7 @@ export default function App() {
               🔔 Enable Notifications
             </button>
 
-            <button 
+            <button
               onClick={() => setIsPuzzleOpen(true)}
               style={{ background: "linear-gradient(135deg, #059669, #10b981)", color: "#fff", border: "1px solid #34d399", padding: "8px 14px", borderRadius: "8px", fontSize: "12px", fontWeight: "bold", cursor: "pointer", boxShadow: "0 0 10px rgba(16, 185, 129, 0.3)" }}
             >
@@ -198,13 +226,13 @@ export default function App() {
           {activeTab === "dashboard" && (
             <Suspense fallback={<p style={{ color: "#94a3b8" }}>Loading Hub Modules...</p>}>
               <main style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "20px" }}>
-                <SovereignTapCard 
-                  fcContext={fcContext} 
-                  address={address} 
-                  goldBalance={goldBalance} 
-                  setGoldBalance={setGoldBalance} 
-                  tapCount={tapCount} 
-                  setTapCount={setTapCount} 
+                <SovereignTapCard
+                  fcContext={fcContext}
+                  address={address}
+                  goldBalance={goldBalance}
+                  setGoldBalance={setGoldBalance}
+                  tapCount={tapCount}
+                  setTapCount={setTapCount}
                 />
                 <SovereignSocialCard fcContext={fcContext} goldBalance={goldBalance} tapCount={tapCount} surface={surface} />
                 <SovereignSettings />
@@ -227,8 +255,8 @@ export default function App() {
             <PuzzleModal
               isOpen={isPuzzleOpen}
               onClose={() => setIsPuzzleOpen(false)}
-              userFid={fcContext?.user?.fid || 3342325}
-              userWalletAddress={address}
+              userFid={resolvedFid}
+              userWalletAddress={resolvedWallet}
               onGoldRewarded={(newBalance) => setGoldBalance(newBalance)}
             />
           </Suspense>
