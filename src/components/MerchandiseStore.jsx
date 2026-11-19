@@ -1,6 +1,26 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 
-const API = import.meta.env.VITE_PAYPAL_API_BASE || 'https://web3-social-connect.onrender.com';
+const ENV_API =
+  import.meta.env.VITE_PAYPAL_API_BASE ||
+  import.meta.env.VITE_API_BASE_URL ||
+  'https://web3-social-connect.onrender.com';
+
+const isLocalHost = () =>
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+const API = isLocalHost() ? '' : ENV_API;
+const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID || '';
+
+const ALLOWED_COUNTRIES = [
+  'US', 'CA', 'MX', 'CR', 'PA', 'PR',
+  'GB', 'FR', 'DE', 'IT', 'ES', 'NL', 'BE', 'AT', 'CH', 'SE', 'NO', 'DK', 'FI',
+  'PL', 'CZ', 'IE', 'PT', 'GR', 'RO', 'SK', 'HU', 'LV', 'LT', 'EE', 'LU', 'HR',
+  'BG', 'SI',
+  'AU', 'NZ', 'JP', 'KR', 'IN', 'SG', 'MY', 'ID', 'PH', 'TH', 'VN', 'HK', 'TW',
+  'BR', 'AR', 'CL', 'CO', 'PE', 'EC', 'PY', 'UY',
+  'AE', 'SA', 'IL', 'ZA', 'EG', 'KW', 'QA', 'BH', 'JO', 'NG', 'KE', 'OM'
+];
 
 async function call(path, opts) {
   const r = await fetch(API + path, opts);
@@ -10,33 +30,193 @@ async function call(path, opts) {
 }
 
 const optionLabel = (p, v) => {
-  const rest = v.name.startsWith(p.name) ? v.name.slice(p.name.length).replace(/^\s*\/\s*/, '') : v.name;
+  const rest = v.name.startsWith(p.name)
+    ? v.name.slice(p.name.length).replace(/^\s*\/\s*/, '')
+    : v.name;
   return rest || 'Standard';
+};
+
+const validateShipping = (details) => {
+  if (!details) return 'Shipping details are missing.';
+  const name = String(details.name || '').trim();
+  const address1 = String(details.address1 || '').trim();
+  const city = String(details.city || '').trim();
+  const country = String(details.country || '').trim().toUpperCase();
+  const zip = String(details.zip || '').trim();
+
+  if (!name || !address1 || !city || !country || !zip) {
+    return 'Please complete Name, Street Address, City, Postal/ZIP Code, and Country before checking out.';
+  }
+  if (!/^[A-Z]{2}$/.test(country) || !ALLOWED_COUNTRIES.includes(country)) {
+    return `Shipping to country code "${country}" is not currently supported.`;
+  }
+  return '';
+};
+
+const loadPayPalSdk = (clientId) => {
+  if (!clientId) return Promise.resolve(null);
+  if (window.paypal?.Buttons) return Promise.resolve(window.paypal);
+
+  const existing = document.querySelector('script[data-paypal-sdk="true"]');
+  if (existing) {
+    return new Promise((resolve) => {
+      if (window.paypal?.Buttons) return resolve(window.paypal);
+      existing.addEventListener('load', () => resolve(window.paypal || null), { once: true });
+      existing.addEventListener('error', () => resolve(null), { once: true });
+    });
+  }
+
+  return new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture`;
+    script.async = true;
+    script.dataset.paypalSdk = 'true';
+    script.onload = () => resolve(window.paypal || null);
+    script.onerror = () => resolve(null);
+    document.head.appendChild(script);
+  });
 };
 
 const S = {
   container: { width: '100%', maxWidth: '1200px', margin: '0 auto', padding: '0 12px' },
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '16px', paddingBottom: '40px' },
-  card: { background: '#0b1220', border: '1px solid #1e293b', borderRadius: '12px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' },
-  img: { width: '100%', aspectRatio: '1 / 1', objectFit: 'contain', background: '#ffffff', display: 'block' },
+  grid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+    gap: '16px',
+    paddingBottom: '40px'
+  },
+  card: {
+    background: '#0b1220',
+    border: '1px solid #1e293b',
+    borderRadius: '12px',
+    overflow: 'hidden',
+    display: 'flex',
+    flexDirection: 'column',
+    boxSizing: 'border-box'
+  },
+  img: {
+    width: '100%',
+    aspectRatio: '1 / 1',
+    objectFit: 'contain',
+    background: '#ffffff',
+    display: 'block'
+  },
   body: { padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 },
   name: { margin: 0, fontSize: '14px', fontWeight: 600, color: '#f8fafc', lineHeight: '1.3' },
   price: { color: '#38bdf8', fontSize: '16px', fontWeight: 700 },
-  select: { width: '100%', padding: '8px', borderRadius: '8px', background: '#0f172a', color: '#f8fafc', border: '1px solid #334155', fontSize: '13px' },
-  gpayWrap: { width: '100%', minHeight: '44px', marginTop: 'auto', paddingTop: '8px', display: 'flex', justifyContent: 'center', alignItems: 'center' },
-  err: { padding: '10px 14px', borderRadius: '10px', background: '#3b0d0d', border: '1px solid #dc2626', color: '#fecaca', marginBottom: '16px' },
-  successBox: { padding: '24px', borderRadius: '14px', background: '#052e16', border: '1px solid #166534', color: '#bbf7d0', textAlign: 'center', marginBottom: '24px' }
+  select: {
+    width: '100%',
+    padding: '8px',
+    borderRadius: '8px',
+    background: '#0f172a',
+    color: '#f8fafc',
+    border: '1px solid #334155',
+    fontSize: '13px'
+  },
+  payStack: {
+    marginTop: 'auto',
+    paddingTop: '8px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px'
+  },
+  gpayWrap: {
+    width: '100%',
+    minHeight: '44px',
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  paypalWrap: {
+    width: '100%',
+    minHeight: '38px'
+  },
+  paypalFallbackBtn: {
+    width: '100%',
+    padding: '10px 12px',
+    borderRadius: '8px',
+    border: '1px solid #0070ba',
+    background: '#0070ba',
+    color: '#ffffff',
+    fontWeight: 700,
+    fontSize: '13px',
+    cursor: 'pointer'
+  },
+  shippingBox: {
+    background: '#0f172a',
+    border: '1px solid #334155',
+    borderRadius: '10px',
+    padding: '16px',
+    marginBottom: '20px',
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+    gap: '10px'
+  },
+  shippingTitle: {
+    gridColumn: '1 / -1',
+    margin: 0,
+    fontSize: '13px',
+    fontWeight: 700,
+    color: '#e2e8f0'
+  },
+  input: {
+    width: '100%',
+    padding: '8px 10px',
+    borderRadius: '8px',
+    background: '#06080d',
+    color: '#f8fafc',
+    border: '1px solid #334155',
+    fontSize: '13px',
+    boxSizing: 'border-box'
+  },
+  err: {
+    padding: '10px 14px',
+    borderRadius: '10px',
+    background: '#3b0d0d',
+    border: '1px solid #dc2626',
+    color: '#fecaca',
+    marginBottom: '16px'
+  },
+  successBox: {
+    padding: '24px',
+    borderRadius: '14px',
+    background: '#052e16',
+    border: '1px solid #166534',
+    color: '#bbf7d0',
+    textAlign: 'center',
+    marginBottom: '24px'
+  }
 };
 
-function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
+function ProductCard({ p, index, shippingUsd, shippingDetails, onOrderSuccess, onOrderError }) {
   const [vid, setVid] = useState(String(p.variants[0].id));
   const [processing, setProcessing] = useState(false);
+  const busyRef = useRef(false);
+  const shippingRef = useRef(shippingDetails);
   const gpayContainerRef = useRef(null);
-  const v = p.variants.find((x) => String(x.id) === vid) || p.variants[0];
+  const paypalContainerRef = useRef(null);
 
+  useEffect(() => {
+    shippingRef.current = shippingDetails;
+  }, [shippingDetails]);
+
+  const v = p.variants.find((x) => String(x.id) === vid) || p.variants[0];
   const webpImage = p.image ? p.image.replace(/\.png$/, '.webp') : '';
   const totalAmount = (Number(v.price) + Number(shippingUsd || 0)).toFixed(2);
 
+  const runWithLock = useCallback(async (fn) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setProcessing(true);
+    try {
+      return await fn();
+    } finally {
+      busyRef.current = false;
+      setProcessing(false);
+    }
+  }, []);
+
+  // Google Pay (Production)
   useEffect(() => {
     let active = true;
 
@@ -59,8 +239,8 @@ function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
           tokenizationSpecification: {
             type: 'PAYMENT_GATEWAY',
             parameters: {
-              'gateway': 'paypal',
-              'gatewayMerchantId': 'RCS Distribution and Retail, LLC'
+              gateway: 'paypal',
+              gatewayMerchantId: 'RCS Distribution and Retail, LLC'
             }
           }
         }];
@@ -80,8 +260,14 @@ function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
               buttonBorderType: 'default_border',
               buttonSizeMode: 'fill',
               onClick: () => {
-                if (processing) return;
+                if (busyRef.current) return;
                 onOrderError('');
+
+                const currentShipping = shippingRef.current;
+                const selectedCountry =
+                  currentShipping?.country && ALLOWED_COUNTRIES.includes(currentShipping.country)
+                    ? currentShipping.country
+                    : 'US';
 
                 if (typeof window.gtag === 'function') {
                   window.gtag('event', 'add_to_cart', {
@@ -104,7 +290,7 @@ function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
                     totalPriceStatus: 'FINAL',
                     totalPrice: totalAmount,
                     currencyCode: 'USD',
-                    countryCode: 'US',
+                    countryCode: selectedCountry,
                     checkoutOption: 'COMPLETE_IMMEDIATE_PURCHASE'
                   },
                   merchantInfo: {
@@ -115,51 +301,49 @@ function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
                   shippingAddressRequired: true,
                   shippingAddressParameters: {
                     phoneNumberRequired: true,
-                    allowedCountryCodes: [
-                      'US', 'CA', 'MX', 'CR', 'PA', 'PR',
-                      'GB', 'FR', 'DE', 'IT', 'ES', 'NL', 'BE', 'AT', 'CH', 'SE', 'NO', 'DK', 'FI',
-                      'PL', 'CZ', 'IE', 'PT', 'GR', 'RO', 'SK', 'HU', 'LV', 'LT', 'EE', 'LU', 'HR',
-                      'BG', 'SI',
-                      'AU', 'NZ', 'JP', 'KR', 'IN', 'SG', 'MY', 'ID', 'PH', 'TH', 'VN', 'HK', 'TW',
-                      'BR', 'AR', 'CL', 'CO', 'PE', 'EC', 'PY', 'UY',
-                      'AE', 'SA', 'IL', 'ZA', 'EG', 'KW', 'QA', 'BH', 'JO', 'NG', 'KE', 'OM'
-                    ]
+                    allowedCountryCodes: ALLOWED_COUNTRIES
                   }
                 }).then(async (paymentData) => {
-                  setProcessing(true);
-                  try {
-                    const result = await call('/api/merch/paypal-gpay-checkout', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        variantId: v.id,
-                        productName: p.name,
-                        amount: totalAmount,
-                        paymentData
-                      })
-                    });
-
-                    const orderId = result.orderId || ('RCS-' + Date.now());
-
-                    if (typeof window.gtag === 'function') {
-                      window.gtag('event', 'purchase', {
-                        transaction_id: orderId,
-                        value: totalAmount,
-                        currency: 'USD',
-                        items: [{ item_id: String(v.id), item_name: p.name, price: v.price, quantity: 1 }]
-                      });
-                    }
-
-                    onOrderSuccess({
-                      productName: p.name,
-                      price: totalAmount,
-                      orderId: orderId
-                    });
-                  } catch (apiErr) {
-                    onOrderError(apiErr.message || 'Payment authorization failed.');
-                  } finally {
-                    setProcessing(false);
+                  if (!paymentData?.paymentMethodData?.tokenizationData?.token) {
+                    onOrderError('Missing payment authorization token from Google Pay.');
+                    return;
                   }
+
+                  await runWithLock(async () => {
+                    try {
+                      const result = await call('/api/merch/paypal-gpay-checkout', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          productKey: String(v.id),
+                          variantId: v.id,
+                          productName: p.name,
+                          amount: totalAmount,
+                          shippingDetails: currentShipping,
+                          paymentData
+                        })
+                      });
+
+                      const orderId = result.orderId || ('RCS-' + Date.now());
+
+                      if (typeof window.gtag === 'function') {
+                        window.gtag('event', 'purchase', {
+                          transaction_id: orderId,
+                          value: totalAmount,
+                          currency: 'USD',
+                          items: [{ item_id: String(v.id), item_name: p.name, price: v.price, quantity: 1 }]
+                        });
+                      }
+
+                      onOrderSuccess({
+                        productName: p.name,
+                        price: totalAmount,
+                        orderId
+                      });
+                    } catch (apiErr) {
+                      onOrderError(apiErr.message || 'Payment authorization failed.');
+                    }
+                  });
                 }).catch((err) => {
                   if (err.statusCode !== 'CANCELED') {
                     console.error('GPay Error:', err);
@@ -187,7 +371,138 @@ function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [v.id, v.price, totalAmount, p.name, processing, onOrderSuccess, onOrderError]);
+  }, [v.id, v.price, totalAmount, p.name, onOrderSuccess, onOrderError, runWithLock]);
+
+  // Dedicated Standalone PayPal SDK Button
+  useEffect(() => {
+    let active = true;
+    if (!PAYPAL_CLIENT_ID || !paypalContainerRef.current) return;
+
+    loadPayPalSdk(PAYPAL_CLIENT_ID).then((paypal) => {
+      if (!active || !paypal?.Buttons || !paypalContainerRef.current) return;
+      paypalContainerRef.current.innerHTML = '';
+
+      paypal.Buttons({
+        style: {
+          layout: 'horizontal',
+          color: 'blue',
+          shape: 'rect',
+          label: 'paypal',
+          height: 38
+        },
+        onClick: (_data, actions) => {
+          onOrderError('');
+          if (busyRef.current) return actions.reject();
+          const shippingErr = validateShipping(shippingRef.current);
+          if (shippingErr) {
+            onOrderError(shippingErr);
+            return actions.reject();
+          }
+          return actions.resolve();
+        },
+        createOrder: async () => {
+          const shippingErr = validateShipping(shippingRef.current);
+          if (shippingErr) {
+            onOrderError(shippingErr);
+            throw new Error(shippingErr);
+          }
+
+          const created = await call('/api/create-paypal-order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              productKey: String(v.id),
+              shippingDetails: shippingRef.current
+            })
+          });
+
+          if (!created?.id) {
+            throw new Error('PayPal order ID was not returned by the server.');
+          }
+          return created.id;
+        },
+        onApprove: async (data) => {
+          const shippingErr = validateShipping(shippingRef.current);
+          if (shippingErr) {
+            onOrderError(shippingErr);
+            return;
+          }
+
+          await runWithLock(async () => {
+            try {
+              const captured = await call('/api/capture-paypal-order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  orderID: data.orderID,
+                  shippingDetails: shippingRef.current
+                })
+              });
+
+              const orderId = captured.orderId || captured.id || data.orderID;
+
+              if (typeof window.gtag === 'function') {
+                window.gtag('event', 'purchase', {
+                  transaction_id: orderId,
+                  value: totalAmount,
+                  currency: 'USD',
+                  items: [{ item_id: String(v.id), item_name: p.name, price: v.price, quantity: 1 }]
+                });
+              }
+
+              onOrderSuccess({
+                productName: p.name,
+                price: totalAmount,
+                orderId
+              });
+            } catch (err) {
+              onOrderError(err.message || 'PayPal capture failed.');
+            }
+          });
+        },
+        onCancel: () => {
+          onOrderError('PayPal checkout was canceled before payment authorization.');
+        },
+        onError: (err) => {
+          console.error('PayPal Button Error:', err);
+          onOrderError('PayPal checkout encountered an error.');
+        }
+      }).render(paypalContainerRef.current).catch((err) => {
+        console.error('PayPal Render Error:', err);
+      });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [v.id, v.price, totalAmount, p.name, onOrderSuccess, onOrderError, runWithLock]);
+
+  const handleDirectPayPalFallback = async () => {
+    const shippingErr = validateShipping(shippingRef.current);
+    if (shippingErr) {
+      onOrderError(shippingErr);
+      return;
+    }
+
+    await runWithLock(async () => {
+      try {
+        onOrderError('');
+        const created = await call('/api/create-paypal-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            productKey: String(v.id),
+            shippingDetails: shippingRef.current
+          })
+        });
+        if (created?.url) {
+          window.open(created.url, '_blank', 'noopener,noreferrer');
+        }
+      } catch (err) {
+        onOrderError(err.message || 'Failed to start PayPal checkout.');
+      }
+    });
+  };
 
   return (
     <article style={S.card}>
@@ -196,8 +511,8 @@ function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
         alt={p.name}
         width={400}
         height={400}
-        loading={index === 0 ? "eager" : "lazy"}
-        fetchPriority={index === 0 ? "high" : "auto"}
+        loading={index === 0 ? 'eager' : 'lazy'}
+        fetchPriority={index === 0 ? 'high' : 'auto'}
         style={S.img}
       />
       <div style={S.body}>
@@ -209,16 +524,33 @@ function ProductCard({ p, index, shippingUsd, onOrderSuccess, onOrderError }) {
             name={`variant-${p.id}`}
             style={S.select}
             value={vid}
+            disabled={processing}
             onChange={(e) => setVid(e.target.value)}
             aria-label={`Options for ${p.name}`}
           >
             {p.variants.map((x) => (
-              <option key={x.id} value={String(x.id)}>{optionLabel(p, x)} - ${x.price}</option>
+              <option key={x.id} value={String(x.id)}>
+                {optionLabel(p, x)} - ${x.price}
+              </option>
             ))}
           </select>
         )}
 
-        <div ref={gpayContainerRef} style={S.gpayWrap} />
+        <div style={S.payStack}>
+          <div ref={gpayContainerRef} style={S.gpayWrap} />
+          <div ref={paypalContainerRef} style={S.paypalWrap}>
+            {!PAYPAL_CLIENT_ID && (
+              <button
+                type="button"
+                onClick={handleDirectPayPalFallback}
+                disabled={processing}
+                style={S.paypalFallbackBtn}
+              >
+                Pay with PayPal
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     </article>
   );
@@ -228,6 +560,14 @@ export default function MerchandiseStore() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [completedOrder, setCompletedOrder] = useState(null);
+  const [shippingDetails, setShippingDetails] = useState({
+    name: '',
+    address1: '',
+    city: '',
+    state: '',
+    zip: '',
+    country: 'US'
+  });
 
   useEffect(() => {
     if (!document.querySelector('script[src="https://pay.google.com/gp/p/js/pay.js"]')) {
@@ -237,7 +577,10 @@ export default function MerchandiseStore() {
       document.head.appendChild(script);
     }
 
-    // Load static snapshot instantly for zero-latency initial paint
+    if (PAYPAL_CLIENT_ID) {
+      loadPayPalSdk(PAYPAL_CLIENT_ID);
+    }
+
     fetch('/merch-snapshot.json')
       .then((res) => res.json())
       .then((snapshot) => setData(snapshot))
@@ -249,24 +592,100 @@ export default function MerchandiseStore() {
       });
   }, []);
 
+  const updateShippingField = (field, value) => {
+    setShippingDetails((prev) => ({ ...prev, [field]: value }));
+  };
+
   return (
     <div style={S.container}>
       <section>
         <h2 style={{ margin: '0 0 6px', color: '#f8fafc', fontSize: '22px' }}>Sovereign Merchandise</h2>
         <p style={{ margin: '0 0 18px', color: '#94a3b8', fontSize: '14px' }}>
-          Secure checkout with Google Pay. Printed and shipped by Printful.
-          {data && Number(data.shippingUsd) > 0 ? ` Flat-rate shipping of $${data.shippingUsd} is added at checkout.` : ''}
+          Secure checkout with Google Pay or PayPal across supported international regions. Printed and shipped by Printful.
+          {data && Number(data.shippingUsd) > 0
+            ? ` Flat-rate shipping of $${data.shippingUsd} is added at checkout.`
+            : ''}
         </p>
+
+        <div style={S.shippingBox} aria-label="Shipping Details">
+          <p style={S.shippingTitle}>Shipping & Region Details (Required for Fulfillment)</p>
+          <input
+            type="text"
+            placeholder="Full Name"
+            value={shippingDetails.name}
+            onChange={(e) => updateShippingField('name', e.target.value)}
+            style={S.input}
+            autoComplete="name"
+          />
+          <input
+            type="text"
+            placeholder="Street Address"
+            value={shippingDetails.address1}
+            onChange={(e) => updateShippingField('address1', e.target.value)}
+            style={S.input}
+            autoComplete="address-line1"
+          />
+          <input
+            type="text"
+            placeholder="City"
+            value={shippingDetails.city}
+            onChange={(e) => updateShippingField('city', e.target.value)}
+            style={S.input}
+            autoComplete="address-level2"
+          />
+          <input
+            type="text"
+            placeholder="State / Province / Region"
+            value={shippingDetails.state}
+            onChange={(e) => updateShippingField('state', e.target.value)}
+            style={S.input}
+            autoComplete="address-level1"
+          />
+          <input
+            type="text"
+            placeholder="Postal / ZIP Code"
+            value={shippingDetails.zip}
+            onChange={(e) => updateShippingField('zip', e.target.value)}
+            style={S.input}
+            autoComplete="postal-code"
+          />
+          <select
+            aria-label="Shipping Country"
+            value={shippingDetails.country}
+            onChange={(e) => updateShippingField('country', e.target.value)}
+            style={S.input}
+          >
+            {ALLOWED_COUNTRIES.map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
+          </select>
+        </div>
 
         {completedOrder && (
           <div style={S.successBox}>
-            <h3 style={{ margin: '0 0 8px', fontSize: 20 }}>🎉 Order Confirmed!</h3>
-            <p style={{ margin: '0 0 4px' }}>Thank you for your purchase from RCS Distribution and Retail, LLC.</p>
-            <p style={{ margin: '0 0 12px', fontSize: 13, color: '#86efac' }}>Order Number: <strong>{completedOrder.orderId}</strong></p>
-            <p style={{ margin: '0 0 16px' }}>Item: {completedOrder.productName} (${completedOrder.price} USD)</p>
+            <h3 style={{ margin: '0 0 8px', fontSize: 20 }}>Order Confirmed!</h3>
+            <p style={{ margin: '0 0 4px' }}>
+              Thank you for your purchase from RCS Distribution and Retail, LLC.
+            </p>
+            <p style={{ margin: '0 0 12px', fontSize: 13, color: '#86efac' }}>
+              Order Number: <strong>{completedOrder.orderId}</strong>
+            </p>
+            <p style={{ margin: '0 0 16px' }}>
+              Item: {completedOrder.productName} (${completedOrder.price} USD)
+            </p>
             <button
               onClick={() => setCompletedOrder(null)}
-              style={{ padding: '8px 16px', background: '#166534', color: '#fff', border: 0, borderRadius: 8, cursor: 'pointer', fontWeight: 600 }}
+              style={{
+                padding: '8px 16px',
+                background: '#166534',
+                color: '#fff',
+                border: 0,
+                borderRadius: 8,
+                cursor: 'pointer',
+                fontWeight: 600
+              }}
             >
               Back to Store
             </button>
@@ -283,6 +702,7 @@ export default function MerchandiseStore() {
                 p={p}
                 index={index}
                 shippingUsd={data.shippingUsd}
+                shippingDetails={shippingDetails}
                 onOrderSuccess={setCompletedOrder}
                 onOrderError={setError}
               />
