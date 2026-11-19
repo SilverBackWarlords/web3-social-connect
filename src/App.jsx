@@ -11,7 +11,8 @@ const GamingPage = lazy(() => import("./pages/Gaming.jsx"));
 const PuzzleModal = lazy(() => import("./components/PuzzleModal"));
 
 const getSdk = () => import("@farcaster/miniapp-sdk").then((m) => m.default).catch(() => null);
-const maybeMiniApp = () => typeof window !== 'undefined' && (window.parent !== window || !!window.ReactNativeWebView);
+const maybeMiniApp = () =>
+  typeof window !== "undefined" && (window.parent !== window || !!window.ReactNativeWebView);
 
 const FARCASTER_APP_URL = "https://warpcast.com/";
 const MINI_APP_URL = "https://web3-social-connect.web.app/";
@@ -22,15 +23,17 @@ export default function App() {
   const [fcContext, setFcContext] = useState(null);
   const [surface, setSurface] = useState("browser");
 
-  const [goldBalance, setGoldBalance] = useState(0.00);
+  const [goldBalance, setGoldBalance] = useState(0.0);
   const [tapCount, setTapCount] = useState(0);
   const [serverStatus, setServerStatus] = useState("Connecting...");
   const [isPuzzleOpen, setIsPuzzleOpen] = useState(false);
   const [notifRegistering, setNotifRegistering] = useState(false);
+  const [showIdentityRules, setShowIdentityRules] = useState(false);
 
   // Prefer Farcaster fid, else connected wallet (passing null for userFid so server.mjs uses walletAddress)
   const resolvedFid = fcContext?.user?.fid || null;
   const resolvedWallet = address || null;
+  const hasIdentity = Boolean(resolvedFid || resolvedWallet);
 
   useEffect(() => {
     async function initApp() {
@@ -38,7 +41,7 @@ export default function App() {
       if (maybeMiniApp()) {
         try {
           const sdk = await getSdk();
-          if (sdk && await sdk.isInMiniApp()) {
+          if (sdk && (await sdk.isInMiniApp())) {
             const ctx = await sdk.context;
             if (ctx && ctx.user) {
               setFcContext(ctx);
@@ -68,11 +71,17 @@ export default function App() {
       }
 
       Web3Backend.checkHealth()
-        .then(data => setServerStatus(data.status === "ok" ? "Online (Base L2 Active)" : "Degraded"))
+        .then((data) => setServerStatus(data.status === "ok" ? "Online (Base L2 Active)" : "Degraded"))
         .catch(() => setServerStatus("Offline"));
     }
     initApp();
   }, [address]);
+
+  useEffect(() => {
+    if (hasIdentity) {
+      setShowIdentityRules(false);
+    }
+  }, [hasIdentity]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -95,11 +104,20 @@ export default function App() {
     window.open(FARCASTER_APP_URL, "_blank", "noopener,noreferrer");
   };
 
+  const handleOpenPuzzle = () => {
+    if (!hasIdentity) {
+      setShowIdentityRules(true);
+      return;
+    }
+    setIsPuzzleOpen(true);
+  };
+
   const handleEnableNotifications = async () => {
     setNotifRegistering(true);
     try {
       const sdk = await getSdk();
       if (!sdk || !(await sdk.isInMiniApp()) || !sdk.actions?.addFrame) {
+        setShowIdentityRules(true);
         alert("⚠️ Push notification permissions must be enabled inside the official Warpcast app frame.");
         return;
       }
@@ -107,15 +125,15 @@ export default function App() {
       const addResult = await sdk.actions.addFrame();
 
       if (addResult?.notificationDetails) {
-        const backendBase = 'https://web3-social-connect.onrender.com';
+        const backendBase = "https://web3-social-connect.onrender.com";
 
         const res = await fetch(`${backendBase}/api/notifications/register`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             fid: resolvedFid || 3342325,
-            notificationDetails: addResult.notificationDetails
-          })
+            notificationDetails: addResult.notificationDetails,
+          }),
         });
 
         const data = await res.json();
@@ -141,9 +159,14 @@ export default function App() {
     try {
       const sdk = await getSdk();
       if (surface === "warpcast" && sdk?.actions?.openUrl) {
-        await sdk.actions.openUrl(`https://warpcast.com/~/compose?text=${encodeURIComponent(castText)}&embeds[]=${encodeURIComponent(MINI_APP_URL)}`);
+        await sdk.actions.openUrl(
+          `https://warpcast.com/~/compose?text=${encodeURIComponent(castText)}&embeds[]=${encodeURIComponent(MINI_APP_URL)}`
+        );
       } else {
-        window.open(`https://warpcast.com/~/compose?text=${encodeURIComponent(castText)}&embeds[]=${encodeURIComponent(MINI_APP_URL)}`, "_blank");
+        window.open(
+          `https://warpcast.com/~/compose?text=${encodeURIComponent(castText)}&embeds[]=${encodeURIComponent(MINI_APP_URL)}`,
+          "_blank"
+        );
       }
     } catch (err) {
       console.error("Cast share error:", err);
@@ -151,70 +174,279 @@ export default function App() {
   };
 
   return (
-    <div style={{ background: "#06080d", minHeight: "100vh", color: "#f8fafc", fontFamily: "Inter, system-ui, sans-serif", display: "flex", flexDirection: "column" }}>
-      <div style={{ maxWidth: "1280px", width: "100%", margin: "0 auto", padding: "16px", display: "flex", flexDirection: "column", flex: 1, boxSizing: "border-box" }}>
-
+    <div
+      style={{
+        background: "#06080d",
+        minHeight: "100vh",
+        color: "#f8fafc",
+        fontFamily: "Inter, system-ui, sans-serif",
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
+      <div
+        style={{
+          maxWidth: "1280px",
+          width: "100%",
+          margin: "0 auto",
+          padding: "16px",
+          display: "flex",
+          flexDirection: "column",
+          flex: 1,
+          boxSizing: "border-box",
+        }}
+      >
         {/* 🚀 Clean Moving Ticker (High Contrast) */}
-        <div style={{ background: "#0f172a", border: "1px solid rgba(56, 189, 248, 0.3)", padding: "8px 12px", fontSize: "12px", color: "#7dd3fc", overflow: "hidden", whiteSpace: "nowrap", marginBottom: "20px", borderRadius: "8px", minHeight: "34px", boxSizing: "border-box" }}>
+        <div
+          style={{
+            background: "#0f172a",
+            border: "1px solid rgba(56, 189, 248, 0.3)",
+            padding: "8px 12px",
+            fontSize: "12px",
+            color: "#7dd3fc",
+            overflow: "hidden",
+            whiteSpace: "nowrap",
+            marginBottom: "20px",
+            borderRadius: "8px",
+            minHeight: "34px",
+            boxSizing: "border-box",
+          }}
+        >
           <div style={{ display: "inline-block", animation: "marquee 25s linear infinite", paddingLeft: "100%" }}>
             ⚡ BASE L2 MAINNET: ACTIVE &bull; OFFICIAL MERCHANDISE STORE &bull; RUNTIME: {surface.toUpperCase()} &bull; DAEMON: {serverStatus} &bull; RCS DISTRIBUTION AND RETAIL, LLC — DETROIT, MI
           </div>
         </div>
 
         {/* 🛡️ Header Navigation */}
-        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px", borderBottom: "1px solid rgba(30, 41, 59, 0.8)", paddingBottom: "20px", marginBottom: "24px" }}>
+        <header
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "16px",
+            borderBottom: "1px solid rgba(30, 41, 59, 0.8)",
+            paddingBottom: "20px",
+            marginBottom: "24px",
+            position: "relative",
+            zIndex: 10,
+          }}
+        >
           <div>
-            <h1 style={{ color: "#38bdf8", margin: "0 0 4px 0", fontSize: "clamp(1.3rem, 3vw, 1.8rem)", fontWeight: "800", letterSpacing: "-0.02em" }}>
+            <h1
+              style={{
+                color: "#38bdf8",
+                margin: "0 0 4px 0",
+                fontSize: "clamp(1.3rem, 3vw, 1.8rem)",
+                fontWeight: "800",
+                letterSpacing: "-0.02em",
+              }}
+            >
               ⚡ Sovereign Hub &bull; Base L2 Terminal
             </h1>
             <p style={{ margin: 0, fontSize: "13px", color: "#94a3b8" }}>
-              {fcContext?.user ? `Connected as @${fcContext.user.username || fcContext.user.fid}` : "Official Merchandise & Web3 Ecosystem — Get the Farcaster app or connect a wallet"}
+              {fcContext?.user
+                ? `Connected as @${fcContext.user.username || fcContext.user.fid}`
+                : "Official Merchandise & Web3 Ecosystem — Get the Farcaster app or connect a wallet"}
             </p>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "12px",
+              flexWrap: "wrap",
+              position: "relative",
+              zIndex: 20,
+            }}
+          >
             {!fcContext?.user && (
               <button
+                type="button"
                 onClick={openFarcasterApp}
-                style={{ background: "rgba(138, 99, 210, 0.18)", color: "#e9d5ff", border: "1px solid #a855f7", padding: "8px 14px", borderRadius: "8px", fontSize: "12px", fontWeight: "bold", cursor: "pointer" }}
+                style={{
+                  background: "rgba(138, 99, 210, 0.18)",
+                  color: "#e9d5ff",
+                  border: "1px solid #a855f7",
+                  padding: "8px 14px",
+                  borderRadius: "8px",
+                  fontSize: "12px",
+                  fontWeight: "bold",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
               >
                 🟣 Get Farcaster App
               </button>
             )}
 
             <button
+              type="button"
               onClick={handleEnableNotifications}
               disabled={notifRegistering}
-              style={{ background: "linear-gradient(135deg, #7c3aed, #9333ea)", color: "#fff", border: "1px solid #c084fc", padding: "8px 14px", borderRadius: "8px", fontSize: "12px", fontWeight: "bold", cursor: "pointer", boxShadow: "0 0 10px rgba(147, 51, 234, 0.3)" }}
+              style={{
+                background: "linear-gradient(135deg, #7c3aed, #9333ea)",
+                color: "#fff",
+                border: "1px solid #c084fc",
+                padding: "8px 14px",
+                borderRadius: "8px",
+                fontSize: "12px",
+                fontWeight: "bold",
+                cursor: "pointer",
+                boxShadow: "0 0 10px rgba(147, 51, 234, 0.3)",
+                flexShrink: 0,
+              }}
             >
               🔔 Enable Notifications
             </button>
 
             <button
-              onClick={() => setIsPuzzleOpen(true)}
-              style={{ background: "linear-gradient(135deg, #059669, #10b981)", color: "#fff", border: "1px solid #34d399", padding: "8px 14px", borderRadius: "8px", fontSize: "12px", fontWeight: "bold", cursor: "pointer", boxShadow: "0 0 10px rgba(16, 185, 129, 0.3)" }}
+              type="button"
+              onClick={handleOpenPuzzle}
+              style={{
+                background: "linear-gradient(135deg, #059669, #10b981)",
+                color: "#fff",
+                border: "1px solid #34d399",
+                padding: "8px 14px",
+                borderRadius: "8px",
+                fontSize: "12px",
+                fontWeight: "bold",
+                cursor: "pointer",
+                boxShadow: "0 0 10px rgba(16, 185, 129, 0.3)",
+                flexShrink: 0,
+              }}
             >
               🧩 Midday Cipher
             </button>
 
             {fcContext?.user && (
-              <button onClick={handleShareCast} style={{ background: "linear-gradient(135deg, #8a63d2, #6b21a8)", color: "#fff", border: "1px solid #a855f7", padding: "8px 14px", borderRadius: "8px", fontSize: "12px", fontWeight: "bold", cursor: "pointer", boxShadow: "0 0 10px rgba(138, 99, 210, 0.3)" }}>
+              <button
+                type="button"
+                onClick={handleShareCast}
+                style={{
+                  background: "linear-gradient(135deg, #8a63d2, #6b21a8)",
+                  color: "#fff",
+                  border: "1px solid #a855f7",
+                  padding: "8px 14px",
+                  borderRadius: "8px",
+                  fontSize: "12px",
+                  fontWeight: "bold",
+                  cursor: "pointer",
+                  boxShadow: "0 0 10px rgba(138, 99, 210, 0.3)",
+                  flexShrink: 0,
+                }}
+              >
                 🔮 Share Status
               </button>
             )}
-            <ConnectButton showBalance={false} chainStatus="icon" accountStatus="address" />
+
+            <div style={{ flexShrink: 0, position: "relative", zIndex: 30 }}>
+              <ConnectButton showBalance={false} chainStatus="icon" accountStatus="address" />
+            </div>
           </div>
         </header>
 
+        {/* 📜 Quest & Identity Rules Notice for Unconnected Visitors */}
+        {(showIdentityRules || !hasIdentity) && (
+          <div
+            style={{
+              background: "rgba(15, 23, 42, 0.9)",
+              border: "1px solid rgba(168, 85, 247, 0.55)",
+              borderRadius: "12px",
+              padding: "16px 20px",
+              marginBottom: "24px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "14px",
+            }}
+          >
+            <div style={{ maxWidth: "780px" }}>
+              <strong style={{ color: "#e9d5ff", fontSize: "14px", display: "block", marginBottom: "6px" }}>
+                📜 Midday Cipher Rules: Farcaster Account or Connected Wallet Required
+              </strong>
+              <p style={{ margin: 0, fontSize: "13px", color: "#cbd5e1", lineHeight: 1.5 }}>
+                To prevent duplicate claims and track your <strong>+50.00 Sovereign Gold</strong> rewards fairly, each daily cipher can be claimed once per Farcaster account or connected wallet. Open the app in <strong>Farcaster / Warpcast</strong> or <strong>connect your wallet</strong> first.
+              </p>
+            </div>
+            <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap", position: "relative", zIndex: 25 }}>
+              <button
+                type="button"
+                onClick={openFarcasterApp}
+                style={{
+                  background: "linear-gradient(135deg, #7c3aed, #9333ea)",
+                  color: "#fff",
+                  border: "1px solid #c084fc",
+                  padding: "9px 14px",
+                  borderRadius: "8px",
+                  fontSize: "12px",
+                  fontWeight: "bold",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                🟣 Get / Open Farcaster
+              </button>
+              <div style={{ flexShrink: 0 }}>
+                <ConnectButton showBalance={false} chainStatus="none" accountStatus="address" />
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* 🎛️ Clean Section Navigation Tabs */}
         <div style={{ display: "flex", gap: "12px", marginBottom: "24px" }}>
-          <button onClick={() => setActiveTab("merchandise")} style={{ flex: 1, padding: "14px", background: activeTab === "merchandise" ? "linear-gradient(135deg, #0284c7, #0369a1)" : "rgba(15, 23, 42, 0.6)", color: "#fff", border: activeTab === "merchandise" ? "1px solid #38bdf8" : "1px solid rgba(30, 41, 59, 0.8)", borderRadius: "10px", cursor: "pointer", fontWeight: "bold", transition: "all 0.2s" }}>
+          <button
+            type="button"
+            onClick={() => setActiveTab("merchandise")}
+            style={{
+              flex: 1,
+              padding: "14px",
+              background: activeTab === "merchandise" ? "linear-gradient(135deg, #0284c7, #0369a1)" : "rgba(15, 23, 42, 0.6)",
+              color: "#fff",
+              border: activeTab === "merchandise" ? "1px solid #38bdf8" : "1px solid rgba(30, 41, 59, 0.8)",
+              borderRadius: "10px",
+              cursor: "pointer",
+              fontWeight: "bold",
+              transition: "all 0.2s",
+            }}
+          >
             🛍️ Store & Merchandise
           </button>
-          <button onClick={() => setActiveTab("dashboard")} style={{ flex: 1, padding: "14px", background: activeTab === "dashboard" ? "linear-gradient(135deg, #0284c7, #0369a1)" : "rgba(15, 23, 42, 0.6)", color: "#fff", border: activeTab === "dashboard" ? "1px solid #38bdf8" : "1px solid rgba(30, 41, 59, 0.8)", borderRadius: "10px", cursor: "pointer", fontWeight: "bold", transition: "all 0.2s" }}>
+          <button
+            type="button"
+            onClick={() => setActiveTab("dashboard")}
+            style={{
+              flex: 1,
+              padding: "14px",
+              background: activeTab === "dashboard" ? "linear-gradient(135deg, #0284c7, #0369a1)" : "rgba(15, 23, 42, 0.6)",
+              color: "#fff",
+              border: activeTab === "dashboard" ? "1px solid #38bdf8" : "1px solid rgba(30, 41, 59, 0.8)",
+              borderRadius: "10px",
+              cursor: "pointer",
+              fontWeight: "bold",
+              transition: "all 0.2s",
+            }}
+          >
             🏛️ Hub Modules
           </button>
-          <button onClick={() => setActiveTab("gaming")} style={{ flex: 1, padding: "14px", background: activeTab === "gaming" ? "linear-gradient(135deg, #0284c7, #0369a1)" : "rgba(15, 23, 42, 0.6)", color: "#fff", border: activeTab === "gaming" ? "1px solid #38bdf8" : "1px solid rgba(30, 41, 59, 0.8)", borderRadius: "10px", cursor: "pointer", fontWeight: "bold", transition: "all 0.2s" }}>
+          <button
+            type="button"
+            onClick={() => setActiveTab("gaming")}
+            style={{
+              flex: 1,
+              padding: "14px",
+              background: activeTab === "gaming" ? "linear-gradient(135deg, #0284c7, #0369a1)" : "rgba(15, 23, 42, 0.6)",
+              color: "#fff",
+              border: activeTab === "gaming" ? "1px solid #38bdf8" : "1px solid rgba(30, 41, 59, 0.8)",
+              borderRadius: "10px",
+              cursor: "pointer",
+              fontWeight: "bold",
+              transition: "all 0.2s",
+            }}
+          >
             🎮 Fleet Simulator
           </button>
         </div>
@@ -241,7 +473,14 @@ export default function App() {
           )}
 
           {activeTab === "gaming" && (
-            <div style={{ background: "rgba(15, 23, 42, 0.9)", padding: "20px", borderRadius: "14px", border: "1px solid rgba(56, 189, 248, 0.3)" }}>
+            <div
+              style={{
+                background: "rgba(15, 23, 42, 0.9)",
+                padding: "20px",
+                borderRadius: "14px",
+                border: "1px solid rgba(56, 189, 248, 0.3)",
+              }}
+            >
               <Suspense fallback={<p style={{ color: "#94a3b8" }}>Loading Simulator...</p>}>
                 <GamingPage goldBalance={goldBalance} tapCount={tapCount} />
               </Suspense>
@@ -263,7 +502,18 @@ export default function App() {
         )}
 
         {/* 🏛️ Enterprise Footer (Fixed minHeight + WCAG AA Contrast) */}
-        <footer style={{ textAlign: "center", padding: "40px 0 20px 0", marginTop: "60px", minHeight: "110px", boxSizing: "border-box", borderTop: "1px solid rgba(30, 41, 59, 0.8)", fontSize: "13px", color: "#94a3b8" }}>
+        <footer
+          style={{
+            textAlign: "center",
+            padding: "40px 0 20px 0",
+            marginTop: "60px",
+            minHeight: "110px",
+            boxSizing: "border-box",
+            borderTop: "1px solid rgba(30, 41, 59, 0.8)",
+            fontSize: "13px",
+            color: "#94a3b8",
+          }}
+        >
           <div style={{ display: "flex", justifyContent: "center", gap: "24px", marginBottom: "14px", flexWrap: "wrap" }}>
             <a href="/terms.html" target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8", textDecoration: "none" }}>
               Terms of Service
