@@ -298,9 +298,15 @@ if (typeof createNotificationsRouter === 'function') {
 }
 
 // ---------------------------------------------------------------------------
-// Server-Side Canonical Price Catalog (Prevents Client Price Tampering)
+// Server-Side Canonical Price & Regional Shipping Catalog
 // ---------------------------------------------------------------------------
-const SHIPPING_USD = 5.00;
+function getShippingUsd(countryCode) {
+  const code = String(countryCode || 'US').trim().toUpperCase();
+  if (code === 'US' || code === 'USA') return 5.00;
+  if (code === 'CA' || code === 'CAN') return 8.50;
+  return 12.99; // All other international destinations
+}
+
 const CATALOG_PRICES = {
   '5619140698': { name: 'Stainless steel tumbler', price: 28.34 },
   '5619140696': { name: 'Black Glossy Mug / 15 oz', price: 11.87 },
@@ -335,19 +341,21 @@ const CATALOG_PRICES = {
   '5619140616': { name: 'Scented soy candle', price: 15.50 }
 };
 
-// 1. Create PayPal Order Endpoint (Server-Enforced Pricing)
+// 1. Create PayPal Order Endpoint (Server-Enforced Regional Pricing)
 app.post('/api/create-paypal-order', safeCheckoutLimiter, async (req, res) => {
   try {
     const sku = String(req.body?.productKey || '').trim();
+    const countryCode = String(req.body?.countryCode || req.body?.shippingDetails?.country || 'US').trim().toUpperCase();
     const catalogItem = CATALOG_PRICES[sku];
 
     if (!catalogItem) {
       return res.status(400).json({ error: 'Invalid or unrecognized product SKU.' });
     }
 
+    const shippingUsd = getShippingUsd(countryCode);
     const itemPrice = catalogItem.price.toFixed(2);
-    const shippingPrice = SHIPPING_USD.toFixed(2);
-    const totalPrice = (catalogItem.price + SHIPPING_USD).toFixed(2);
+    const shippingPrice = shippingUsd.toFixed(2);
+    const totalPrice = (catalogItem.price + shippingUsd).toFixed(2);
 
     const accessToken = await getPayPalAccessToken();
 
@@ -361,6 +369,7 @@ app.post('/api/create-paypal-order', safeCheckoutLimiter, async (req, res) => {
         intent: 'CAPTURE',
         purchase_units: [{
           reference_id: sku,
+          custom_id: countryCode,
           description: catalogItem.name,
           amount: {
             currency_code: 'USD',
@@ -396,14 +405,14 @@ app.post('/api/create-paypal-order', safeCheckoutLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Failed to retrieve PayPal approval URL.' });
     }
 
-    return res.json({ id: order.id, url: approveLink });
+    return res.json({ id: order.id, url: approveLink, shippingUsd, totalPrice });
   } catch (err) {
     console.error('[paypal] Order Creation Exception:', err);
     return res.status(500).json({ error: 'Internal checkout error.' });
   }
 });
 
-// 2. Capture PayPal Payment & Trigger Printful Fulfillment (Verified SKU)
+// 2. Capture PayPal Payment & Trigger Printful Fulfillment (Verified SKU & Regional Shipping)
 app.post('/api/capture-paypal-order', safeCheckoutLimiter, async (req, res) => {
   try {
     const orderID = String(req.body?.orderID || '').trim();
@@ -451,11 +460,18 @@ app.post('/api/capture-paypal-order', safeCheckoutLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Order SKU verification failed.' });
     }
 
-    const expectedTotal = (catalogItem.price + SHIPPING_USD).toFixed(2);
+    const expectedShipping = getShippingUsd(shippingDetails.country);
+    const expectedTotal = (catalogItem.price + expectedShipping).toFixed(2);
     const capturedAmount = purchaseUnit?.payments?.captures?.[0]?.amount?.value;
+
     if (capturedAmount && capturedAmount !== expectedTotal) {
-      console.error('[security] Captured amount mismatch:', { capturedAmount, expectedTotal, verifiedSku });
-      return res.status(400).json({ error: 'Captured payment amount mismatch.' });
+      console.error('[security] Captured amount mismatch:', {
+        capturedAmount,
+        expectedTotal,
+        verifiedSku,
+        country: shippingDetails.country
+      });
+      return res.status(400).json({ error: 'Captured payment amount or shipping region mismatch.' });
     }
 
     const printfulToken = getPrintfulToken();
@@ -481,7 +497,7 @@ app.post('/api/capture-paypal-order', safeCheckoutLimiter, async (req, res) => {
           address1: String(shippingDetails.address1).slice(0, 150),
           city: String(shippingDetails.city).slice(0, 100),
           state_code: String(shippingDetails.state || '').slice(0, 20),
-          country_code: String(shippingDetails.country).slice(0, 5),
+          country_code: String(shippingDetails.country).trim().toUpperCase().slice(0, 5),
           zip: String(shippingDetails.zip).slice(0, 20)
         },
         items: [{
