@@ -4,14 +4,15 @@
     "payload": "I2ZhcmNhc3Rlcg",
     "signature": "0x"
   },
-  "frame": {
+  "miniapp": {
     "version": "1",
     "name": "Gemini DApp Companion",
     "iconUrl": "https://web3-social-connect.web.app/icon.png",
     "homeUrl": "https://web3-social-connect.web.app/",
-    "imageUrl": "https://web3-social-connect.web.app/splash.png",
-    "buttonTitle": "Play & Earn Gold",
     "splashImageUrl": "https://web3-social-connect.web.app/icon.png",
-    "splashBackgroundColor": "#06080d"
+    "splashBackgroundColor": "#06080d",
+    "subtitle": "Midday Cipher, Tap & Store",
+    "description": "Play Midday Cipher Quest, sync your fleet, and shop Sovereign Hub on Base L2.",
+    "primaryCategory": "games"
   }
 }
