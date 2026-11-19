@@ -22,6 +22,28 @@ const ALLOWED_COUNTRIES = [
   'AE', 'SA', 'IL', 'ZA', 'EG', 'KW', 'QA', 'BH', 'JO', 'NG', 'KE', 'OM'
 ];
 
+const COUNTRY_NAMES = {
+  US: 'United States ($5.00)',
+  CA: 'Canada ($8.50)',
+  MX: 'Mexico ($12.99)',
+  GB: 'United Kingdom ($12.99)',
+  FR: 'France ($12.99)',
+  DE: 'Germany ($12.99)',
+  ES: 'Spain ($12.99)',
+  IT: 'Italy ($12.99)',
+  AE: 'United Arab Emirates ($12.99)',
+  SA: 'Saudi Arabia ($12.99)',
+  AU: 'Australia ($12.99)',
+  JP: 'Japan ($12.99)'
+};
+
+function getShippingUsd(countryCode) {
+  const code = String(countryCode || 'US').trim().toUpperCase();
+  if (code === 'US' || code === 'USA') return 5.00;
+  if (code === 'CA' || code === 'CAN') return 8.50;
+  return 12.99;
+}
+
 async function call(path, opts) {
   const r = await fetch(API + path, opts);
   const j = await r.json().catch(() => ({}));
@@ -79,6 +101,16 @@ const loadPayPalSdk = (clientId) => {
 
 const S = {
   container: { width: '100%', maxWidth: '1200px', margin: '0 auto', padding: '0 12px' },
+  shippingBanner: {
+    margin: '0 0 16px',
+    padding: '10px 14px',
+    borderRadius: '10px',
+    background: '#0b192c',
+    border: '1px solid #0284c7',
+    color: '#e0f2fe',
+    fontSize: '13px',
+    lineHeight: '1.45'
+  },
   grid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
@@ -104,6 +136,7 @@ const S = {
   body: { padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 },
   name: { margin: 0, fontSize: '14px', fontWeight: 600, color: '#f8fafc', lineHeight: '1.3' },
   price: { color: '#38bdf8', fontSize: '16px', fontWeight: 700 },
+  shippingMeta: { fontSize: '12px', color: '#94a3b8' },
   select: {
     width: '100%',
     padding: '8px',
@@ -202,7 +235,8 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, onOrderSuccess, o
 
   const v = p.variants.find((x) => String(x.id) === vid) || p.variants[0];
   const webpImage = p.image ? p.image.replace(/\.png$/, '.webp') : '';
-  const totalAmount = (Number(v.price) + Number(shippingUsd || 0)).toFixed(2);
+  const activeShipping = Number(shippingUsd);
+  const totalAmount = (Number(v.price) + activeShipping).toFixed(2);
 
   const runWithLock = useCallback(async (fn) => {
     if (busyRef.current) return;
@@ -319,7 +353,11 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, onOrderSuccess, o
                           variantId: v.id,
                           productName: p.name,
                           amount: totalAmount,
-                          shippingDetails: currentShipping,
+                          countryCode: selectedCountry,
+                          shippingDetails: {
+                            ...currentShipping,
+                            country: selectedCountry
+                          },
                           paymentData
                         })
                       });
@@ -407,11 +445,13 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, onOrderSuccess, o
             throw new Error(shippingErr);
           }
 
+          const countryCode = String(shippingRef.current.country || 'US').trim().toUpperCase();
           const created = await call('/api/create-paypal-order', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               productKey: String(v.id),
+              countryCode,
               shippingDetails: shippingRef.current
             })
           });
@@ -487,11 +527,13 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, onOrderSuccess, o
     await runWithLock(async () => {
       try {
         onOrderError('');
+        const countryCode = String(shippingRef.current.country || 'US').trim().toUpperCase();
         const created = await call('/api/create-paypal-order', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             productKey: String(v.id),
+            countryCode,
             shippingDetails: shippingRef.current
           })
         });
@@ -518,6 +560,9 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, onOrderSuccess, o
       <div style={S.body}>
         <h3 style={S.name}>{p.name}</h3>
         <div style={S.price}>${v.price} USD</div>
+        <div style={S.shippingMeta}>
+          Shipping ({shippingDetails.country}): ${activeShipping.toFixed(2)} • Total: ${totalAmount}
+        </div>
         {p.variants.length > 1 && (
           <select
             id={`variant-select-${p.id}`}
@@ -596,16 +641,18 @@ export default function MerchandiseStore() {
     setShippingDetails((prev) => ({ ...prev, [field]: value }));
   };
 
+  const selectedShippingUsd = getShippingUsd(shippingDetails.country);
+
   return (
     <div style={S.container}>
       <section>
         <h2 style={{ margin: '0 0 6px', color: '#f8fafc', fontSize: '22px' }}>Sovereign Merchandise</h2>
-        <p style={{ margin: '0 0 18px', color: '#94a3b8', fontSize: '14px' }}>
-          Secure checkout with Google Pay or PayPal across supported international regions. Printed and shipped by Printful.
-          {data && Number(data.shippingUsd) > 0
-            ? ` Flat-rate shipping of $${data.shippingUsd} is added at checkout.`
-            : ''}
-        </p>
+        <div style={S.shippingBanner} role="note">
+          <strong>Regional Shipping Rates:</strong> <strong>$5.00</strong> for local US orders •{' '}
+          <strong>$8.50</strong> for Canada • <strong>$12.99</strong> for other international destinations.
+          {' '}Current selected shipping ({shippingDetails.country}):{' '}
+          <strong>${selectedShippingUsd.toFixed(2)} USD</strong>.
+        </div>
 
         <div style={S.shippingBox} aria-label="Shipping Details">
           <p style={S.shippingTitle}>Shipping & Region Details (Required for Fulfillment)</p>
@@ -657,7 +704,7 @@ export default function MerchandiseStore() {
           >
             {ALLOWED_COUNTRIES.map((code) => (
               <option key={code} value={code}>
-                {code}
+                {COUNTRY_NAMES[code] || `${code} ($12.99)`}
               </option>
             ))}
           </select>
@@ -701,7 +748,7 @@ export default function MerchandiseStore() {
                 key={p.id}
                 p={p}
                 index={index}
-                shippingUsd={data.shippingUsd}
+                shippingUsd={selectedShippingUsd}
                 shippingDetails={shippingDetails}
                 onOrderSuccess={setCompletedOrder}
                 onOrderError={setError}

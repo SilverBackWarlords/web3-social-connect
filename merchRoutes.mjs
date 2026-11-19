@@ -4,9 +4,15 @@ const PRODUCTS = JSON.parse(
   fs.readFileSync(new URL('./products.printful.json', import.meta.url), 'utf8')
 );
 const FRONTEND = process.env.FRONTEND_URL || 'https://web3-social-connect.web.app';
-const SHIPPING_CENTS = Math.round(parseFloat(process.env.MERCH_SHIPPING_USD || '5.00') * 100);
 const toCents = (s) => Math.round(parseFloat(s) * 100);
 const usd = (c) => (c / 100).toFixed(2);
+
+function getShippingCents(countryCode) {
+  const code = String(countryCode || 'US').trim().toUpperCase();
+  if (code === 'US' || code === 'USA') return 500;
+  if (code === 'CA' || code === 'CAN') return 850;
+  return 1299;
+}
 
 const variantIndex = new Map();
 for (const p of PRODUCTS) {
@@ -14,9 +20,11 @@ for (const p of PRODUCTS) {
 }
 
 export function registerMerchRoutes(app, { getPayPalAccessToken, paypalBase, getPrintfulToken }) {
-  app.get('/api/merch/products', (_req, res) => {
+  app.get('/api/merch/products', (req, res) => {
+    const countryCode = String(req.query?.country || 'US').trim().toUpperCase();
+    const shippingCents = getShippingCents(countryCode);
     res.json({
-      shippingUsd: usd(SHIPPING_CENTS),
+      shippingUsd: usd(shippingCents),
       products: PRODUCTS.map((p) => ({
         id: p.id,
         name: p.name,
@@ -34,10 +42,14 @@ export function registerMerchRoutes(app, { getPayPalAccessToken, paypalBase, get
       if (!entry || !entry.variant.available) {
         return res.status(400).json({ error: 'Unknown or unavailable item.' });
       }
+      const countryCode = String(
+        req.body?.countryCode || req.body?.shippingDetails?.country || 'US'
+      ).trim().toUpperCase();
+      const shippingCents = getShippingCents(countryCode);
       const qty = Math.min(Math.max(parseInt(req.body?.quantity, 10) || 1, 1), 10);
       const unit = toCents(entry.variant.price);
       const itemTotal = unit * qty;
-      const total = itemTotal + SHIPPING_CENTS;
+      const total = itemTotal + shippingCents;
       const token = await getPayPalAccessToken();
 
       const r = await fetch(`${paypalBase}/v2/checkout/orders`, {
@@ -47,13 +59,13 @@ export function registerMerchRoutes(app, { getPayPalAccessToken, paypalBase, get
           intent: 'CAPTURE',
           purchase_units: [
             {
-              custom_id: `${entry.variant.sync_variant_id}:${qty}`,
+              custom_id: `${entry.variant.sync_variant_id}:${qty}:${countryCode}`,
               amount: {
                 currency_code: 'USD',
                 value: usd(total),
                 breakdown: {
                   item_total: { currency_code: 'USD', value: usd(itemTotal) },
-                  shipping: { currency_code: 'USD', value: usd(SHIPPING_CENTS) },
+                  shipping: { currency_code: 'USD', value: usd(shippingCents) },
                 },
               },
               items: [
@@ -85,7 +97,7 @@ export function registerMerchRoutes(app, { getPayPalAccessToken, paypalBase, get
         console.error('[merch] create-order failed:', r.status, JSON.stringify(order));
         return res.status(502).json({ error: 'Could not start PayPal checkout.' });
       }
-      console.log(`[merch] order ${order.id} created for variant ${entry.variant.sync_variant_id} x${qty}`);
+      console.log(`[merch] order ${order.id} created for variant ${entry.variant.sync_variant_id} x${qty} (${countryCode})`);
       res.json({ id: order.id, url: link });
     } catch (err) {
       console.error('[merch] create-order exception:', err.message);
