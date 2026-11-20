@@ -4,29 +4,8 @@ const { ethers } = require("ethers");
 
 // Base Mainnet EAS Deployment Address
 const EAS_CONTRACT_ADDRESS = "0x4200000000000000000000000000000000000021";
-const NARA_API_KEY = process.env.NARA_API_KEY;
 const RPC_URL = process.env.BASE_RPC_URL || "https://mainnet.base.org";
 
-/**
- * Fetch historical Indigenous / Sovereign records from NARA Catalog API
- */
-async function queryNARAArchive(searchTerm) {
-  const url = `https://catalog.archives.gov/api/v2/records/search?q=${encodeURIComponent(searchTerm)}&limit=5`;
-  
-  const response = await fetch(url, {
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': NARA_API_KEY
-    }
-  });
-
-  if (!response.ok) {
-    throw new Error(`NARA API Error: ${response.statusText}`);
-  }
-
-  const data = await response.json();
-  return data.opaResponse?.results?.result || [];
-}
 
 /**
  * Create an On-Chain EAS Attestation for a Verified Sovereign/Ancestral Record
@@ -60,4 +39,4 @@ async function createSovereignAttestation(privateKey, recipientAddress, recordId
   return newAttestationUID;
 }
 
-module.exports = { queryNARAArchive, createSovereignAttestation };
+module.exports = { createSovereignAttestation };

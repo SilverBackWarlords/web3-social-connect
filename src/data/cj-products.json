@@ -2,7 +2,7 @@
   {
     "id": "cj-gold-01",
     "title": "Certified 1oz Sovereign Gold Bar (RWA Backed)",
-    "description": "High-purity physical gold bullion verified on-chain via NARA provenance.",
+    "description": "High-purity physical gold bullion RWA backed.",
     "price": {
       "amount": "2650.00",
       "currency": "USD"

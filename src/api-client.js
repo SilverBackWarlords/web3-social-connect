@@ -3,7 +3,7 @@ const API_BASE = typeof window !== 'undefined' &&
     ? 'http://localhost:3000'
     : 'https://web3-social-connect.onrender.com';
 
-// Shared helper for the Stripe checkout endpoint.
+// Shared helper for the checkout session endpoint.
 async function postCheckout(payload) {
   const res = await fetch(`${API_BASE}/api/create-checkout-session`, {
     method: 'POST',
@@ -66,7 +66,7 @@ export const Web3Backend = {
     return data;
   },
 
-  // Sentinel Init ($25), Digital Blueprint ($49), Fleet Node ($100): Stripe price IDs.
+  // Sentinel Init ($25), Digital Blueprint ($49), Fleet Node ($100): product checkout tiers.
   async createProductCheckout(productKey, walletAddress) {
     const { res, data } = await postCheckout({ productKey, walletAddress });
     if (!res.ok || !data.url) {

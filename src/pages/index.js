@@ -7,24 +7,7 @@ const MerchandiseStore = require("../components/MerchandiseStore").default || re
 
 function HomePage() {
   const [activeTab, setActiveTab] = useState("app");
-  const [naraQuery, setNaraQuery] = useState("");
-  const [naraResults, setNaraResults] = useState(null);
   const [loading, setLoading] = useState(false);
-
-  const handleNaraSearch = async () => {
-    if (!naraQuery) return;
-    setLoading(true);
-    try {
-      const fetchFn = window.x402Fetch || fetch;
-      const res = await fetchFn(`/api/nara?q=${encodeURIComponent(naraQuery)}`);
-      const data = await res.json();
-      setNaraResults(data);
-    } catch (err) {
-      console.error("NARA Search Error:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <ClientOnly>
@@ -45,7 +28,7 @@ function HomePage() {
             <button 
               onClick={() => setActiveTab("web3")}
               style={{ flex: 1, padding: "10px", background: activeTab === "web3" ? "#00f0ff" : "#1a1a1a", color: activeTab === "web3" ? "#000" : "#fff", border: "none", cursor: "pointer", fontWeight: "bold", fontSize: "11px" }}>
-              📜 NARA & EAS ATTESTATIONS
+              📜 EAS ATTESTATIONS
             </button>
           </div>
 

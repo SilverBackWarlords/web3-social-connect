@@ -15,7 +15,6 @@ export default function SovereignAncestryCard() {
     setError(null);
 
     try {
-      const response = await fetch(`${API_BASE}/api/nara/search?query=${encodeURIComponent(query)}&q=${encodeURIComponent(query)}`);
       if (!response.ok) {
         throw new Error(`Server returned status ${response.status}`);
       }

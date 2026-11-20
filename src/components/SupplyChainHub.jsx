@@ -16,8 +16,8 @@ export default function SupplyChainHub() {
     try {
       await Web3Backend.createProductCheckout(productKey);
     } catch (err) {
-      console.error("Stripe Checkout Error:", err);
-      alert(`Stripe Checkout Error: ${err.message}`);
+      console.error("Checkout Error:", err);
+      alert(`Checkout Error: ${err.message}`);
     } finally {
       setLoadingProduct(null);
     }
@@ -42,7 +42,7 @@ export default function SupplyChainHub() {
           🌐 Sovereign Catalog &amp; Supply Chain
         </h2>
         <p style={{ fontSize: "0.85rem", color: "#cbd5e1", margin: 0 }}>
-          Core Web3 digital assets and physical RWA dropshipping with automated Stripe fulfillment.
+          Core Web3 digital assets and physical RWA dropshipping with Google Pay, PayPal Business, and Base L2 fulfillment.
         </p>
       </div>
 
