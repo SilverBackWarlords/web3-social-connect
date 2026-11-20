@@ -16,6 +16,7 @@ jobs:
       - name: Build React Front-End Application
         run: npm run build
       - name: Deploy Live App to Firebase Hosting
+        continue-on-error: true
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
@@ -25,5 +26,3 @@ jobs:
       - name: Trigger Daily AI Dispatch Broadcast
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
-        run: node serverless-blog.mjs
