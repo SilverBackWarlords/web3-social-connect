@@ -1,8 +1,8 @@
 {
   "accountAssociation": {
-    "header": "eyJmaWQiOjMzNDIzMjUsImRvbWFpbiI6IndlYjMtc29jaWFsLWNvbm5lY3Qud2ViLmFwcCJ9",
-    "payload": "I2ZhcmNhc3Rlcg",
-    "signature": "0x"
+    "header": "eyJmaWQiOjMzNDIzMjUsInR5cGUiOiJjdXN0b2R5Iiwia2V5IjoiMHhDRUJEZjk2ZjZCNjY3NzNmMmE4NWRCYjZBYzFhYThjMTkyN2I4MmVGIn0",
+    "payload": "eyJkb21haW4iOiJ3ZWIzLXNvY2lhbC1jb25uZWN0LndlYi5hcHAifQ",
+    "signature": "OpTdtNZA4NISKdy3xtjpOGly8mIm5Bspzi45wwh8Gw9hwY8q26+oTDTd/dKI54h2SX3IJb4DXtZheT5WyY/CPhw="
   },
   "miniapp": {
     "version": "1",
@@ -11,7 +11,7 @@
     "homeUrl": "https://web3-social-connect.web.app/",
     "splashImageUrl": "https://web3-social-connect.web.app/icon.png",
     "splashBackgroundColor": "#06080d",
-    "subtitle": "Midday Cipher, Tap & Store",
+    "subtitle": "Midday Cipher, Tap and Store",
     "description": "Play Midday Cipher Quest, sync your fleet, and shop Sovereign Hub on Base L2.",
     "primaryCategory": "games"
   }
