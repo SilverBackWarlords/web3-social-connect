@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 
 const ENV_API =
   import.meta.env.VITE_PAYPAL_API_BASE ||
@@ -75,6 +75,15 @@ const validateShipping = (details) => {
   return '';
 };
 
+const toAbsoluteUrl = (path) => {
+  if (!path) return '';
+  if (/^https?:\/\//i.test(path)) return path;
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return `${window.location.origin}${path.startsWith('/') ? '' : '/'}${path}`;
+  }
+  return `https://web3-social-connect.web.app${path.startsWith('/') ? '' : '/'}${path}`;
+};
+
 const loadPayPalSdk = (clientId) => {
   if (!clientId) return Promise.resolve(null);
   if (window.paypal?.Buttons) return Promise.resolve(window.paypal);
@@ -134,6 +143,17 @@ const S = {
     display: 'block'
   },
   body: { padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 },
+  statusBadge: {
+    alignSelf: 'flex-start',
+    padding: '2px 8px',
+    borderRadius: '999px',
+    background: 'rgba(14, 165, 233, 0.14)',
+    border: '1px solid rgba(56, 189, 248, 0.35)',
+    color: '#7dd3fc',
+    fontSize: '11px',
+    fontWeight: 600,
+    letterSpacing: '0.02em'
+  },
   name: { margin: 0, fontSize: '14px', fontWeight: 600, color: '#f8fafc', lineHeight: '1.3' },
   price: { color: '#38bdf8', fontSize: '16px', fontWeight: 700 },
   shippingMeta: { fontSize: '12px', color: '#94a3b8' },
@@ -221,7 +241,7 @@ const S = {
   }
 };
 
-function ProductCard({ p, index, shippingUsd, shippingDetails, onOrderSuccess, onOrderError }) {
+function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, onOrderSuccess, onOrderError }) {
   const [vid, setVid] = useState(String(p.variants[0].id));
   const [processing, setProcessing] = useState(false);
   const busyRef = useRef(false);
@@ -234,7 +254,20 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, onOrderSuccess, o
   }, [shippingDetails]);
 
   const v = p.variants.find((x) => String(x.id) === vid) || p.variants[0];
-  const webpImage = p.image ? p.image.replace(/\.png$/, '.webp') : '';
+  const primaryImage = p.image || '';
+  const preferredImage = primaryImage ? primaryImage.replace(/\.png$/i, '.webp') : '';
+  const [imgSrc, setImgSrc] = useState(preferredImage || primaryImage);
+
+  useEffect(() => {
+    setImgSrc(preferredImage || primaryImage);
+  }, [preferredImage, primaryImage]);
+
+  const handleImgError = useCallback(() => {
+    if (primaryImage && imgSrc !== primaryImage) {
+      setImgSrc(primaryImage);
+    }
+  }, [imgSrc, primaryImage]);
+
   const activeShipping = Number(shippingUsd);
   const totalAmount = (Number(v.price) + activeShipping).toFixed(2);
 
@@ -400,7 +433,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, onOrderSuccess, o
     };
 
     const timer = setTimeout(() => {
-      if (window.google?.payments?.api) {
+      if (paymentSdkReady && window.google?.payments?.api) {
         renderGPayButton();
       }
     }, 200);
@@ -409,12 +442,12 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, onOrderSuccess, o
       active = false;
       clearTimeout(timer);
     };
-  }, [v.id, v.price, totalAmount, p.name, onOrderSuccess, onOrderError, runWithLock]);
+  }, [paymentSdkReady, v.id, v.price, totalAmount, p.name, onOrderSuccess, onOrderError, runWithLock]);
 
   // Dedicated Standalone PayPal SDK Button
   useEffect(() => {
     let active = true;
-    if (!PAYPAL_CLIENT_ID || !paypalContainerRef.current) return;
+    if (!paymentSdkReady || !PAYPAL_CLIENT_ID || !paypalContainerRef.current) return;
 
     loadPayPalSdk(PAYPAL_CLIENT_ID).then((paypal) => {
       if (!active || !paypal?.Buttons || !paypalContainerRef.current) return;
@@ -515,7 +548,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, onOrderSuccess, o
     return () => {
       active = false;
     };
-  }, [v.id, v.price, totalAmount, p.name, onOrderSuccess, onOrderError, runWithLock]);
+  }, [paymentSdkReady, v.id, v.price, totalAmount, p.name, onOrderSuccess, onOrderError, runWithLock]);
 
   const handleDirectPayPalFallback = async () => {
     const shippingErr = validateShipping(shippingRef.current);
@@ -549,15 +582,17 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, onOrderSuccess, o
   return (
     <article style={S.card}>
       <img
-        src={webpImage}
+        src={imgSrc}
         alt={p.name}
         width={400}
         height={400}
         loading={index === 0 ? 'eager' : 'lazy'}
         fetchPriority={index === 0 ? 'high' : 'auto'}
+        onError={handleImgError}
         style={S.img}
       />
       <div style={S.body}>
+        <span style={S.statusBadge}>Ready to Ship</span>
         <h3 style={S.name}>{p.name}</h3>
         <div style={S.price}>${v.price} USD</div>
         <div style={S.shippingMeta}>
@@ -603,6 +638,20 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, onOrderSuccess, o
 
 export default function MerchandiseStore() {
   const [data, setData] = useState(null);
+  const [paymentSdkReady, setPaymentSdkReady] = useState(false);
+
+  const ensurePaymentSdkLoaded = useCallback(() => {
+    setPaymentSdkReady(true);
+    if (!document.querySelector('script[src="https://pay.google.com/gp/p/js/pay.js"]')) {
+      const script = document.createElement('script');
+      script.src = 'https://pay.google.com/gp/p/js/pay.js';
+      script.async = true;
+      document.head.appendChild(script);
+    }
+    if (PAYPAL_CLIENT_ID) {
+      loadPayPalSdk(PAYPAL_CLIENT_ID);
+    }
+  }, []);
   const [error, setError] = useState('');
   const [completedOrder, setCompletedOrder] = useState(null);
   const [shippingDetails, setShippingDetails] = useState({
@@ -615,17 +664,6 @@ export default function MerchandiseStore() {
   });
 
   useEffect(() => {
-    if (!document.querySelector('script[src="https://pay.google.com/gp/p/js/pay.js"]')) {
-      const script = document.createElement('script');
-      script.src = 'https://pay.google.com/gp/p/js/pay.js';
-      script.async = true;
-      document.head.appendChild(script);
-    }
-
-    if (PAYPAL_CLIENT_ID) {
-      loadPayPalSdk(PAYPAL_CLIENT_ID);
-    }
-
     fetch('/merch-snapshot.json')
       .then((res) => res.json())
       .then((snapshot) => setData(snapshot))
@@ -643,8 +681,61 @@ export default function MerchandiseStore() {
 
   const selectedShippingUsd = getShippingUsd(shippingDetails.country);
 
+  const productSchemaJson = useMemo(() => {
+    if (!Array.isArray(data?.products) || data.products.length === 0) return null;
+
+    const itemListElement = data.products.map((p, idx) => {
+      const firstVariant = Array.isArray(p.variants) && p.variants.length > 0 ? p.variants[0] : null;
+      const imgPath = p.image ? p.image.replace(/\.png$/i, '.webp') : '';
+      return {
+        '@type': 'ListItem',
+        position: idx + 1,
+        item: {
+          '@type': 'Product',
+          name: p.name,
+          sku: String(firstVariant?.id || p.id),
+          image: toAbsoluteUrl(imgPath || p.image),
+          brand: {
+            '@type': 'Brand',
+            name: 'RCS Sovereign'
+          },
+          offers: {
+            '@type': 'Offer',
+            url: 'https://web3-social-connect.web.app/',
+            priceCurrency: 'USD',
+            price: String(firstVariant?.price ?? '0.00'),
+            availability: 'https://schema.org/InStock',
+            seller: {
+              '@type': 'Organization',
+              name: 'RCS Distribution and Retail, LLC'
+            }
+          }
+        }
+      };
+    });
+
+    return JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: 'Sovereign Merchandise',
+      itemListElement
+    });
+  }, [data]);
+
   return (
-    <div style={S.container}>
+    <div
+      style={S.container}
+      onPointerDown={ensurePaymentSdkLoaded}
+      onKeyDown={ensurePaymentSdkLoaded}
+      onFocusCapture={ensurePaymentSdkLoaded}
+    >
+      {productSchemaJson && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: productSchemaJson }}
+        />
+      )}
+
       <section>
         <h2 style={{ margin: '0 0 6px', color: '#f8fafc', fontSize: '22px' }}>Sovereign Merchandise</h2>
         <div style={S.shippingBanner} role="note">
@@ -750,6 +841,7 @@ export default function MerchandiseStore() {
                 index={index}
                 shippingUsd={selectedShippingUsd}
                 shippingDetails={shippingDetails}
+                paymentSdkReady={paymentSdkReady}
                 onOrderSuccess={setCompletedOrder}
                 onOrderError={setError}
               />

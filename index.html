@@ -10,13 +10,31 @@
     <!-- ⚡ Cleaned Preconnect & Early Resource Hints -->
     <link rel="preconnect" href="https://web3-social-connect.onrender.com" />
     <link rel="preconnect" href="https://us.i.posthog.com" crossorigin />
-    <link rel="preconnect" href="https://pay.google.com" />
 
     <!-- Google Tag Manager (GTM-KPM7M3R9) -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){ dataLayer.push(arguments); }
       gtag('js', new Date());
+
+      gtag('consent', 'default', {
+        ad_storage: 'denied',
+        analytics_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
+        region: ['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IE','IS','IT','LV','LI','LT','LU','MT','NL','NO','PL','PT','RO','SK','SI','ES','SE','GB'],
+        wait_for_update: 500
+      });
+
+      window.updateConsentMode = function(granted) {
+        const state = granted ? 'granted' : 'denied';
+        gtag('consent', 'update', {
+          ad_storage: state,
+          analytics_storage: state,
+          ad_user_data: state,
+          ad_personalization: state
+        });
+      };
 
       let tagsLoaded = false;
       function loadGoogleTags() {
@@ -47,18 +65,18 @@
     </script>
 
     <!-- Primary SEO & Search Metadata -->
-    <title>RCS Sovereign Store | Official Merchandise &amp; Apparel</title>
-    <meta name="title" content="RCS Sovereign Store | Official Merchandise &amp; Apparel" />
-    <meta name="description" content="Shop official sovereign merchandise, exclusive apparel, and retail collections from RCS Distribution and Retail, LLC. Secure checkout with instant Base L2 rewards." />
-    <meta name="keywords" content="rcs distribution, sovereign merchandise, official apparel, base l2 store, gemini dapp companion, retail collections" />
+    <title>RCS Sovereign Store | Official Merchandise, Apparel &amp; Daily Essentials</title>
+    <meta name="title" content="RCS Sovereign Store | Official Merchandise, Apparel &amp; Daily Essentials" />
+    <meta name="description" content="Shop ready-to-ship sovereign merchandise, insulated drinkware, apparel, and everyday essentials from RCS Distribution and Retail, LLC on Base L2." />
+    <meta name="keywords" content="rcs distribution, sovereign merchandise, official apparel, insulated drinkware, base l2 store, gemini dapp companion, retail collections" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <link rel="canonical" href="https://web3-social-connect.web.app/" />
 
     <!-- Universal Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="RCS Sovereign Store" />
-    <meta property="og:title" content="✨ RCS Sovereign Store | Official Merchandise &amp; Apparel" />
-    <meta property="og:description" content="Explore exclusive sovereign merchandise and retail collections with secure checkout and fast shipping." />
+    <meta property="og:title" content="RCS Sovereign Store | Official Merchandise &amp; Apparel" />
+    <meta property="og:description" content="Explore ready-to-ship merchandise, drinkware, and apparel from RCS Distribution and Retail, LLC." />
     <meta property="og:url" content="https://web3-social-connect.web.app/" />
     <meta property="og:image" content="https://web3-social-connect.web.app/splash.png" />
     <meta property="og:image:secure_url" content="https://web3-social-connect.web.app/splash.png" />
@@ -69,8 +87,8 @@
     <!-- Twitter / X Card Previews -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@RCSDistribution" />
-    <meta name="twitter:title" content="RCS Sovereign Store 🚀" />
-    <meta name="twitter:description" content="Explore official merchandise collections and apparel by RCS Distribution and Retail, LLC." />
+    <meta name="twitter:title" content="RCS Sovereign Store" />
+    <meta name="twitter:description" content="Explore ready-to-ship merchandise collections and apparel by RCS Distribution and Retail, LLC." />
     <meta name="twitter:image" content="https://web3-social-connect.web.app/splash.png" />
 
     <!-- Coinbase Wallet & Web3 dApp Browser Integration -->
@@ -89,25 +107,20 @@
 
     <!-- Schema.org JSON-LD -->
     <script type="application/ld+json">
-    [
-      {
-        "@context": "https://schema.org/",
-        "@type": "OnlineStore",
-        "name": "RCS Sovereign Store",
-        "url": "https://web3-social-connect.web.app/",
-        "description": "Official Merchandise Store and Apparel operated by RCS Distribution and Retail, LLC.",
-        "brand": {
-          "@type": "Brand",
-          "name": "RCS Sovereign"
-        },
-        "areaServed": "Worldwide",
-        "currenciesAccepted": "USD",
-        "offers": {
-          "@type": "Offer",
-          "priceCurrency": "USD"
-        }
-      }
-    ]
+    {
+      "@context": "https://schema.org",
+      "@type": "OnlineStore",
+      "name": "RCS Sovereign Store",
+      "url": "https://web3-social-connect.web.app/",
+      "description": "Official Merchandise Store and Apparel operated by RCS Distribution and Retail, LLC.",
+      "brand": {
+        "@type": "Brand",
+        "name": "RCS Sovereign"
+      },
+      "areaServed": "Worldwide",
+      "currenciesAccepted": "USD",
+      "priceRange": "$$"
+    }
     </script>
 
     <!-- App & Mobile PWA Icons -->
