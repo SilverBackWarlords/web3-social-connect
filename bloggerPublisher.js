@@ -24,6 +24,8 @@ export async function publishBriefingToBlog(briefingData) {
   const blogId = process.env.BLOGGER_BLOG_ID || "5334208007255152285";
   const clientId = process.env.BLOGGER_CLIENT_ID;
   const clientSecret = process.env.BLOGGER_CLIENT_SECRET;
+  const measurementId = process.env.GA4_MEASUREMENT_ID || process.env.MEASUREMENT_ID;
+  const apiSecret = process.env.GA4_API_SECRET || process.env.API_SECRET;
   const tokenPath = path.resolve(__dirname, 'blogger_token.json');
 
   const timestamp = new Date().toLocaleString();
@@ -115,11 +117,15 @@ export async function publishBriefingToBlog(briefingData) {
     console.log(`\n✅ REAL-TIME SIGNAL BROADCAST DEPLOYED LIVE:\n🔗 ${res.data.url}`);
 
     try {
-      await sendEvent('blogger_post_published', {
-        post_status: 'success',
-        platform: 'blogger',
-        network: 'base_l2'
-      });
+      await sendEvent(
+        'blogger_post_published',
+        {
+          post_status: 'success',
+          platform: 'blogger',
+          network: 'base_l2'
+        },
+        { measurementId, apiSecret }
+      );
     } catch {
       // Non-blocking analytics error
     }

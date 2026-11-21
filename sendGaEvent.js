@@ -10,11 +10,13 @@ dotenv.config({ path: path.resolve(__dirname, '.env') });
 const MEASUREMENT_ID =
   process.env.GA_TRACKING_ID ||
   process.env.GA_MEASUREMENT_ID ||
+  process.env.GA4_MEASUREMENT_ID ||
   process.env.VITE_GA_TRACKING_ID;
 
 const API_SECRET =
   process.env.GOOGLE_MEASUREMENT_API_KEY ||
-  process.env.GA4_API_SECRET;
+  process.env.GA4_API_SECRET ||
+  process.env.GA_API_SECRET;
 
 async function sendEvent(eventName, eventParams = {}) {
   if (!MEASUREMENT_ID || !API_SECRET) {
