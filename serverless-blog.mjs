@@ -48,7 +48,7 @@ async function runDecentralizedMarketingAgent() {
       throw new Error("Missing GEMINI_API_KEY in environment or .env");
     }
 
-    const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+    const model = process.env.GEMINI_MODEL || "gemini-3-flash-preview";
     const generatedText = await generateBriefingText(geminiKey, model);
 
     const formattedBody = generatedText
