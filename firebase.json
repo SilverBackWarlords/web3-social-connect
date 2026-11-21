@@ -35,6 +35,10 @@
     ],
     "rewrites": [
       {
+        "source": "/merch/**",
+        "destination": "/merch/**"
+      },
+      {
         "source": "/llms.txt",
         "destination": "/llms.txt"
       },
