@@ -1,14 +1,19 @@
 import express from 'express';
 import cors from 'cors';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
-import { createPublicClient, createWalletClient, http, parseAbi } from 'viem';
+import { createPublicClient, createWalletClient, http, parseAbi, formatUnits } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { base } from 'viem/chains';
 import { ethers } from 'ethers';
-import Stripe from 'stripe';
 import { globalLimiter, strictLimiter } from './middleware/rateLimiter.js';
 
 dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 app.set('trust proxy', 1);
@@ -29,25 +34,27 @@ app.use(cors({
 }));
 
 // -------------------------------------------------------------
-// CONFIGURATION & CONSTANTS
+// CONFIGURATION & ENV CONSTANTS
 // -------------------------------------------------------------
 const PORT = process.env.PORT || 3000;
 const ENABLE_ONCHAIN = process.env.ENABLE_ONCHAIN_SETTLEMENT === 'true';
-const PAYEE_WALLET = (process.env.PAYEE_WALLET || '0x95685cc5134F04b4C7eF7372E85D52416b89e5dC').toLowerCase();
+const PAYEE_WALLET = process.env.PAYEE_WALLET;
 const RPC_URL = process.env.RPC_URL || 'https://mainnet.base.org';
 const RELAYER_KEY = process.env.RELAYER_PRIVATE_KEY || process.env.PRIVATE_KEY;
-const NARA_API_KEY = process.env.NARA_API_KEY;
 
-// Stripe Client Setup
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_test_placeholder');
-const STRIPE_DAILY_CAP_USD = parseFloat(process.env.STRIPE_DAILY_CAP_USD || 20000);
+const SOVEREIGN_CONTRACT_ADDRESS =
+  process.env.SOVEREIGN_CONTRACT_ADDRESS || '0x9815Bf34061bd68f77fcf6E624F389b52DD30e7A';
+const MINI_APP_FID = Number(process.env.MINI_APP_FID || 3342325);
+const CORPORATE_ENTITY = process.env.CORPORATE_ENTITY || 'RCS DISTRIBUTION AND RETAIL, LLC';
+const DUNS_NUMBER = process.env.DUNS_NUMBER || '';
+const ACTIVE_CHECKOUT_RAILS = ['google_pay', 'paypal_business', 'base_l2_onchain'];
 
 // Base Mainnet USDC Contract & EIP-712 / EIP-3009 Domain
-const USDC_ADDRESS = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+const USDC_ADDRESS = process.env.USDC_ADDRESS || '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 const USDC_DOMAIN = {
   name: 'USD Coin',
   version: '2',
-  chainId: 8453,
+  chainId: base.id,
   verifyingContract: USDC_ADDRESS
 };
 
@@ -63,7 +70,16 @@ const EIP3009_TYPES = {
 };
 
 const USDC_ABI = parseAbi([
+  'function balanceOf(address account) view returns (uint256)',
+  'function decimals() view returns (uint8)',
   'function receiveWithAuthorization(address from, address to, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce, uint8 v, bytes32 r, bytes32 s) external'
+]);
+
+const SOVEREIGN_ABI = parseAbi([
+  'function name() view returns (string)',
+  'function symbol() view returns (string)',
+  'function totalSupply() view returns (uint256)',
+  'function balanceOf(address account) view returns (uint256)'
 ]);
 
 const JsonRpcProvider = ethers.JsonRpcProvider || ethers.providers?.JsonRpcProvider;
@@ -82,7 +98,6 @@ const addTxHashToCache = (hash) => {
 
 // -------------------------------------------------------------
 // CORPORATE TREASURY WATERFALL (70 / 15 / 15 Split)
-// RCS DISTRIBUTION AND RETAIL, LLC (DUNS: 064164611)
 // -------------------------------------------------------------
 function calculateTreasurySplit(amount) {
   const total = typeof amount === 'bigint' ? amount : BigInt(amount || 0);
@@ -91,6 +106,8 @@ function calculateTreasurySplit(amount) {
   const rwaReserveShare = total - operationalShare - livingQuartersShare;
 
   return {
+    entity: CORPORATE_ENTITY,
+    dunsNumber: DUNS_NUMBER || null,
     totalIncoming: total.toString(),
     allocations: {
       operationalSpend_70: operationalShare.toString(),
@@ -101,44 +118,6 @@ function calculateTreasurySplit(amount) {
 }
 
 // -------------------------------------------------------------
-// STRIPE WEBHOOK ROUTE (Uses express.raw parser specifically)
-// -------------------------------------------------------------
-app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), (req, res) => {
-  const sig = req.headers['stripe-signature'];
-  const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
-
-  let event;
-  try {
-    if (endpointSecret && endpointSecret !== 'whsec_your_stripe_webhook_secret_here') {
-      event = stripe.webhooks.constructEvent(req.body, sig, endpointSecret);
-    } else {
-      event = JSON.parse(req.body.toString());
-    }
-  } catch (err) {
-    console.error(`❌ Stripe Webhook Signature Verification Failed:`, err.message);
-    return res.status(400).send(`Webhook Error: ${err.message}`);
-  }
-
-  if (event.type === 'payout.paid' || event.type === 'charge.succeeded') {
-    const dataObject = event.data.object;
-    const amountInCents = dataObject.amount || dataObject.amount_received || 0;
-    const amountInDollars = amountInCents / 100;
-
-    if (amountInDollars > STRIPE_DAILY_CAP_USD) {
-      console.warn(`⚠️ Warning: Payout of $${amountInDollars} exceeds daily cap ($${STRIPE_DAILY_CAP_USD}).`);
-    }
-
-    const baseUnits = BigInt(amountInCents) * 10000n;
-    const waterfallSplit = calculateTreasurySplit(baseUnits);
-
-    console.log(`💵 [STRIPE FIAT INGESTION] Processed $${amountInDollars} USD payout.`);
-    console.log(`📊 Waterfall Distribution Applied:`, waterfallSplit.allocations);
-  }
-
-  res.json({ received: true });
-});
-
-// -------------------------------------------------------------
 // GENERAL MIDDLEWARE (JSON parsing & rate limiters)
 // -------------------------------------------------------------
 app.use(express.json());
@@ -147,7 +126,7 @@ app.use('/api/', globalLimiter);
 app.use('/mcp/', strictLimiter);
 
 // -------------------------------------------------------------
-// VIEM CLIENT SETUP
+// VIEM CLIENT SETUP (BASE MAINNET)
 // -------------------------------------------------------------
 const publicClient = createPublicClient({ chain: base, transport: http(RPC_URL) });
 let relayerAccount;
@@ -168,97 +147,124 @@ if (ENABLE_ONCHAIN) {
 }
 
 // -------------------------------------------------------------
-// STRIPE CHECKOUT SESSION CREATION ROUTE
+// CONTRACT, TREASURY & DAILY OPS ROUTES
 // -------------------------------------------------------------
-app.post('/api/create-checkout-session', async (req, res) => {
+app.get('/api/contract/info', async (req, res) => {
   try {
-    const { itemName, amountInCents, productKey, walletAddress } = req.body;
-    let unitAmount = amountInCents || 7500;
-    let productName = itemName || 'Sovereign Hub Item';
+    const [blockNumber, usdcRawBalance, tokenRawBalance] = await Promise.all([
+      publicClient.getBlockNumber(),
+      PAYEE_WALLET
+        ? publicClient.readContract({
+            address: USDC_ADDRESS,
+            abi: USDC_ABI,
+            functionName: 'balanceOf',
+            args: [PAYEE_WALLET]
+          })
+        : Promise.resolve(0n),
+      PAYEE_WALLET
+        ? publicClient
+            .readContract({
+              address: SOVEREIGN_CONTRACT_ADDRESS,
+              abi: SOVEREIGN_ABI,
+              functionName: 'balanceOf',
+              args: [PAYEE_WALLET]
+            })
+            .catch(() => 0n)
+        : Promise.resolve(0n)
+    ]);
 
-    if (productKey === 'sentinel') { unitAmount = 2500; productName = 'Sentinel Init'; }
-    if (productKey === 'blueprint') { unitAmount = 4900; productName = 'Digital Blueprint'; }
-    if (productKey === 'fleet') { unitAmount = 10000; productName = 'Fleet Node'; }
-
-    const session = await stripe.checkout.sessions.create({
-      payment_method_types: ['card'],
-      line_items: [{
-        price_data: {
-          currency: 'usd',
-          product_data: { name: productName },
-          unit_amount: unitAmount,
-        },
-        quantity: 1,
-      }],
-      mode: 'payment',
-      success_url: `https://web3-social-connect.web.app/?success=true&wallet=${walletAddress || ''}`,
-      cancel_url: `https://web3-social-connect.web.app/?canceled=true`,
+    res.json({
+      success: true,
+      network: 'base-mainnet',
+      chainId: base.id,
+      blockNumber: blockNumber.toString(),
+      miniAppFid: MINI_APP_FID,
+      sovereignContract: SOVEREIGN_CONTRACT_ADDRESS,
+      payeeWalletConfigured: Boolean(PAYEE_WALLET),
+      usdc: {
+        address: USDC_ADDRESS,
+        domain: USDC_DOMAIN,
+        types: EIP3009_TYPES,
+        payeeBalanceFormatted: PAYEE_WALLET ? formatUnits(usdcRawBalance, 6) : null
+      },
+      sovereignTokenBalanceRaw: PAYEE_WALLET ? tokenRawBalance.toString() : null,
+      checkoutRails: ACTIVE_CHECKOUT_RAILS,
+      treasurySplit: { operationalSpend: 70, livingQuarters: 15, rwaReserve: 15 }
     });
-
-    res.json({ success: true, url: session.url });
   } catch (err) {
-    console.error('❌ Stripe Checkout Error:', err);
     res.status(500).json({ success: false, error: err.message });
   }
 });
 
-// -------------------------------------------------------------
-// LIVE NARA CATALOG PROXY ROUTE
-// -------------------------------------------------------------
-app.get('/api/nara', async (req, res) => {
-  const queryTerm = req.query.q || 'RG 75';
+app.post('/api/treasury/split', (req, res) => {
   try {
-    const naraUrl = `https://catalog.archives.gov/api/v2/records/search?q=${encodeURIComponent(queryTerm)}`;
-    const naraRes = await fetch(naraUrl, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': NARA_API_KEY || ''
-      }
-    });
+    const { amountBaseUnits, amountUsd, decimals = 6 } = req.body || {};
+    let totalUnits;
 
-    if (!naraRes.ok) {
-      throw new Error(`NARA API failed with status ${naraRes.status}`);
+    if (amountBaseUnits !== undefined) {
+      totalUnits = BigInt(amountBaseUnits);
+    } else if (amountUsd !== undefined) {
+      const parsedUsd = Number(amountUsd);
+      if (!Number.isFinite(parsedUsd) || parsedUsd < 0) {
+        return res.status(400).json({ success: false, error: 'Invalid amountUsd' });
+      }
+      const scale = 10n ** BigInt(decimals);
+      totalUnits = BigInt(Math.round(parsedUsd * Number(scale)));
+    } else {
+      return res.status(400).json({ success: false, error: 'Provide amountBaseUnits or amountUsd' });
     }
 
-    const naraData = await naraRes.json();
-    const hits = naraData.opaResponse?.fatDoc?.hits || 0;
-
-    res.json({
-      success: true,
-      query: queryTerm,
-      hits,
-      records: naraData.opaResponse?.fatDoc?.doc || []
-    });
+    res.json({ success: true, ...calculateTreasurySplit(totalUnits) });
   } catch (err) {
-    console.error('❌ NARA Proxy Error:', err);
-    res.status(500).json({ success: false, hits: 0, records: [], error: err.message });
+    res.status(400).json({ success: false, error: err.message });
   }
 });
 
-app.get('/mcp/nara', async (req, res) => {
-  const queryTerm = req.query.q || 'RG 75';
+app.get('/api/ops/health', (req, res) => {
+  const diskStat = fs.statSync(__dirname);
+  const logExists = fs.existsSync(path.resolve(__dirname, 'cron_farcaster.log'));
+  const draftExists = fs.existsSync(path.resolve(__dirname, 'drafts/latest-blogger-post.html'));
+
+  res.json({
+    success: true,
+    workspace: __dirname,
+    diskBlockSize: diskStat.blksize,
+    envPresence: {
+      payeeWallet: Boolean(process.env.PAYEE_WALLET),
+      dunsNumber: Boolean(process.env.DUNS_NUMBER),
+      geminiApiKey: Boolean(process.env.GEMINI_API_KEY),
+      bloggerTokenJson: Boolean(process.env.BLOGGER_TOKEN_JSON),
+      neynarApiKey: Boolean(process.env.NEYNAR_API_KEY),
+      farcasterSignerUuid: Boolean(process.env.FARCASTER_SIGNER_UUID),
+      ga4MeasurementId: Boolean(process.env.GA4_MEASUREMENT_ID),
+      googleMeasurementApiKey: Boolean(process.env.GOOGLE_MEASUREMENT_API_KEY),
+      ga4PropertyId: Boolean(process.env.GA4_PROPERTY_ID)
+    },
+    artifacts: {
+      cronFarcasterLog: logExists,
+      latestBloggerDraft: draftExists
+    },
+    cachedTxHashes: usedTxHashes.size
+  });
+});
+
+app.post('/api/ops/fixes', (req, res) => {
   try {
-    const naraUrl = `https://catalog.archives.gov/api/v2/records/search?q=${encodeURIComponent(queryTerm)}`;
-    const naraRes = await fetch(naraUrl, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json', 'x-api-key': NARA_API_KEY || '' }
-    });
-    const naraData = await naraRes.json();
-    res.json({
-      status: 'SUCCESS',
-      query: queryTerm,
-      provenance: {
-        recordGroup: queryTerm,
-        agency: 'NARA Federal Archive',
-        hits: naraData.opaResponse?.fatDoc?.hits || 0,
-        status: 'VERIFIED_RECORD',
-        easAttestReady: true
-      },
-      timestamp: new Date().toISOString()
-    });
+    const { note, area = 'general' } = req.body || {};
+    if (!note || typeof note !== 'string' || !note.trim()) {
+      return res.status(400).json({ success: false, error: 'Note text is required' });
+    }
+
+    const notesDir = path.resolve(__dirname, 'notes');
+    const fixesPath = path.join(notesDir, 'daily-fixes.md');
+    fs.mkdirSync(notesDir, { recursive: true });
+
+    const entry = `- **${new Date().toISOString()}** [\`${area}\`]: ${note.trim()}\n`;
+    fs.appendFileSync(fixesPath, entry, 'utf8');
+
+    res.json({ success: true, recorded: entry.trim(), path: 'notes/daily-fixes.md' });
   } catch (err) {
-    res.status(500).json({ status: 'ERROR', error: err.message });
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
@@ -270,7 +276,8 @@ app.get('/health', (req, res) => {
     status: 'ok',
     service: 'mcp-server',
     port: PORT,
-    payeeWallet: PAYEE_WALLET,
+    sovereignContract: SOVEREIGN_CONTRACT_ADDRESS,
+    payeeWalletConfigured: Boolean(PAYEE_WALLET),
     onchainSettlement: ENABLE_ONCHAIN,
     timestamp: new Date().toISOString()
   });
@@ -280,10 +287,15 @@ app.get('/api/mcp/status', (req, res) => {
   res.json({
     status: 'online',
     agent: 'RCS Sovereign MCP Server',
+    entity: CORPORATE_ENTITY,
+    dunsNumberConfigured: Boolean(DUNS_NUMBER),
+    sovereignContract: SOVEREIGN_CONTRACT_ADDRESS,
+    miniAppFid: MINI_APP_FID,
     bridgeUrl: process.env.BRIDGE_URL || `http://localhost:${PORT}`,
     paywallEnabled: true,
-    supportedTokens: ['USDC-BASE'],
-    config: { name: 'RCS-Sovereign-MCP-Bridge', version: '2026.1.0' }
+    supportedTokens: ['USDC-BASE', 'RCS-SOVEREIGN-CONNECT'],
+    checkoutRails: ACTIVE_CHECKOUT_RAILS,
+    config: { name: 'RCS-Sovereign-MCP-Bridge', version: '2026.2.1' }
   });
 });
 
@@ -291,5 +303,5 @@ app.get('/api/mcp/status', (req, res) => {
 // SERVER INITIALIZATION
 // -------------------------------------------------------------
 app.listen(PORT, () => {
-  console.log(`🚀 [MCP SERVER ACTIVE] Listening on port ${PORT}`);
+  console.log(`🚀 [MCP SERVER ACTIVE] Listening on port ${PORT} | Contract: ${SOVEREIGN_CONTRACT_ADDRESS}`);
 });
