@@ -23,7 +23,7 @@ jobs:
           node-version: 22
 
       - name: Install Dependencies
-        run: echo "package-lock=false" > .npmrc && pnpm install --no-frozen-lockfile --no-audit --no-fund
+        run: pnpm install --no-frozen-lockfile
 
       - name: Build React Front-End Application
         run: pnpm run build
@@ -40,7 +40,7 @@ jobs:
       - name: Trigger Daily AI Dispatch Broadcast
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
+          GEMINI_MODEL: gemini-3-flash-preview
           BLOGGER_BLOG_ID: ${{ secrets.BLOGGER_BLOG_ID }}
           BLOGGER_CLIENT_ID: ${{ secrets.BLOGGER_CLIENT_ID }}
           BLOGGER_CLIENT_SECRET: ${{ secrets.BLOGGER_CLIENT_SECRET }}
