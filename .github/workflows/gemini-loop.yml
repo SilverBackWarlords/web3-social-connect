@@ -3,6 +3,7 @@ on:
   schedule:
     - cron: "0 13 * * *"
   workflow_dispatch:
+
 jobs:
   build-and-broadcast:
     runs-on: ubuntu-latest
@@ -10,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Deploy Direct Script Modules
         run: echo "package-lock=false" > .npmrc && npm install --legacy-peer-deps --no-audit --no-fund
       - name: Build React Front-End Application
@@ -26,6 +27,7 @@ jobs:
       - name: Trigger Daily AI Dispatch Broadcast
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
           BLOGGER_BLOG_ID: ${{ secrets.BLOGGER_BLOG_ID }}
           BLOGGER_CLIENT_ID: ${{ secrets.BLOGGER_CLIENT_ID }}
           BLOGGER_CLIENT_SECRET: ${{ secrets.BLOGGER_CLIENT_SECRET }}
