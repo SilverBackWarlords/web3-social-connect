@@ -1,4 +1,5 @@
 name: 24/7 Autonomous Gemini App Loop
+
 on:
   schedule:
     - cron: "0 13 * * *"
@@ -8,14 +9,26 @@ jobs:
   build-and-broadcast:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Deploy Direct Script Modules
-        run: echo "package-lock=false" > .npmrc && npm install --legacy-peer-deps --no-audit --no-fund
+          cache: "pnpm"
+
+      - name: Install Dependencies
+        run: pnpm install --no-frozen-lockfile
+
       - name: Build React Front-End Application
-        run: npm run build
+        run: pnpm run build
+
       - name: Deploy Live App to Firebase Hosting
         continue-on-error: true
         uses: FirebaseExtended/action-hosting-deploy@v0
@@ -24,10 +37,11 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KEY }}
           projectId: web3-social-connect
           channelId: live
+
       - name: Trigger Daily AI Dispatch Broadcast
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
           BLOGGER_BLOG_ID: ${{ secrets.BLOGGER_BLOG_ID }}
           BLOGGER_CLIENT_ID: ${{ secrets.BLOGGER_CLIENT_ID }}
           BLOGGER_CLIENT_SECRET: ${{ secrets.BLOGGER_CLIENT_SECRET }}
