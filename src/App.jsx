@@ -29,6 +29,13 @@ export default function App() {
   const [isPuzzleOpen, setIsPuzzleOpen] = useState(false);
   const [notifRegistering, setNotifRegistering] = useState(false);
   const [showIdentityRules, setShowIdentityRules] = useState(false);
+  const [consentChoice, setConsentChoice] = useState(() => {
+    try {
+      return localStorage.getItem("rcs_consent_v2");
+    } catch {
+      return null;
+    }
+  });
 
   // Prefer Farcaster fid, else connected wallet (passing null for userFid so server.mjs uses walletAddress)
   const resolvedFid = fcContext?.user?.fid || null;
@@ -70,12 +77,37 @@ export default function App() {
         console.warn("Failed to load persistent user state:", err);
       }
 
-      Web3Backend.checkHealth()
-        .then((data) => setServerStatus(data.status === "ok" ? "Online (Base L2 Active)" : "Degraded"))
-        .catch(() => setServerStatus("Offline"));
+      const runHealth = () =>
+        Web3Backend.checkHealth()
+          .then((data) => setServerStatus(data.status === "ok" ? "Online (Base L2 Active)" : "Degraded"))
+          .catch(() => setServerStatus("Offline"));
+      if (typeof requestIdleCallback === "function") {
+        requestIdleCallback(runHealth, { timeout: 1500 });
+      } else {
+        setTimeout(runHealth, 250);
+      }
     }
     initApp();
   }, [address]);
+
+  useEffect(() => {
+    if (consentChoice === "granted" && typeof window.updateConsentMode === "function") {
+      window.updateConsentMode(true);
+    } else if (consentChoice === "denied" && typeof window.updateConsentMode === "function") {
+      window.updateConsentMode(false);
+    }
+  }, [consentChoice]);
+
+  const handleConsentSelection = (granted) => {
+    const value = granted ? "granted" : "denied";
+    try {
+      localStorage.setItem("rcs_consent_v2", value);
+    } catch {}
+    setConsentChoice(value);
+    if (typeof window.updateConsentMode === "function") {
+      window.updateConsentMode(granted);
+    }
+  };
 
   useEffect(() => {
     if (hasIdentity) {
@@ -428,8 +460,8 @@ export default function App() {
           </button>
         </div>
 
-        {/* 🎛️ Active Tab Content (Reserved minHeight prevents Footer CLS) */}
-        <div style={{ flex: 1, minHeight: "650px" }}>
+        {/* 🎛️ Active Tab Content (Stable height & layout containment prevent CLS) */}
+        <div style={{ flex: "0 0 auto", minHeight: "650px", contain: "layout style", overflowAnchor: "none" }}>
           {activeTab === "merchandise" && <MerchandiseStore />}
 
           {activeTab === "dashboard" && (
@@ -478,12 +510,82 @@ export default function App() {
           </Suspense>
         )}
 
+
+        {/* 🍪 Google Consent Mode v2 Banner */}
+        {consentChoice === null && (
+          <div
+            role="dialog"
+            aria-label="Cookie and Privacy Consent"
+            style={{
+              position: "fixed",
+              bottom: "16px",
+              left: "16px",
+              right: "16px",
+              maxWidth: "920px",
+              margin: "0 auto",
+              background: "rgba(15, 23, 42, 0.97)",
+              border: "1px solid rgba(56, 189, 248, 0.45)",
+              borderRadius: "12px",
+              padding: "14px 18px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "12px",
+              zIndex: 60,
+              boxShadow: "0 10px 30px rgba(0, 0, 0, 0.55)",
+            }}
+          >
+            <p style={{ margin: 0, fontSize: "13px", color: "#e2e8f0", flex: "1 1 420px", lineHeight: 1.45 }}>
+              We use privacy-safe analytics and optional ad measurement (Google Consent Mode v2) to improve store performance and reward tracking. See our{" "}
+              <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style={{ color: "#38bdf8" }}>
+                Privacy Policy
+              </a>
+              .
+            </p>
+            <div style={{ display: "flex", gap: "10px", flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={() => handleConsentSelection(false)}
+                style={{
+                  background: "transparent",
+                  color: "#cbd5e1",
+                  border: "1px solid #475569",
+                  padding: "8px 14px",
+                  borderRadius: "8px",
+                  fontSize: "12px",
+                  fontWeight: "600",
+                  cursor: "pointer",
+                }}
+              >
+                Decline Optional
+              </button>
+              <button
+                type="button"
+                onClick={() => handleConsentSelection(true)}
+                style={{
+                  background: "linear-gradient(135deg, #0284c7, #0ea5e9)",
+                  color: "#fff",
+                  border: "1px solid #38bdf8",
+                  padding: "8px 14px",
+                  borderRadius: "8px",
+                  fontSize: "12px",
+                  fontWeight: "bold",
+                  cursor: "pointer",
+                }}
+              >
+                Accept All
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* 🏛️ Enterprise Footer (Fixed minHeight + WCAG AA Contrast) */}
         <footer
           style={{
             textAlign: "center",
             padding: "40px 0 20px 0",
-            marginTop: "60px",
+            marginTop: "40px",
             minHeight: "110px",
             boxSizing: "border-box",
             borderTop: "1px solid rgba(30, 41, 59, 0.8)",

@@ -1,36 +1,48 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import posthog from "posthog-js";
-import App from './App.jsx';
-
-import '@rainbow-me/rainbowkit/styles.css';
-import { RainbowKitProvider } from '@rainbow-me/rainbowkit';
-import { WagmiProvider } from 'wagmi';
-import { QueryClientProvider, QueryClient } from '@tanstack/react-query';
-import { config } from './wagmi.js';
-
-posthog.init(import.meta.env.VITE_PUBLIC_POSTHOG_KEY || "phc_w5JeFXn8pz7Rin8qYJh5xaAs9iyaY3ubHW7zYWhzsyZF", {
-  api_host: import.meta.env.VITE_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com",
-  disable_surveys: true,
-  enable_recording_console_log: false,
-  session_recording: {
-    maskAllInputs: true,
-    maskTextSelector: "*", // Masks all text by default; unmask safe containers if needed
-    recordHeaders: false,
-    recordBody: false,
-  },
-});
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { WagmiProvider } from "wagmi";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RainbowKitProvider, darkTheme } from "@rainbow-me/rainbowkit";
+import "@rainbow-me/rainbowkit/styles.css";
+import { config } from "./wagmi";
+import "./index.css";
+import App from "./App.jsx";
 
 const queryClient = new QueryClient();
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+class RootErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div style={{ background: "#06080d", color: "#f8fafc", minHeight: "100vh", padding: "24px", fontFamily: "monospace" }}>
+          <h2 style={{ color: "#f87171", marginTop: 0 }}>Render Error</h2>
+          <pre style={{ whiteSpace: "pre-wrap", color: "#cbd5e1" }}>
+            {this.state.error?.stack || this.state.error?.message || String(this.state.error)}
+          </pre>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <WagmiProvider config={config}>
-      <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider>
-          <App />
-        </RainbowKitProvider>
-      </QueryClientProvider>
-    </WagmiProvider>
+    <RootErrorBoundary>
+      <WagmiProvider config={config}>
+        <QueryClientProvider client={queryClient}>
+          <RainbowKitProvider theme={darkTheme()}>
+            <App />
+          </RainbowKitProvider>
+        </QueryClientProvider>
+      </WagmiProvider>
+    </RootErrorBoundary>
   </React.StrictMode>
 );

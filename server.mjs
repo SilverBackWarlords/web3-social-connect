@@ -24,6 +24,12 @@ import { storeRouter, storeWebhookMiddleware } from './server/storeRouter.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+for (const stream of [process.stdout, process.stderr]) {
+  stream?.on?.("error", (err) => {
+    if (err?.code === "EPIPE") return;
+    throw err;
+  });
+}
 
 // Rate Limiter Fallbacks
 const safeGlobalLimiter = typeof globalLimiter === 'function' ? globalLimiter : (_req, _res, next) => next();
