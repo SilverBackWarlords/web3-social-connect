@@ -84,8 +84,32 @@ const toAbsoluteUrl = (path) => {
   return `https://web3-social-connect.web.app${path.startsWith('/') ? '' : '/'}${path}`;
 };
 
+const loadGooglePaySdk = () => {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  if (window.google?.payments?.api) return Promise.resolve(window.google.payments.api);
+
+  const existing = document.querySelector('script[data-gpay-sdk="true"], script[src="https://pay.google.com/gp/p/js/pay.js"]');
+  if (existing) {
+    return new Promise((resolve) => {
+      if (window.google?.payments?.api) return resolve(window.google.payments.api);
+      existing.addEventListener('load', () => resolve(window.google?.payments?.api || null), { once: true });
+      existing.addEventListener('error', () => resolve(null), { once: true });
+    });
+  }
+
+  return new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.src = 'https://pay.google.com/gp/p/js/pay.js';
+    script.async = true;
+    script.dataset.gpaySdk = 'true';
+    script.onload = () => resolve(window.google?.payments?.api || null);
+    script.onerror = () => resolve(null);
+    document.head.appendChild(script);
+  });
+};
+
 const loadPayPalSdk = (clientId) => {
-  if (!clientId) return Promise.resolve(null);
+  if (!clientId || typeof window === 'undefined') return Promise.resolve(null);
   if (window.paypal?.Buttons) return Promise.resolve(window.paypal);
 
   const existing = document.querySelector('script[data-paypal-sdk="true"]');
@@ -242,10 +266,12 @@ const S = {
 };
 
 function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, onOrderSuccess, onOrderError }) {
-  const [vid, setVid] = useState(String(p.variants[0].id));
+  const variants = Array.isArray(p.variants) && p.variants.length > 0 ? p.variants : [{ id: p.id, name: p.name, price: '0.00' }];
+  const [vid, setVid] = useState(String(variants[0].id));
   const [processing, setProcessing] = useState(false);
   const busyRef = useRef(false);
   const shippingRef = useRef(shippingDetails);
+  const priceRef = useRef(null);
   const gpayContainerRef = useRef(null);
   const paypalContainerRef = useRef(null);
 
@@ -253,7 +279,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
     shippingRef.current = shippingDetails;
   }, [shippingDetails]);
 
-  const v = p.variants.find((x) => String(x.id) === vid) || p.variants[0];
+  const v = variants.find((x) => String(x.id) === vid) || variants[0];
   const primaryImage = p.image || '';
   const preferredImage = primaryImage ? primaryImage.replace(/\.png$/i, '.webp') : '';
   const [imgSrc, setImgSrc] = useState(preferredImage || primaryImage);
@@ -268,8 +294,15 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
     }
   }, [imgSrc, primaryImage]);
 
-  const activeShipping = Number(shippingUsd);
-  const totalAmount = (Number(v.price) + activeShipping).toFixed(2);
+  const activeShipping = Number(shippingUsd || 0);
+  const totalAmount = (Number(v.price || 0) + activeShipping).toFixed(2);
+
+  priceRef.current = {
+    variantId: v.id,
+    variantPrice: v.price,
+    totalAmount,
+    productName: p.name
+  };
 
   const runWithLock = useCallback(async (fn) => {
     if (busyRef.current) return;
@@ -286,12 +319,13 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
   // Google Pay (Production)
   useEffect(() => {
     let active = true;
+    if (!paymentSdkReady || !gpayContainerRef.current) return;
 
-    const renderGPayButton = () => {
-      if (!window.google?.payments?.api || !gpayContainerRef.current) return;
+    const renderGPayButton = (paymentsApi) => {
+      if (!active || !paymentsApi || !gpayContainerRef.current) return;
 
       try {
-        const paymentsClient = new window.google.payments.api.PaymentsClient({
+        const paymentsClient = new paymentsApi.PaymentsClient({
           environment: 'PRODUCTION'
         });
 
@@ -331,6 +365,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
                 onOrderError('');
 
                 const currentShipping = shippingRef.current;
+                const currentItem = priceRef.current;
                 const selectedCountry =
                   currentShipping?.country && ALLOWED_COUNTRIES.includes(currentShipping.country)
                     ? currentShipping.country
@@ -339,13 +374,13 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
                 if (typeof window.gtag === 'function') {
                   window.gtag('event', 'add_to_cart', {
                     currency: 'USD',
-                    value: totalAmount,
-                    items: [{ item_id: String(v.id), item_name: p.name, price: v.price, quantity: 1 }]
+                    value: currentItem.totalAmount,
+                    items: [{ item_id: String(currentItem.variantId), item_name: currentItem.productName, price: currentItem.variantPrice, quantity: 1 }]
                   });
                   window.gtag('event', 'begin_checkout', {
                     currency: 'USD',
-                    value: totalAmount,
-                    items: [{ item_id: String(v.id), item_name: p.name, price: v.price, quantity: 1 }]
+                    value: currentItem.totalAmount,
+                    items: [{ item_id: String(currentItem.variantId), item_name: currentItem.productName, price: currentItem.variantPrice, quantity: 1 }]
                   });
                 }
 
@@ -355,7 +390,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
                   allowedPaymentMethods,
                   transactionInfo: {
                     totalPriceStatus: 'FINAL',
-                    totalPrice: totalAmount,
+                    totalPrice: currentItem.totalAmount,
                     currencyCode: 'USD',
                     countryCode: selectedCountry,
                     checkoutOption: 'COMPLETE_IMMEDIATE_PURCHASE'
@@ -382,10 +417,10 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
-                          productKey: String(v.id),
-                          variantId: v.id,
-                          productName: p.name,
-                          amount: totalAmount,
+                          productKey: String(currentItem.variantId),
+                          variantId: currentItem.variantId,
+                          productName: currentItem.productName,
+                          amount: currentItem.totalAmount,
                           countryCode: selectedCountry,
                           shippingDetails: {
                             ...currentShipping,
@@ -400,15 +435,15 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
                       if (typeof window.gtag === 'function') {
                         window.gtag('event', 'purchase', {
                           transaction_id: orderId,
-                          value: totalAmount,
+                          value: currentItem.totalAmount,
                           currency: 'USD',
-                          items: [{ item_id: String(v.id), item_name: p.name, price: v.price, quantity: 1 }]
+                          items: [{ item_id: String(currentItem.variantId), item_name: currentItem.productName, price: currentItem.variantPrice, quantity: 1 }]
                         });
                       }
 
                       onOrderSuccess({
-                        productName: p.name,
-                        price: totalAmount,
+                        productName: currentItem.productName,
+                        price: currentItem.totalAmount,
                         orderId
                       });
                     } catch (apiErr) {
@@ -432,17 +467,16 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
       }
     };
 
-    const timer = setTimeout(() => {
-      if (paymentSdkReady && window.google?.payments?.api) {
-        renderGPayButton();
+    loadGooglePaySdk().then((paymentsApi) => {
+      if (active && paymentsApi) {
+        renderGPayButton(paymentsApi);
       }
-    }, 200);
+    });
 
     return () => {
       active = false;
-      clearTimeout(timer);
     };
-  }, [paymentSdkReady, v.id, v.price, totalAmount, p.name, onOrderSuccess, onOrderError, runWithLock]);
+  }, [paymentSdkReady, onOrderSuccess, onOrderError, runWithLock]);
 
   // Dedicated Standalone PayPal SDK Button
   useEffect(() => {
@@ -478,12 +512,13 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
             throw new Error(shippingErr);
           }
 
+          const currentItem = priceRef.current;
           const countryCode = String(shippingRef.current.country || 'US').trim().toUpperCase();
           const created = await call('/api/create-paypal-order', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              productKey: String(v.id),
+              productKey: String(currentItem.variantId),
               countryCode,
               shippingDetails: shippingRef.current
             })
@@ -501,6 +536,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
             return;
           }
 
+          const currentItem = priceRef.current;
           await runWithLock(async () => {
             try {
               const captured = await call('/api/capture-paypal-order', {
@@ -517,15 +553,15 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
               if (typeof window.gtag === 'function') {
                 window.gtag('event', 'purchase', {
                   transaction_id: orderId,
-                  value: totalAmount,
+                  value: currentItem.totalAmount,
                   currency: 'USD',
-                  items: [{ item_id: String(v.id), item_name: p.name, price: v.price, quantity: 1 }]
+                  items: [{ item_id: String(currentItem.variantId), item_name: currentItem.productName, price: currentItem.variantPrice, quantity: 1 }]
                 });
               }
 
               onOrderSuccess({
-                productName: p.name,
-                price: totalAmount,
+                productName: currentItem.productName,
+                price: currentItem.totalAmount,
                 orderId
               });
             } catch (err) {
@@ -548,7 +584,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
     return () => {
       active = false;
     };
-  }, [paymentSdkReady, v.id, v.price, totalAmount, p.name, onOrderSuccess, onOrderError, runWithLock]);
+  }, [paymentSdkReady, onOrderSuccess, onOrderError, runWithLock]);
 
   const handleDirectPayPalFallback = async () => {
     const shippingErr = validateShipping(shippingRef.current);
@@ -557,6 +593,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
       return;
     }
 
+    const currentItem = priceRef.current;
     await runWithLock(async () => {
       try {
         onOrderError('');
@@ -565,7 +602,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            productKey: String(v.id),
+            productKey: String(currentItem.variantId),
             countryCode,
             shippingDetails: shippingRef.current
           })
@@ -598,7 +635,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
         <div style={S.shippingMeta}>
           Shipping ({shippingDetails.country}): ${activeShipping.toFixed(2)} • Total: ${totalAmount}
         </div>
-        {p.variants.length > 1 && (
+        {variants.length > 1 && (
           <select
             id={`variant-select-${p.id}`}
             name={`variant-${p.id}`}
@@ -608,7 +645,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
             onChange={(e) => setVid(e.target.value)}
             aria-label={`Options for ${p.name}`}
           >
-            {p.variants.map((x) => (
+            {variants.map((x) => (
               <option key={x.id} value={String(x.id)}>
                 {optionLabel(p, x)} - ${x.price}
               </option>
@@ -642,16 +679,12 @@ export default function MerchandiseStore() {
 
   const ensurePaymentSdkLoaded = useCallback(() => {
     setPaymentSdkReady(true);
-    if (!document.querySelector('script[src="https://pay.google.com/gp/p/js/pay.js"]')) {
-      const script = document.createElement('script');
-      script.src = 'https://pay.google.com/gp/p/js/pay.js';
-      script.async = true;
-      document.head.appendChild(script);
-    }
+    loadGooglePaySdk();
     if (PAYPAL_CLIENT_ID) {
       loadPayPalSdk(PAYPAL_CLIENT_ID);
     }
   }, []);
+
   const [error, setError] = useState('');
   const [completedOrder, setCompletedOrder] = useState(null);
   const [shippingDetails, setShippingDetails] = useState({
@@ -664,15 +697,35 @@ export default function MerchandiseStore() {
   });
 
   useEffect(() => {
+    let active = true;
+
     fetch('/merch-snapshot.json')
-      .then((res) => res.json())
-      .then((snapshot) => setData(snapshot))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((snapshot) => {
+        if (active && Array.isArray(snapshot?.products) && snapshot.products.length > 0) {
+          setData(snapshot);
+        }
+      })
+      .catch(() => {});
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+
+    fetch(API + '/api/merch/products', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((live) => {
+        if (active && Array.isArray(live?.products) && live.products.length > 0) {
+          setData(live);
+        }
+      })
       .catch(() => {})
-      .finally(() => {
-        call('/api/merch/products')
-          .then((live) => setData(live))
-          .catch(() => {});
-      });
+      .finally(() => clearTimeout(timeout));
+
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+      controller.abort();
+    };
   }, []);
 
   const updateShippingField = (field, value) => {
@@ -721,6 +774,8 @@ export default function MerchandiseStore() {
       itemListElement
     });
   }, [data]);
+
+  const products = Array.isArray(data?.products) ? data.products : [];
 
   return (
     <div
@@ -831,10 +886,10 @@ export default function MerchandiseStore() {
         )}
 
         {error && <div style={S.err} role="alert">{error}</div>}
-        {!data && <p style={{ color: '#94a3b8' }}>Loading products...</p>}
-        {data && (
+        {products.length === 0 && <p style={{ color: '#94a3b8' }}>Loading products...</p>}
+        {products.length > 0 && (
           <div style={S.grid}>
-            {data.products.map((p, index) => (
+            {products.map((p, index) => (
               <ProductCard
                 key={p.id}
                 p={p}
@@ -852,3 +907,4 @@ export default function MerchandiseStore() {
     </div>
   );
 }
+
