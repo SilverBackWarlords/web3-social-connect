@@ -1,0 +1,8 @@
+allowBuilds:
+  '@google/genai': false
+  '@reown/appkit': false
+  core-js: false
+  cpu-features: false
+  protobufjs: false
+  puppeteer: true
+  ssh2: false
