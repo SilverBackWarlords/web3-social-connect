@@ -4,14 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <!-- ⚡ Preload LCP Image for Maximum Speed -->
-    <link rel="preload" as="image" href="/merch/stainless-steel-tumbler.webp" fetchpriority="high" />
+    <!-- Preload LCP Image -->
+    <link rel="preload" as="image" href="/merch/black-glossy-mug.webp" fetchpriority="high" />
 
-    <!-- ⚡ Cleaned Preconnect & Early Resource Hints -->
+    <!-- Preconnect to Backend API -->
     <link rel="preconnect" href="https://web3-social-connect.onrender.com" />
-    <link rel="preconnect" href="https://us.i.posthog.com" crossorigin />
 
-    <!-- Google Tag Manager (GTM-KPM7M3R9) -->
+    <!-- Critical Inline Styles (Eliminates render-blocking CSS request) -->
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { background: #06080d; margin: 0; color: #f8fafc; overflow-x: hidden; font-family: Inter, system-ui, -apple-system, sans-serif; }
+      @keyframes marquee {
+        0% { transform: translateX(0%); }
+        100% { transform: translateX(-100%); }
+      }
+    </style>
+
+    <!-- Google Tag Manager (Deferred until user interaction or explicit consent) -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){ dataLayer.push(arguments); }
@@ -26,6 +35,24 @@
         wait_for_update: 500
       });
 
+      let tagsLoaded = false;
+      function loadGoogleTags() {
+        if (tagsLoaded) return;
+        const allowedHostnames = [
+          'web3-social-connect.web.app',
+          'geminidappcompanion.blogspot.com',
+          'web3-social-connect.onrender.com',
+          'localhost'
+        ];
+        if (!allowedHostnames.includes(window.location.hostname)) return;
+
+        tagsLoaded = true;
+        const gtmScript = document.createElement('script');
+        gtmScript.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-KPM7M3R9';
+        gtmScript.async = true;
+        document.head.appendChild(gtmScript);
+      }
+
       window.updateConsentMode = function(granted) {
         const state = granted ? 'granted' : 'denied';
         gtag('consent', 'update', {
@@ -34,34 +61,18 @@
           ad_user_data: state,
           ad_personalization: state
         });
+        if (granted) loadGoogleTags();
       };
 
-      let tagsLoaded = false;
-      function loadGoogleTags() {
-        if (tagsLoaded) return;
-
-        const allowedHostnames = [
-          'web3-social-connect.web.app',
-          'geminidappcompanion.blogspot.com',
-          'web3-social-connect.onrender.com',
-          'localhost'
-        ];
-
-        if (!allowedHostnames.includes(window.location.hostname)) {
-          return;
+      try {
+        if (localStorage.getItem('rcs_consent_v2') === 'granted') {
+          window.addEventListener('load', () => setTimeout(loadGoogleTags, 1500), { once: true });
         }
-
-        tagsLoaded = true;
-
-        const gtmScript = document.createElement('script');
-        gtmScript.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-KPM7M3R9';
-        gtmScript.async = true;
-        document.head.appendChild(gtmScript);
-      }
+      } catch {}
 
       ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(evt =>
-        window.addEventListener(evt, loadGoogleTags, { once: true, passive: true }));
-      setTimeout(loadGoogleTags, 4000);
+        window.addEventListener(evt, loadGoogleTags, { once: true, passive: true })
+      );
     </script>
 
     <!-- Primary SEO & Search Metadata -->
@@ -81,8 +92,8 @@
     <meta property="og:image" content="https://web3-social-connect.web.app/icon.png" />
     <meta property="og:image:secure_url" content="https://web3-social-connect.web.app/icon.png" />
     <meta property="og:image:type" content="image/png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
+    <meta property="og:image:width" content="1024" />
+    <meta property="og:image:height" content="1024" />
 
     <!-- Twitter / X Card Previews -->
     <meta name="twitter:card" content="summary_large_image" />
@@ -131,7 +142,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#06080d" />
   </head>
-  <body style="background: #06080d; margin: 0; color: #fff; overflow-x: hidden;">
+  <body>
     <main id="root"></main>
     <script type="module" src="/src/main.jsx"></script>
   </body>

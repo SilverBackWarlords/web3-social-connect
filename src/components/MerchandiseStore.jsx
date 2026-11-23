@@ -84,11 +84,19 @@ const toAbsoluteUrl = (path) => {
   return `https://web3-social-connect.web.app${path.startsWith('/') ? '' : '/'}${path}`;
 };
 
+const getWebpBase = (imagePath) => {
+  if (!imagePath) return '';
+  const match = imagePath.match(/^(\/merch\/[^?#]+?)\.(webp|png)$/i);
+  return match ? match[1] : '';
+};
+
 const loadGooglePaySdk = () => {
   if (typeof window === 'undefined') return Promise.resolve(null);
   if (window.google?.payments?.api) return Promise.resolve(window.google.payments.api);
 
-  const existing = document.querySelector('script[data-gpay-sdk="true"], script[src="https://pay.google.com/gp/p/js/pay.js"]');
+  const existing = document.querySelector(
+    'script[data-gpay-sdk="true"], script[src="https://pay.google.com/gp/p/js/pay.js"]'
+  );
   if (existing) {
     return new Promise((resolve) => {
       if (window.google?.payments?.api) return resolve(window.google.payments.api);
@@ -130,6 +138,21 @@ const loadPayPalSdk = (clientId) => {
     script.onerror = () => resolve(null);
     document.head.appendChild(script);
   });
+};
+
+const isMiniAppEnvironment = () => {
+  if (typeof window === 'undefined') return false;
+  try {
+    const inIframe = window.self !== window.top;
+    const ua = String(navigator?.userAgent || '').toLowerCase();
+    const hasMiniAppHint =
+      inIframe ||
+      Boolean(window.farcaster || window.__FARCASTER_MINIAPP__ || window.sdk?.actions) ||
+      /farcaster|warpcast|miniapp/i.test(ua);
+    return hasMiniAppHint;
+  } catch {
+    return true;
+  }
 };
 
 const S = {
@@ -208,6 +231,20 @@ const S = {
     width: '100%',
     minHeight: '38px'
   },
+  browserFallbackBtn: {
+    width: '100%',
+    padding: '10px 12px',
+    borderRadius: '8px',
+    border: '1px solid #38bdf8',
+    background: '#0b192c',
+    color: '#e0f2fe',
+    fontWeight: 600,
+    fontSize: '12px',
+    textAlign: 'center',
+    textDecoration: 'none',
+    display: 'block',
+    boxSizing: 'border-box'
+  },
   paypalFallbackBtn: {
     width: '100%',
     padding: '10px 12px',
@@ -266,9 +303,14 @@ const S = {
 };
 
 function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, onOrderSuccess, onOrderError }) {
-  const variants = Array.isArray(p.variants) && p.variants.length > 0 ? p.variants : [{ id: p.id, name: p.name, price: '0.00' }];
+  const variants =
+    Array.isArray(p.variants) && p.variants.length > 0
+      ? p.variants
+      : [{ id: p.id, name: p.name, price: '0.00' }];
+
   const [vid, setVid] = useState(String(variants[0].id));
   const [processing, setProcessing] = useState(false);
+  const isMiniApp = isMiniAppEnvironment();
   const busyRef = useRef(false);
   const shippingRef = useRef(shippingDetails);
   const priceRef = useRef(null);
@@ -279,20 +321,34 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
     shippingRef.current = shippingDetails;
   }, [shippingDetails]);
 
+  useEffect(() => {
+    if (!variants.some((x) => String(x.id) === vid)) {
+      setVid(String(variants[0].id));
+    }
+  }, [variants, vid]);
+
   const v = variants.find((x) => String(x.id) === vid) || variants[0];
   const primaryImage = p.image || '';
-  const preferredImage = primaryImage ? primaryImage.replace(/\.png$/i, '.webp') : '';
-  const [imgSrc, setImgSrc] = useState(preferredImage || primaryImage);
+  const webpBase = getWebpBase(primaryImage);
+  const webp800 = webpBase ? `${webpBase}.webp` : '';
+  const webp400 = webpBase ? `${webpBase}-400w.webp` : '';
+
+  const [imgSrc, setImgSrc] = useState(webp400 || webp800 || primaryImage);
+  const [useSrcSet, setUseSrcSet] = useState(Boolean(webp400 && webp800));
 
   useEffect(() => {
-    setImgSrc(preferredImage || primaryImage);
-  }, [preferredImage, primaryImage]);
+    setImgSrc(webp400 || webp800 || primaryImage);
+    setUseSrcSet(Boolean(webp400 && webp800));
+  }, [webp400, webp800, primaryImage]);
 
   const handleImgError = useCallback(() => {
-    if (primaryImage && imgSrc !== primaryImage) {
+    setUseSrcSet(false);
+    if (imgSrc === webp400 && webp800) {
+      setImgSrc(webp800);
+    } else if (primaryImage && imgSrc !== primaryImage) {
       setImgSrc(primaryImage);
     }
-  }, [imgSrc, primaryImage]);
+  }, [imgSrc, webp400, webp800, primaryImage]);
 
   const activeShipping = Number(shippingUsd || 0);
   const totalAmount = (Number(v.price || 0) + activeShipping).toFixed(2);
@@ -319,7 +375,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
   // Google Pay (Production)
   useEffect(() => {
     let active = true;
-    if (!paymentSdkReady || !gpayContainerRef.current) return;
+    if (isMiniApp || !paymentSdkReady || !gpayContainerRef.current) return;
 
     const renderGPayButton = (paymentsApi) => {
       if (!active || !paymentsApi || !gpayContainerRef.current) return;
@@ -329,139 +385,168 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
           environment: 'PRODUCTION'
         });
 
-        const allowedPaymentMethods = [{
-          type: 'CARD',
-          parameters: {
-            allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'],
-            allowedCardNetworks: ['AMEX', 'DISCOVER', 'MASTERCARD', 'VISA'],
-            billingAddressRequired: true,
-            billingAddressParameters: { format: 'FULL' }
-          },
-          tokenizationSpecification: {
-            type: 'PAYMENT_GATEWAY',
+        const allowedPaymentMethods = [
+          {
+            type: 'CARD',
             parameters: {
-              gateway: 'paypal',
-              gatewayMerchantId: 'RCS Distribution and Retail, LLC'
+              allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'],
+              allowedCardNetworks: ['AMEX', 'DISCOVER', 'MASTERCARD', 'VISA'],
+              billingAddressRequired: true,
+              billingAddressParameters: { format: 'FULL' }
+            },
+            tokenizationSpecification: {
+              type: 'PAYMENT_GATEWAY',
+              parameters: {
+                gateway: 'paypal',
+                gatewayMerchantId: 'RCS Distribution and Retail, LLC'
+              }
             }
           }
-        }];
+        ];
 
-        paymentsClient.isReadyToPay({
-          apiVersion: 2,
-          apiVersionMinor: 0,
-          allowedPaymentMethods
-        }).then((response) => {
-          if (response.result && active && gpayContainerRef.current) {
-            gpayContainerRef.current.innerHTML = '';
+        paymentsClient
+          .isReadyToPay({
+            apiVersion: 2,
+            apiVersionMinor: 0,
+            allowedPaymentMethods
+          })
+          .then((response) => {
+            if (response.result && active && gpayContainerRef.current) {
+              gpayContainerRef.current.innerHTML = '';
 
-            const button = paymentsClient.createButton({
-              buttonColor: 'white',
-              buttonType: 'buy',
-              buttonRadius: 4,
-              buttonBorderType: 'default_border',
-              buttonSizeMode: 'fill',
-              onClick: () => {
-                if (busyRef.current) return;
-                onOrderError('');
+              const button = paymentsClient.createButton({
+                buttonColor: 'white',
+                buttonType: 'buy',
+                buttonRadius: 4,
+                buttonBorderType: 'default_border',
+                buttonSizeMode: 'fill',
+                onClick: () => {
+                  if (busyRef.current) return;
+                  onOrderError('');
 
-                const currentShipping = shippingRef.current;
-                const currentItem = priceRef.current;
-                const selectedCountry =
-                  currentShipping?.country && ALLOWED_COUNTRIES.includes(currentShipping.country)
-                    ? currentShipping.country
-                    : 'US';
+                  const currentShipping = shippingRef.current;
+                  const currentItem = priceRef.current;
+                  const selectedCountry =
+                    currentShipping?.country && ALLOWED_COUNTRIES.includes(currentShipping.country)
+                      ? currentShipping.country
+                      : 'US';
 
-                if (typeof window.gtag === 'function') {
-                  window.gtag('event', 'add_to_cart', {
-                    currency: 'USD',
-                    value: currentItem.totalAmount,
-                    items: [{ item_id: String(currentItem.variantId), item_name: currentItem.productName, price: currentItem.variantPrice, quantity: 1 }]
-                  });
-                  window.gtag('event', 'begin_checkout', {
-                    currency: 'USD',
-                    value: currentItem.totalAmount,
-                    items: [{ item_id: String(currentItem.variantId), item_name: currentItem.productName, price: currentItem.variantPrice, quantity: 1 }]
-                  });
-                }
-
-                paymentsClient.loadPaymentData({
-                  apiVersion: 2,
-                  apiVersionMinor: 0,
-                  allowedPaymentMethods,
-                  transactionInfo: {
-                    totalPriceStatus: 'FINAL',
-                    totalPrice: currentItem.totalAmount,
-                    currencyCode: 'USD',
-                    countryCode: selectedCountry,
-                    checkoutOption: 'COMPLETE_IMMEDIATE_PURCHASE'
-                  },
-                  merchantInfo: {
-                    merchantId: 'BCR2DN6DWL4NDOR2',
-                    merchantName: 'RCS Distribution and Retail, LLC'
-                  },
-                  emailRequired: true,
-                  shippingAddressRequired: true,
-                  shippingAddressParameters: {
-                    phoneNumberRequired: true,
-                    allowedCountryCodes: ALLOWED_COUNTRIES
-                  }
-                }).then(async (paymentData) => {
-                  if (!paymentData?.paymentMethodData?.tokenizationData?.token) {
-                    onOrderError('Missing payment authorization token from Google Pay.');
-                    return;
+                  if (typeof window.gtag === 'function') {
+                    window.gtag('event', 'add_to_cart', {
+                      currency: 'USD',
+                      value: currentItem.totalAmount,
+                      items: [
+                        {
+                          item_id: String(currentItem.variantId),
+                          item_name: currentItem.productName,
+                          price: currentItem.variantPrice,
+                          quantity: 1
+                        }
+                      ]
+                    });
+                    window.gtag('event', 'begin_checkout', {
+                      currency: 'USD',
+                      value: currentItem.totalAmount,
+                      items: [
+                        {
+                          item_id: String(currentItem.variantId),
+                          item_name: currentItem.productName,
+                          price: currentItem.variantPrice,
+                          quantity: 1
+                        }
+                      ]
+                    });
                   }
 
-                  await runWithLock(async () => {
-                    try {
-                      const result = await call('/api/merch/paypal-gpay-checkout', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                          productKey: String(currentItem.variantId),
-                          variantId: currentItem.variantId,
-                          productName: currentItem.productName,
-                          amount: currentItem.totalAmount,
-                          countryCode: selectedCountry,
-                          shippingDetails: {
-                            ...currentShipping,
-                            country: selectedCountry
-                          },
-                          paymentData
-                        })
-                      });
-
-                      const orderId = result.orderId || ('RCS-' + Date.now());
-
-                      if (typeof window.gtag === 'function') {
-                        window.gtag('event', 'purchase', {
-                          transaction_id: orderId,
-                          value: currentItem.totalAmount,
-                          currency: 'USD',
-                          items: [{ item_id: String(currentItem.variantId), item_name: currentItem.productName, price: currentItem.variantPrice, quantity: 1 }]
-                        });
+                  paymentsClient
+                    .loadPaymentData({
+                      apiVersion: 2,
+                      apiVersionMinor: 0,
+                      allowedPaymentMethods,
+                      transactionInfo: {
+                        totalPriceStatus: 'FINAL',
+                        totalPrice: currentItem.totalAmount,
+                        currencyCode: 'USD',
+                        countryCode: selectedCountry,
+                        checkoutOption: 'COMPLETE_IMMEDIATE_PURCHASE'
+                      },
+                      merchantInfo: {
+                        merchantId: 'BCR2DN6DWL4NDOR2',
+                        merchantName: 'RCS Distribution and Retail, LLC'
+                      },
+                      emailRequired: true,
+                      shippingAddressRequired: true,
+                      shippingAddressParameters: {
+                        phoneNumberRequired: true,
+                        allowedCountryCodes: ALLOWED_COUNTRIES
+                      }
+                    })
+                    .then(async (paymentData) => {
+                      if (!paymentData?.paymentMethodData?.tokenizationData?.token) {
+                        onOrderError('Missing payment authorization token from Google Pay.');
+                        return;
                       }
 
-                      onOrderSuccess({
-                        productName: currentItem.productName,
-                        price: currentItem.totalAmount,
-                        orderId
-                      });
-                    } catch (apiErr) {
-                      onOrderError(apiErr.message || 'Payment authorization failed.');
-                    }
-                  });
-                }).catch((err) => {
-                  if (err.statusCode !== 'CANCELED') {
-                    console.error('GPay Error:', err);
-                    onOrderError('Google Pay checkout could not be completed.');
-                  }
-                });
-              }
-            });
+                      await runWithLock(async () => {
+                        try {
+                          const result = await call('/api/merch/paypal-gpay-checkout', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              productKey: String(currentItem.variantId),
+                              variantId: currentItem.variantId,
+                              productName: currentItem.productName,
+                              amount: currentItem.totalAmount,
+                              countryCode: selectedCountry,
+                              shippingDetails: {
+                                ...currentShipping,
+                                country: selectedCountry
+                              },
+                              paymentData
+                            })
+                          });
 
-            gpayContainerRef.current.appendChild(button);
-          }
-        }).catch((err) => console.error('Google Pay Readiness Error:', err));
+                          const orderId = result.orderId || 'RCS-' + Date.now();
+
+                          if (typeof window.gtag === 'function') {
+                            window.gtag('event', 'purchase', {
+                              transaction_id: orderId,
+                              value: currentItem.totalAmount,
+                              currency: 'USD',
+                              items: [
+                                {
+                                  item_id: String(currentItem.variantId),
+                                  item_name: currentItem.productName,
+                                  price: currentItem.variantPrice,
+                                  quantity: 1
+                                }
+                              ]
+                            });
+                          }
+
+                          onOrderSuccess({
+                            productName: currentItem.productName,
+                            price: currentItem.totalAmount,
+                            orderId
+                          });
+                        } catch (apiErr) {
+                          onOrderError(apiErr.message || 'Payment authorization failed.');
+                        }
+                      });
+                    })
+                    .catch((err) => {
+                      if (err.statusCode !== 'CANCELED') {
+                        console.error('GPay Error:', err);
+                        onOrderError('Google Pay checkout could not be completed.');
+                      }
+                    });
+                }
+              });
+
+              gpayContainerRef.current.appendChild(button);
+            }
+          })
+          .catch((err) => console.error('Google Pay Readiness Error:', err));
       } catch (e) {
         console.error('GPay Init Exception:', e);
       }
@@ -487,98 +572,108 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
       if (!active || !paypal?.Buttons || !paypalContainerRef.current) return;
       paypalContainerRef.current.innerHTML = '';
 
-      paypal.Buttons({
-        style: {
-          layout: 'horizontal',
-          color: 'blue',
-          shape: 'rect',
-          label: 'paypal',
-          height: 38
-        },
-        onClick: (_data, actions) => {
-          onOrderError('');
-          if (busyRef.current) return actions.reject();
-          const shippingErr = validateShipping(shippingRef.current);
-          if (shippingErr) {
-            onOrderError(shippingErr);
-            return actions.reject();
-          }
-          return actions.resolve();
-        },
-        createOrder: async () => {
-          const shippingErr = validateShipping(shippingRef.current);
-          if (shippingErr) {
-            onOrderError(shippingErr);
-            throw new Error(shippingErr);
-          }
-
-          const currentItem = priceRef.current;
-          const countryCode = String(shippingRef.current.country || 'US').trim().toUpperCase();
-          const created = await call('/api/create-paypal-order', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              productKey: String(currentItem.variantId),
-              countryCode,
-              shippingDetails: shippingRef.current
-            })
-          });
-
-          if (!created?.id) {
-            throw new Error('PayPal order ID was not returned by the server.');
-          }
-          return created.id;
-        },
-        onApprove: async (data) => {
-          const shippingErr = validateShipping(shippingRef.current);
-          if (shippingErr) {
-            onOrderError(shippingErr);
-            return;
-          }
-
-          const currentItem = priceRef.current;
-          await runWithLock(async () => {
-            try {
-              const captured = await call('/api/capture-paypal-order', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  orderID: data.orderID,
-                  shippingDetails: shippingRef.current
-                })
-              });
-
-              const orderId = captured.orderId || captured.id || data.orderID;
-
-              if (typeof window.gtag === 'function') {
-                window.gtag('event', 'purchase', {
-                  transaction_id: orderId,
-                  value: currentItem.totalAmount,
-                  currency: 'USD',
-                  items: [{ item_id: String(currentItem.variantId), item_name: currentItem.productName, price: currentItem.variantPrice, quantity: 1 }]
-                });
-              }
-
-              onOrderSuccess({
-                productName: currentItem.productName,
-                price: currentItem.totalAmount,
-                orderId
-              });
-            } catch (err) {
-              onOrderError(err.message || 'PayPal capture failed.');
+      paypal
+        .Buttons({
+          style: {
+            layout: 'horizontal',
+            color: 'blue',
+            shape: 'rect',
+            label: 'paypal',
+            height: 38
+          },
+          onClick: (_data, actions) => {
+            onOrderError('');
+            if (busyRef.current) return actions.reject();
+            const shippingErr = validateShipping(shippingRef.current);
+            if (shippingErr) {
+              onOrderError(shippingErr);
+              return actions.reject();
             }
-          });
-        },
-        onCancel: () => {
-          onOrderError('PayPal checkout was canceled before payment authorization.');
-        },
-        onError: (err) => {
-          console.error('PayPal Button Error:', err);
-          onOrderError('PayPal checkout encountered an error.');
-        }
-      }).render(paypalContainerRef.current).catch((err) => {
-        console.error('PayPal Render Error:', err);
-      });
+            return actions.resolve();
+          },
+          createOrder: async () => {
+            const shippingErr = validateShipping(shippingRef.current);
+            if (shippingErr) {
+              onOrderError(shippingErr);
+              throw new Error(shippingErr);
+            }
+
+            const currentItem = priceRef.current;
+            const countryCode = String(shippingRef.current.country || 'US').trim().toUpperCase();
+            const created = await call('/api/create-paypal-order', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                productKey: String(currentItem.variantId),
+                countryCode,
+                shippingDetails: shippingRef.current
+              })
+            });
+
+            if (!created?.id) {
+              throw new Error('PayPal order ID was not returned by the server.');
+            }
+            return created.id;
+          },
+          onApprove: async (data) => {
+            const shippingErr = validateShipping(shippingRef.current);
+            if (shippingErr) {
+              onOrderError(shippingErr);
+              return;
+            }
+
+            const currentItem = priceRef.current;
+            await runWithLock(async () => {
+              try {
+                const captured = await call('/api/capture-paypal-order', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    orderID: data.orderID,
+                    shippingDetails: shippingRef.current
+                  })
+                });
+
+                const orderId = captured.orderId || captured.id || data.orderID;
+
+                if (typeof window.gtag === 'function') {
+                  window.gtag('event', 'purchase', {
+                    transaction_id: orderId,
+                    value: currentItem.totalAmount,
+                    currency: 'USD',
+                    items: [
+                      {
+                        item_id: String(currentItem.variantId),
+                        item_name: currentItem.productName,
+                        price: currentItem.variantPrice,
+                        quantity: 1
+                      }
+                    ]
+                  });
+                }
+
+                onOrderSuccess({
+                  productName: currentItem.productName,
+                  price: currentItem.totalAmount,
+                  orderId
+                });
+              } catch (err) {
+                onOrderError(err.message || 'PayPal capture failed.');
+              }
+            });
+          },
+          onCancel: () => {
+            onOrderError('PayPal checkout was canceled before payment authorization.');
+          },
+          onError: (err) => {
+            console.error('PayPal Button Error:', err);
+            onOrderError('PayPal checkout encountered an error.');
+          }
+        })
+        .render(paypalContainerRef.current)
+        .catch((err) => {
+          console.error('PayPal Render Error:', err);
+        });
     });
 
     return () => {
@@ -616,14 +711,19 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
     });
   };
 
+  const isAboveFold = index < 2;
+
   return (
     <article style={S.card}>
       <img
         src={imgSrc}
+        srcSet={useSrcSet ? `${webp400} 400w, ${webp800} 800w` : undefined}
+        sizes={useSrcSet ? '(max-width: 640px) 50vw, 240px' : undefined}
         alt={p.name}
         width={400}
         height={400}
-        loading={index === 0 ? 'eager' : 'lazy'}
+        loading={isAboveFold ? 'eager' : 'lazy'}
+        decoding={isAboveFold ? 'sync' : 'async'}
         fetchPriority={index === 0 ? 'high' : 'auto'}
         onError={handleImgError}
         style={S.img}
@@ -654,7 +754,18 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
         )}
 
         <div style={S.payStack}>
-          <div ref={gpayContainerRef} style={S.gpayWrap} />
+          {isMiniApp ? (
+            <a
+              href="https://web3-social-connect.web.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={S.browserFallbackBtn}
+            >
+              Google Pay: Open in Browser
+            </a>
+          ) : (
+            <div ref={gpayContainerRef} style={S.gpayWrap} />
+          )}
           <div ref={paypalContainerRef} style={S.paypalWrap}>
             {!PAYPAL_CLIENT_ID && (
               <button
@@ -679,7 +790,9 @@ export default function MerchandiseStore() {
 
   const ensurePaymentSdkLoaded = useCallback(() => {
     setPaymentSdkReady(true);
-    loadGooglePaySdk();
+    if (!isMiniAppEnvironment()) {
+      loadGooglePaySdk();
+    }
     if (PAYPAL_CLIENT_ID) {
       loadPayPalSdk(PAYPAL_CLIENT_ID);
     }
@@ -698,11 +811,12 @@ export default function MerchandiseStore() {
 
   useEffect(() => {
     let active = true;
+    let liveLoaded = false;
 
     fetch('/merch-snapshot.json')
       .then((res) => (res.ok ? res.json() : null))
       .then((snapshot) => {
-        if (active && Array.isArray(snapshot?.products) && snapshot.products.length > 0) {
+        if (active && !liveLoaded && Array.isArray(snapshot?.products) && snapshot.products.length > 0) {
           setData(snapshot);
         }
       })
@@ -715,6 +829,7 @@ export default function MerchandiseStore() {
       .then((r) => (r.ok ? r.json() : null))
       .then((live) => {
         if (active && Array.isArray(live?.products) && live.products.length > 0) {
+          liveLoaded = true;
           setData(live);
         }
       })
@@ -728,9 +843,9 @@ export default function MerchandiseStore() {
     };
   }, []);
 
-  const updateShippingField = (field, value) => {
+  const updateShippingField = useCallback((field, value) => {
     setShippingDetails((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
   const selectedShippingUsd = getShippingUsd(shippingDetails.country);
 
@@ -739,7 +854,8 @@ export default function MerchandiseStore() {
 
     const itemListElement = data.products.map((p, idx) => {
       const firstVariant = Array.isArray(p.variants) && p.variants.length > 0 ? p.variants[0] : null;
-      const imgPath = p.image ? p.image.replace(/\.png$/i, '.webp') : '';
+      const webpBase = getWebpBase(p.image);
+      const imgPath = webpBase ? `${webpBase}.webp` : p.image;
       return {
         '@type': 'ListItem',
         position: idx + 1,
@@ -747,7 +863,7 @@ export default function MerchandiseStore() {
           '@type': 'Product',
           name: p.name,
           sku: String(firstVariant?.id || p.id),
-          image: toAbsoluteUrl(imgPath || p.image),
+          image: toAbsoluteUrl(imgPath),
           brand: {
             '@type': 'Brand',
             name: 'RCS Sovereign'
@@ -775,7 +891,7 @@ export default function MerchandiseStore() {
     });
   }, [data]);
 
-  const products = Array.isArray(data?.products) ? data.products : [];
+  const products = useMemo(() => (Array.isArray(data?.products) ? data.products : []), [data]);
 
   return (
     <div
@@ -869,6 +985,7 @@ export default function MerchandiseStore() {
               Item: {completedOrder.productName} (${completedOrder.price} USD)
             </p>
             <button
+              type="button"
               onClick={() => setCompletedOrder(null)}
               style={{
                 padding: '8px 16px',
@@ -907,4 +1024,3 @@ export default function MerchandiseStore() {
     </div>
   );
 }
-
