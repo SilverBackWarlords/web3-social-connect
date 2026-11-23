@@ -1,4 +1,81 @@
-<!-- Primary SEO & Search Metadata -->
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- Preload LCP Image -->
+    <link rel="preload" as="image" href="/merch/black-glossy-mug.webp" fetchpriority="high" />
+
+    <!-- Preconnect to Backend API -->
+    <link rel="preconnect" href="https://web3-social-connect.onrender.com" />
+
+    <!-- Critical Inline Styles (Eliminates render-blocking CSS request) -->
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { background: #06080d; margin: 0; color: #f8fafc; overflow-x: hidden; font-family: Inter, system-ui, -apple-system, sans-serif; }
+      @keyframes marquee {
+        0% { transform: translateX(0%); }
+        100% { transform: translateX(-100%); }
+      }
+    </style>
+
+    <!-- Google Tag Manager (Deferred until user interaction or explicit consent) -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){ dataLayer.push(arguments); }
+      gtag('js', new Date());
+
+      gtag('consent', 'default', {
+        ad_storage: 'denied',
+        analytics_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
+        region: ['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IE','IS','IT','LV','LI','LT','LU','MT','NL','NO','PL','PT','RO','SK','SI','ES','SE','GB'],
+        wait_for_update: 500
+      });
+
+      let tagsLoaded = false;
+      function loadGoogleTags() {
+        if (tagsLoaded) return;
+        const allowedHostnames = [
+          'web3-social-connect.web.app',
+          'geminidappcompanion.blogspot.com',
+          'web3-social-connect.onrender.com',
+          'localhost'
+        ];
+        if (!allowedHostnames.includes(window.location.hostname)) return;
+
+        tagsLoaded = true;
+        const gtmScript = document.createElement('script');
+        gtmScript.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-KPM7M3R9';
+        gtmScript.async = true;
+        document.head.appendChild(gtmScript);
+      }
+
+      window.updateConsentMode = function(granted) {
+        const state = granted ? 'granted' : 'denied';
+        gtag('consent', 'update', {
+          ad_storage: state,
+          analytics_storage: state,
+          ad_user_data: state,
+          ad_personalization: state
+        });
+        if (granted) loadGoogleTags();
+      };
+
+      try {
+        if (localStorage.getItem('rcs_consent_v2') === 'granted') {
+          window.addEventListener('load', () => setTimeout(loadGoogleTags, 1500), { once: true });
+        }
+      } catch {}
+
+      ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(evt =>
+        window.addEventListener(evt, loadGoogleTags, { once: true, passive: true })
+      );
+    </script>
+
+    <!-- Primary SEO & Search Metadata -->
     <title>RCS Sovereign Store | Black Friday Merch, Apparel &amp; Gifts</title>
     <meta name="title" content="RCS Sovereign Store | Black Friday Merch, Apparel &amp; Gifts" />
     <meta name="description" content="Shop Black Friday &amp; holiday deals on ready-to-ship apparel, insulated drinkware, and sovereign merch. Fast shipping &amp; easy checkout on Base L2." />
@@ -54,3 +131,17 @@
       "priceRange": "$$"
     }
     </script>
+
+    <!-- App & Mobile PWA Icons -->
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="RCS Store" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#06080d" />
+  </head>
+  <body>
+    <main id="root"></main>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
