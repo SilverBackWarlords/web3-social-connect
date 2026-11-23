@@ -223,7 +223,7 @@ export default function App() {
   const handleShareCast = async () => {
     const castText = `⚡ Syncing Fleet Swarm on @geminidapp!\n\n📡 Node Mesh: Active (${
       20 + Math.floor(tapCount * 3)
-    } nodes)\n\nExplore Sovereign Store on Base L2:`;
+    } nodes)\n\nExplore Sovereign Hub on Base L2:`;
     const composeUrl = `https://warpcast.com/~/compose?text=${encodeURIComponent(
       castText
     )}&embeds[]=${encodeURIComponent(MINI_APP_URL)}`;
@@ -263,74 +263,37 @@ export default function App() {
           boxSizing: "border-box",
         }}
       >
-        {/* 🛍️ Enterprise Black Friday & Holiday Announcement Bar */}
+        {/* 🚀 Clean Moving Ticker (High Contrast) */}
         <div
-          role="region"
-          aria-label="Black Friday and Holiday Promotions"
           style={{
-            background:
-              "linear-gradient(90deg, rgba(14, 165, 233, 0.16) 0%, rgba(15, 23, 42, 0.96) 50%, rgba(56, 189, 248, 0.16) 100%)",
-            border: "1px solid rgba(56, 189, 248, 0.45)",
-            padding: "10px 16px",
-            fontSize: "12.5px",
-            color: "#e0f2fe",
-            marginBottom: "18px",
-            borderRadius: "10px",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "12px",
-            boxShadow: "0 8px 24px rgba(2, 132, 199, 0.14)",
+            background: "#0f172a",
+            border: "1px solid rgba(56, 189, 248, 0.3)",
+            padding: "8px 12px",
+            fontSize: "12px",
+            color: "#7dd3fc",
+            overflow: "hidden",
+            whiteSpace: "nowrap",
+            marginBottom: "20px",
+            borderRadius: "8px",
+            minHeight: "34px",
+            boxSizing: "border-box",
           }}
         >
           <div
             style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "10px",
-              flexWrap: "wrap",
+              display: "inline-block",
+              animation: "marquee 25s linear infinite",
+              paddingLeft: "100%",
             }}
           >
-            <span
-              style={{
-                background: "linear-gradient(135deg, #0284c7, #38bdf8)",
-                color: "#06080d",
-                fontWeight: "800",
-                fontSize: "11px",
-                letterSpacing: "0.06em",
-                textTransform: "uppercase",
-                padding: "3px 8px",
-                borderRadius: "999px",
-              }}
-            >
-              Black Friday &amp; Holiday Drop
-            </span>
-            <span style={{ fontWeight: "600", color: "#f8fafc" }}>
-              Ready-to-ship sovereign apparel, insulated drinkware &amp; gift
-              drops — $5.00 flat US shipping.
-            </span>
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "14px",
-              fontSize: "11.5px",
-              color: "#94a3b8",
-            }}
-          >
-            <span>RCS Distribution &amp; Retail, LLC</span>
-            <span style={{ color: "#38bdf8", fontWeight: "600" }}>
-              {serverStatus === "Online (Base L2 Active)"
-                ? "Base L2 & Checkout Ready"
-                : serverStatus}
-            </span>
+            ⚡ BASE L2 MAINNET: ACTIVE &bull; OFFICIAL MERCHANDISE STORE
+            &bull; RUNTIME: {surface.toUpperCase()} &bull; DAEMON:{" "}
+            {serverStatus} &bull; RCS DISTRIBUTION AND RETAIL, LLC — DETROIT,
+            MI
           </div>
         </div>
 
-        {/* 🛡️ Storefront Header Navigation */}
+        {/* 🛡️ Header Navigation */}
         <header
           style={{
             display: "flex",
@@ -350,17 +313,17 @@ export default function App() {
               style={{
                 color: "#38bdf8",
                 margin: "0 0 4px 0",
-                fontSize: "clamp(1.35rem, 3vw, 1.85rem)",
+                fontSize: "clamp(1.3rem, 3vw, 1.8rem)",
                 fontWeight: "800",
                 letterSpacing: "-0.02em",
               }}
             >
-              RCS Sovereign Store &bull; Holiday &amp; Black Friday Collection
+              ⚡ Sovereign Hub &bull; Base L2 Terminal
             </h1>
-            <p style={{ margin: 0, fontSize: "13.5px", color: "#cbd5e1" }}>
+            <p style={{ margin: 0, fontSize: "13px", color: "#94a3b8" }}>
               {fcContext?.user
-                ? `Signed in via Farcaster as @${fcContext.user.username || fcContext.user.fid} — Ready-to-ship merch, apparel & drinkware`
-                : "Official ready-to-ship merchandise, apparel & insulated drinkware — Shop direct or connect a Base L2 wallet"}
+                ? `Connected as @${fcContext.user.username || fcContext.user.fid}`
+                : "Official Merchandise & Web3 Ecosystem — Get the Farcaster app or connect a wallet"}
             </p>
           </div>
 
@@ -391,7 +354,7 @@ export default function App() {
                 flexShrink: 0,
               }}
             >
-              🔔 Drop Alerts
+              🔔 Enable Notifications
             </button>
 
             <button
@@ -430,68 +393,66 @@ export default function App() {
                   flexShrink: 0,
                 }}
               >
-                🔮 Share Cast
+                🔮 Share Status
               </button>
             )}
 
             <div style={{ position: "relative", flexShrink: 0, zIndex: 30 }}>
-              {isConnected && address ? (
-                <div
-                  style={{ display: "flex", alignItems: "center", gap: "8px" }}
-                >
-                  <span
-                    style={{
-                      background: "rgba(15, 23, 42, 0.9)",
-                      color: "#7dd3fc",
-                      border: "1px solid rgba(56, 189, 248, 0.45)",
-                      padding: "8px 12px",
-                      borderRadius: "8px",
-                      fontSize: "12px",
-                      fontWeight: "bold",
-                      fontFamily: "monospace",
-                    }}
-                  >
-                    {`${address.slice(0, 6)}...${address.slice(-4)}`}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => disconnect()}
-                    style={{
-                      background: "rgba(30, 41, 59, 0.9)",
-                      color: "#e2e8f0",
-                      border: "1px solid #475569",
-                      padding: "8px 12px",
-                      borderRadius: "8px",
-                      fontSize: "12px",
-                      fontWeight: "600",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Disconnect
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    disabled={isConnecting}
-                    onClick={() => setWalletMenuOpen((prev) => !prev)}
-                    style={{
-                      background: "linear-gradient(135deg, #0284c7, #2563eb)",
-                      color: "#fff",
-                      border: "1px solid #38bdf8",
-                      padding: "8px 14px",
-                      borderRadius: "8px",
-                      fontSize: "12px",
-                      fontWeight: "bold",
-                      cursor: isConnecting ? "wait" : "pointer",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {isConnecting ? "Connecting..." : "Connect Wallet"}
-                  </button>
+          {isConnected && address ? (
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <span
+                style={{
+                  background: "rgba(15, 23, 42, 0.9)",
+                  color: "#7dd3fc",
+                  border: "1px solid rgba(56, 189, 248, 0.45)",
+                  padding: "8px 12px",
+                  borderRadius: "8px",
+                  fontSize: "12px",
+                  fontWeight: "bold",
+                  fontFamily: "monospace",
+                }}
+              >
+                {`${address.slice(0, 6)}...${address.slice(-4)}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => disconnect()}
+                style={{
+                  background: "rgba(30, 41, 59, 0.9)",
+                  color: "#e2e8f0",
+                  border: "1px solid #475569",
+                  padding: "8px 12px",
+                  borderRadius: "8px",
+                  fontSize: "12px",
+                  fontWeight: "600",
+                  cursor: "pointer",
+                }}
+              >
+                Disconnect
+              </button>
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={isConnecting}
+                onClick={() => setWalletMenuOpen((prev) => !prev)}
+                style={{
+                  background: "linear-gradient(135deg, #0284c7, #2563eb)",
+                  color: "#fff",
+                  border: "1px solid #38bdf8",
+                  padding: "8px 14px",
+                  borderRadius: "8px",
+                  fontSize: "12px",
+                  fontWeight: "bold",
+                  cursor: isConnecting ? "wait" : "pointer",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {isConnecting ? "Connecting..." : "Connect Wallet"}
+              </button>
 
-                  {walletMenuOpen && (
+              {walletMenuOpen && (
                     <div
                       style={{
                         position: "fixed",
@@ -595,17 +556,17 @@ export default function App() {
                       </div>
                     </div>
                   )}
-                </>
-              )}
-            </div>
+            </>
+          )}
+        </div>
           </div>
         </header>
 
-        {/* 📜 Optional Cipher / Identity Notice (Only when explicitly requested) */}
-        {showIdentityRules && !hasIdentity && (
+        {/* 📜 Quest & Identity Rules Notice for Unconnected Visitors */}
+        {(showIdentityRules || !hasIdentity) && (
           <div
             style={{
-              background: "rgba(15, 23, 42, 0.92)",
+              background: "rgba(15, 23, 42, 0.9)",
               border: "1px solid rgba(168, 85, 247, 0.55)",
               borderRadius: "12px",
               padding: "16px 20px",
@@ -626,8 +587,8 @@ export default function App() {
                   marginBottom: "6px",
                 }}
               >
-                📜 Midday Cipher &amp; Mini App Rewards: Farcaster Account or
-                Wallet Required
+                📜 Midday Cipher Rules: Farcaster Account or Connected Wallet
+                Required
               </strong>
               <p
                 style={{
@@ -637,10 +598,11 @@ export default function App() {
                   lineHeight: 1.5,
                 }}
               >
-                Shopping the store works right away. To claim daily cipher
-                rewards (<strong>+50.00 Sovereign Gold</strong>) or save
-                progress, open in <strong>Farcaster / Warpcast</strong> or
-                connect a wallet in the header above.
+                Each daily cipher can be claimed once per Farcaster account or
+                connected wallet to track{" "}
+                <strong>+50.00 Sovereign Gold</strong> rewards fairly. Open in{" "}
+                <strong>Farcaster / Warpcast</strong> or select a wallet
+                connector in the header above.
               </p>
             </div>
             <div
@@ -651,22 +613,6 @@ export default function App() {
                 flexWrap: "wrap",
               }}
             >
-              <button
-                type="button"
-                onClick={() => setShowIdentityRules(false)}
-                style={{
-                  background: "transparent",
-                  color: "#94a3b8",
-                  border: "1px solid #475569",
-                  padding: "8px 12px",
-                  borderRadius: "8px",
-                  fontSize: "12px",
-                  fontWeight: "600",
-                  cursor: "pointer",
-                }}
-              >
-                Dismiss
-              </button>
               <button
                 type="button"
                 onClick={openFarcasterApp}
@@ -711,7 +657,7 @@ export default function App() {
               transition: "all 0.2s",
             }}
           >
-            🛍️ Store &amp; Merchandise
+            🛍️ Store & Merchandise
           </button>
           <button
             type="button"
