@@ -32,7 +32,7 @@ export function buildBlogHtml(briefingData = {}) {
   const ctaLabel = briefingData.ctaLabel || 'Open Sovereign Hub →';
   const ctaUrl =
     briefingData.ctaUrl ||
-    '[https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=post_to_home_cta](https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=post_to_home_cta)';
+    'https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=post_to_home_cta';
 
   return `
     <div style="background:#090d16; border:1px solid #1e293b; border-radius:12px; padding:28px; font-family:'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color:#e2e8f0; max-width:720px; margin:0 auto; box-shadow: 0 10px 30px rgba(0,0,0,0.45);">
@@ -69,9 +69,9 @@ export function buildBlogHtml(briefingData = {}) {
 
       <div style="border-top:1px dashed #334155; padding-top:18px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
         <span style="font-size:0.8rem; color:#94a3b8; width:100%; margin-bottom:4px; font-weight:600;">Verified Hub &amp; Checkout Channels:</span>
-        <a href="[https://farcaster.xyz/geminidapp](https://farcaster.xyz/geminidapp)" style="background:transparent; border:1px solid #00c0ff; padding:8px 14px; color:#38bdf8; text-transform:uppercase; font-weight:700; border-radius:6px; text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;" target="_blank" rel="noopener noreferrer">🌐 Farcaster</a>
-        <a href="[https://web3-social-connect.web.app/?utm_source=blogger&amp;utm_medium=referral&amp;utm_campaign=post_to_home_cta](https://web3-social-connect.web.app/?utm_source=blogger&amp;utm_medium=referral&amp;utm_campaign=post_to_home_cta)" style="background:transparent; border:1px solid #fbbf24; padding:8px 14px; color:#fbbf24; text-transform:uppercase; font-weight:700; border-radius:6px; text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;" target="_blank" rel="noopener noreferrer">👑 Sovereign Mini App</a>
-        <a href="[https://www.paypal.biz/rcsdistribution1](https://www.paypal.biz/rcsdistribution1)" style="background:rgba(0, 112, 186, 0.15); border:1px solid #0070ba; padding:8px 14px; color:#38bdf8; text-transform:uppercase; font-weight:700; border-radius:6px; text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;" target="_blank" rel="noopener noreferrer">💳 PayPal Business</a>
+        <a href="https://farcaster.xyz/geminidapp" style="background:transparent; border:1px solid #00c0ff; padding:8px 14px; color:#38bdf8; text-transform:uppercase; font-weight:700; border-radius:6px; text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;" target="_blank" rel="noopener noreferrer">🌐 Farcaster</a>
+        <a href="https://web3-social-connect.web.app/?utm_source=blogger&amp;utm_medium=referral&amp;utm_campaign=post_to_home_cta" style="background:transparent; border:1px solid #fbbf24; padding:8px 14px; color:#fbbf24; text-transform:uppercase; font-weight:700; border-radius:6px; text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;" target="_blank" rel="noopener noreferrer">👑 Sovereign Mini App</a>
+        <a href="https://www.paypal.biz/rcsdistribution1" style="background:rgba(0, 112, 186, 0.15); border:1px solid #0070ba; padding:8px 14px; color:#38bdf8; text-transform:uppercase; font-weight:700; border-radius:6px; text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;" target="_blank" rel="noopener noreferrer">💳 PayPal Business</a>
       </div>
     </div>
   `.trim();
