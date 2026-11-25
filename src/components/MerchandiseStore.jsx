@@ -330,8 +330,9 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
   const v = variants.find((x) => String(x.id) === vid) || variants[0];
   const primaryImage = p.image || '';
   const webpBase = getWebpBase(primaryImage);
-  const webp800 = webpBase ? `${webpBase}.webp` : '';
-  const webp400 = webpBase ? `${webpBase}-400w.webp` : '';
+  const cleanBase = webpBase ? webpBase.replace(/-400w$/, '') : '';
+    const webp800 = cleanBase ? `${cleanBase}.webp` : '';
+    const webp400 = cleanBase ? `${cleanBase}-400w.webp` : '';
 
   const [imgSrc, setImgSrc] = useState(webp400 || webp800 || primaryImage);
   const [useSrcSet, setUseSrcSet] = useState(Boolean(webp400 && webp800));

@@ -929,24 +929,12 @@ export default function App() {
         </footer>
 
         <Suspense fallback={null}>
-
-
-          <Suspense fallback={null}>
-
-
-
-            <SalesBotWidget
+          <SalesBotWidget
           fcContext={fcContext}
           onNavigateTab={setActiveTab}
           onEnableNotifications={handleEnableNotifications}
           onShareCast={handleShareCast}
         />
-
-
-
-          </Suspense>
-
-
         </Suspense>
       </div>
     </div>
