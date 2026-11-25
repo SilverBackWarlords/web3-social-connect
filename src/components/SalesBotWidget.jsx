@@ -299,6 +299,17 @@ export default function SalesBotWidget({
   );
 
   useEffect(() => {
+    if (!variants.some((v) => String(v.id) === String(selectedVariantId))) {
+      setSelectedVariantId(String(variants[0].id));
+    }
+  }, [variants, selectedVariantId]);
+
+  const activeVariant = useMemo(
+    () => variants.find((v) => String(v.id) === String(selectedVariantId)) || variants[0],
+    [variants, selectedVariantId]
+  );
+
+useEffect(() => {
     if (!selectedProduct?.id) return;
     setViewedHistory((prev) => {
       const next = [
@@ -314,17 +325,6 @@ export default function SalesBotWidget({
       return next;
     });
   }, [selectedProduct?.id, selectedProduct?.name, activeVariant?.price, selectedProduct?.variants]);
-
-  useEffect(() => {
-    if (!variants.some((v) => String(v.id) === String(selectedVariantId))) {
-      setSelectedVariantId(String(variants[0].id));
-    }
-  }, [variants, selectedVariantId]);
-
-  const activeVariant = useMemo(
-    () => variants.find((v) => String(v.id) === String(selectedVariantId)) || variants[0],
-    [variants, selectedVariantId]
-  );
 
   const unitPrice = Number(activeVariant?.price || 0);
   const shippingUsd = getShippingUsd(countryCode);
