@@ -1,7 +1,10 @@
 import dotenv from "dotenv";
 import { publishBriefingToBlog } from "./bloggerPublisher.js";
 
-dotenv.config({ override: true });
+if (!globalThis.__sovereignEnvLoaded) {
+  dotenv.config({ override: true });
+  globalThis.__sovereignEnvLoaded = true;
+}
 
 const FEATURE_PILLARS = [
   {
@@ -136,9 +139,9 @@ async function generateAgentBriefing(geminiKey, model, pillar, customTopic) {
   const aiResponse = await fetch(aiUrl, {
     method: "POST",
     headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": geminiKey
-      },
+      "Content-Type": "application/json",
+      "x-goog-api-key": geminiKey
+    },
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: {

@@ -8,7 +8,10 @@ import { sendEvent } from './sendGaEvent.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-dotenv.config({ path: path.resolve(__dirname, '.env'), override: true });
+if (!globalThis.__sovereignEnvLoaded) {
+  dotenv.config({ path: path.resolve(__dirname, '.env'), override: true });
+  globalThis.__sovereignEnvLoaded = true;
+}
 
 function loadTokenData(tokenPath) {
   if (process.env.BLOGGER_TOKEN_JSON) {
