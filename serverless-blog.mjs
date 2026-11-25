@@ -1,22 +1,150 @@
 import dotenv from "dotenv";
-import fetch from "node-fetch";
 import { publishBriefingToBlog } from "./bloggerPublisher.js";
 
-dotenv.config();
+dotenv.config({ override: true });
 
-async function generateBriefingText(geminiKey, model) {
-  const prompt =
-    "Write a beginner friendly micro-blog post titled Scaling Corporate Capital with Decentralized Data Nodes. Explain that web3 social connect tracks gold, and curation pays a 10 percent royalty distribution.";
+const FEATURE_PILLARS = [
+  {
+    key: "shopping_assistant",
+    label: "Shopping Assistant & Fast Storefront",
+    ctaText: "Try the Shopping Assistant →",
+    ctaUrl: "https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=assistant_launch",
+    angle:
+      "Highlight the new interactive Shopping Assistant in Gemini DApp Companion—how it helps shoppers browse gear, jump between sections, check regional shipping (US $5.00, Canada $8.50, International $12.99), and checkout cleanly via Google Pay, PayPal Business, or Base L2 on a fast, lazy-loaded storefront."
+  },
+  {
+    key: "cipher_quest_gold",
+    label: "Midday Cipher Quest & Gold Points",
+    ctaText: "Play Midday Cipher Quest →",
+    ctaUrl: "https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=cipher_quest",
+    angle:
+      "Encourage daily engagement with the Midday Cipher Quest (+50.00 Sovereign Gold), tap-to-earn participation, and per-user identity isolation via Farcaster FID or Base wallet address."
+  },
+  {
+    key: "base_l2_miniapp",
+    label: "Base L2 Mini App & On-Chain Rails",
+    ctaText: "Launch Base L2 Hub →",
+    ctaUrl: "https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=base_l2_hub",
+    angle:
+      "Explain how the Farcaster Mini App (FID 3342325) on Base Mainnet connects social discovery with on-chain utility (RCS SOVEREIGN CONNECT and USDC) alongside express fiat checkout."
+  },
+  {
+    key: "nodes_gold_curation",
+    label: "Decentralized Data Nodes, Gold Tracking & Curation",
+    ctaText: "Explore Sovereign Hub →",
+    ctaUrl: "https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=nodes_curation",
+    angle:
+      "Explain in clear, beginner-friendly terms how web3-social-connect scales corporate capital with decentralized data nodes, tracks gold signals, and rewards curation with a 10% royalty distribution."
+  }
+];
 
-  const aiUrl =
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+function parseCliArgs(argv) {
+  const args = argv.slice(2);
+  let dryRun = false;
+  let featureArg = process.env.BLOG_FEATURE || "";
+  let customTopic = process.env.BLOG_TOPIC || "";
+  const freeText = [];
 
-  console.log(`🧠 Querying live Gemini engine (${model})...`);
+  for (let i = 0; i < args.length; i += 1) {
+    const token = args[i];
+    if (token === "--dry-run") {
+      dryRun = true;
+    } else if (token === "--feature" && args[i + 1]) {
+      featureArg = args[++i];
+    } else if (token.startsWith("--feature=")) {
+      featureArg = token.split("=").slice(1).join("=");
+    } else if (token === "--topic" && args[i + 1]) {
+      customTopic = args[++i];
+    } else if (token.startsWith("--topic=")) {
+      customTopic = token.split("=").slice(1).join("=");
+    } else {
+      freeText.push(token);
+    }
+  }
+
+  if (!customTopic && freeText.length > 0) {
+    customTopic = freeText.join(" ");
+  }
+
+  return { dryRun, featureArg, customTopic };
+}
+
+function selectPillar(featureArg) {
+  if (featureArg) {
+    const normalized = featureArg.trim().toLowerCase();
+    const match = FEATURE_PILLARS.find(
+      (p) =>
+        p.key.toLowerCase() === normalized ||
+        p.key.toLowerCase().includes(normalized) ||
+        p.label.toLowerCase().includes(normalized)
+    );
+    if (match) return match;
+  }
+
+  // Rotate deterministically by day-of-year so every day highlights a different feature
+  const now = new Date();
+  const startOfYear = new Date(now.getFullYear(), 0, 0);
+  const dayOfYear = Math.floor((now - startOfYear) / 86_400_000);
+  return FEATURE_PILLARS[dayOfYear % FEATURE_PILLARS.length];
+}
+
+function sanitizeHtmlFragment(raw) {
+  let text = raw.trim();
+
+  // Strip ```html ... ``` fences if present
+  text = text.replace(/^```(?:html)?\s*/i, "").replace(/\s*```$/i, "").trim();
+
+  // If the model returned plain text or Markdown instead of HTML tags, format cleanly
+  const hasHtmlTags = /<\/?(p|h[2-4]|ul|ol|li|strong|em|a|div|section)\b/i.test(text);
+  if (!hasHtmlTags) {
+    const blocks = text.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+    text = blocks
+      .map((block) => {
+        const escaped = block
+          .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+          .replace(/\*(.+?)\*/g, "<em>$1</em>")
+          .replace(/\n/g, "<br>");
+        return `<p>${escaped}</p>`;
+      })
+      .join("\n");
+  } else {
+    // Strip inline color/background styles so dark-theme contrast stays intact
+    text = text.replace(/\sstyle="[^"]*(?:color|background)[^"]*"/gi, "");
+  }
+
+  return text;
+}
+
+async function generateAgentBriefing(geminiKey, model, pillar, customTopic) {
+  const focusInstruction = customTopic
+    ? `Custom Focus / Announcement: ${customTopic}\nAlso weave in how it connects to the broader web3-social-connect hub (Shopping Assistant, Storefront, Midday Cipher Quest & Gold points, and Base L2 Mini App).`
+    : `Featured Pillar: ${pillar.label}\nAngle: ${pillar.angle}`;
+
+  const prompt = [
+    "You are the autonomous growth and community agent for web3-social-connect (Gemini DApp Companion, operated by RCS DISTRIBUTION & RETAIL, LLC).",
+    "Write a sharp, engaging, beginner-friendly daily micro-blog post (around 180-260 words) designed to drive daily return visits and hands-on feature exploration.",
+    focusInstruction,
+    "Rules:",
+    "- Return ONLY clean HTML body markup using <p>, <h3>, <ul>, <li>, and <strong> tags (no <html>/<body> wrappers, no ``` fences, and NO inline color or background styles).",
+    "- Include a short 'Today's Action Step' bullet or closing line inviting readers to try the feature right away.",
+    "- Keep tone energetic, clear, and practical—no hype fluff."
+  ].join("\n");
+
+  const aiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+  console.log(`🧠 Querying Gemini agent (${model}) for [${pillar.key}]...`);
   const aiResponse = await fetch(aiUrl, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": geminiKey
+      },
     body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }]
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.75,
+        maxOutputTokens: 1800
+      }
     })
   });
 
@@ -30,35 +158,56 @@ async function generateBriefingText(geminiKey, model) {
     throw new Error(`Gemini API error: ${aiJson.error.message}`);
   }
 
-  const generatedText = aiJson.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
-  if (!generatedText) {
+  const rawText = aiJson.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+  if (!rawText) {
     throw new Error("Empty response returned from Gemini");
   }
 
-  return generatedText;
+  const cleanHtml = sanitizeHtmlFragment(rawText);
+  const dateStr = new Date().toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric"
+  });
+
+  const title = customTopic
+    ? `⚡ ${customTopic.slice(0, 72)} — ${dateStr}`
+    : `⚡ ${pillar.label} — ${dateStr}`;
+
+  return {
+    title,
+    bodyText: `${cleanHtml}\n<p><strong>Operated by RCS DISTRIBUTION &amp; RETAIL, LLC.</strong></p>`,
+    featureKey: pillar.key,
+    highlightTitle: `⚡ ${pillar.label}`,
+    highlightText: pillar.angle,
+    ctaLabel: pillar.ctaText,
+    ctaUrl: pillar.ctaUrl
+  };
 }
 
 async function runDecentralizedMarketingAgent() {
   const bloggerRequired = process.env.BLOGGER_REQUIRED !== "false";
+  const { dryRun, featureArg, customTopic } = parseCliArgs(process.argv);
 
   try {
-    console.log("🤖 Activating Gemini-Powered Social AI Agent...");
+    console.log("🤖 Activating Sovereign Hub Agentic Briefing Engine...");
     const geminiKey = process.env.GEMINI_API_KEY;
     if (!geminiKey) {
       throw new Error("Missing GEMINI_API_KEY in environment or .env");
     }
 
     const model = process.env.GEMINI_MODEL || "gemini-3-flash-preview";
-    const generatedText = await generateBriefingText(geminiKey, model);
+    const pillar = selectPillar(featureArg);
+    const payload = await generateAgentBriefing(geminiKey, model, pillar, customTopic);
 
-    const formattedBody = generatedText
-      .replace(/\n{2,}/g, "</p><p>")
-      .replace(/\n/g, "<br>");
-
-    const payload = {
-      title: `🔱 Scaling Corporate Capital with Decentralized Data Nodes — ${new Date().toLocaleDateString()}`,
-      bodyText: `<p>${formattedBody}</p><p><strong>Operations via RCS DISTRIBUTION &amp; RETAIL, LLC.</strong></p>`
-    };
+    if (dryRun) {
+      console.log("\n--- DRY RUN PREVIEW (Not Published) ---");
+      console.log("Title:", payload.title);
+      console.log("Feature:", payload.featureKey);
+      console.log("CTA:", payload.ctaLabel, "->", payload.ctaUrl);
+      console.log("Body:\n", payload.bodyText);
+      process.exit(0);
+    }
 
     try {
       await publishBriefingToBlog(payload);

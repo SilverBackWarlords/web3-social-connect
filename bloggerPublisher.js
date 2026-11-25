@@ -8,7 +8,7 @@ import { sendEvent } from './sendGaEvent.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-dotenv.config({ path: path.resolve(__dirname, '.env') });
+dotenv.config({ path: path.resolve(__dirname, '.env'), override: true });
 
 function loadTokenData(tokenPath) {
   if (process.env.BLOGGER_TOKEN_JSON) {
@@ -20,6 +20,60 @@ function loadTokenData(tokenPath) {
   return null;
 }
 
+export function buildBlogHtml(briefingData = {}) {
+  const timestamp = new Date().toLocaleString();
+  const highlightTitle = briefingData.highlightTitle || '⚡ Sovereign Hub & Base L2 Utility';
+  const highlightText =
+    briefingData.highlightText ||
+    'Meet the Shopping Assistant, play Midday Cipher Quest (+50.00 Sovereign Gold), and explore the Base L2 Mini App with Google Pay, PayPal Business, and on-chain checkout.';
+  const ctaLabel = briefingData.ctaLabel || 'Open Sovereign Hub →';
+  const ctaUrl =
+    briefingData.ctaUrl ||
+    '[https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=post_to_home_cta](https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=post_to_home_cta)';
+
+  return `
+    <div style="background:#090d16; border:1px solid #1e293b; border-radius:12px; padding:28px; font-family:'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color:#e2e8f0; max-width:720px; margin:0 auto; box-shadow: 0 10px 30px rgba(0,0,0,0.45);">
+      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center; border-bottom:1px solid #334155; padding-bottom:16px; margin-bottom:24px;">
+        <div>
+          <span style="background:rgba(0, 192, 255, 0.15); color:#38bdf8; font-size:0.75rem; font-weight:800; padding:6px 12px; border-radius:20px; text-transform:uppercase; letter-spacing:1.5px; border:1px solid rgba(0, 192, 255, 0.35);">🟢 BASE L2 ACTIVE</span>
+        </div>
+        <div style="font-size:0.8rem; color:#94a3b8; font-family:monospace;">
+          ${timestamp}
+        </div>
+      </div>
+
+      <div style="margin-bottom:24px; font-size:1.02rem; line-height:1.7; color:#f8fafc;">
+        ${briefingData.bodyText || ''}
+      </div>
+
+      <div style="background:#0f172a; border-left:4px solid #00c0ff; border-radius:0 8px 8px 0; padding:16px 20px; margin-bottom:24px;">
+        <p style="margin:0 0 6px 0; font-size:0.85rem; font-weight:700; color:#38bdf8; text-transform:uppercase; letter-spacing:1px;">${highlightTitle}</p>
+        <p style="margin:0; font-size:0.92rem; color:#cbd5e1; line-height:1.55;">
+          ${highlightText}
+        </p>
+      </div>
+
+      <div style="margin-bottom:24px; padding:18px; border:1px solid #334155; border-radius:10px; background:#0f172a;">
+        <h4 style="margin:0 0 8px 0; color:#fbbf24; font-size:1rem;">🚀 Daily Hub Loop: Assistant, Cipher &amp; Merch</h4>
+        <p style="margin:0 0 14px 0; color:#e2e8f0; line-height:1.55; font-size:0.94rem;">
+          Use the <strong>Shopping Assistant</strong> for quick item discovery, claim today's <strong>Midday Cipher Quest</strong> (+50.00 Gold), and check out with <strong>Google Pay</strong>, <strong>PayPal Business</strong>, or <strong>Base L2</strong>.
+        </p>
+        <a href="${ctaUrl}"
+           style="display:inline-block; padding:10px 16px; border-radius:8px; background:#fbbf24; color:#0f172a; font-weight:700; text-decoration:none; font-size:0.9rem;" target="_blank" rel="noopener noreferrer">
+          ${ctaLabel}
+        </a>
+      </div>
+
+      <div style="border-top:1px dashed #334155; padding-top:18px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+        <span style="font-size:0.8rem; color:#94a3b8; width:100%; margin-bottom:4px; font-weight:600;">Verified Hub &amp; Checkout Channels:</span>
+        <a href="[https://farcaster.xyz/geminidapp](https://farcaster.xyz/geminidapp)" style="background:transparent; border:1px solid #00c0ff; padding:8px 14px; color:#38bdf8; text-transform:uppercase; font-weight:700; border-radius:6px; text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;" target="_blank" rel="noopener noreferrer">🌐 Farcaster</a>
+        <a href="[https://web3-social-connect.web.app/?utm_source=blogger&amp;utm_medium=referral&amp;utm_campaign=post_to_home_cta](https://web3-social-connect.web.app/?utm_source=blogger&amp;utm_medium=referral&amp;utm_campaign=post_to_home_cta)" style="background:transparent; border:1px solid #fbbf24; padding:8px 14px; color:#fbbf24; text-transform:uppercase; font-weight:700; border-radius:6px; text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;" target="_blank" rel="noopener noreferrer">👑 Sovereign Mini App</a>
+        <a href="[https://www.paypal.biz/rcsdistribution1](https://www.paypal.biz/rcsdistribution1)" style="background:rgba(0, 112, 186, 0.15); border:1px solid #0070ba; padding:8px 14px; color:#38bdf8; text-transform:uppercase; font-weight:700; border-radius:6px; text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;" target="_blank" rel="noopener noreferrer">💳 PayPal Business</a>
+      </div>
+    </div>
+  `.trim();
+}
+
 export async function publishBriefingToBlog(briefingData) {
   const blogId = process.env.BLOGGER_BLOG_ID || "5334208007255152285";
   const clientId = process.env.BLOGGER_CLIENT_ID;
@@ -28,51 +82,8 @@ export async function publishBriefingToBlog(briefingData) {
   const apiSecret = process.env.GA4_API_SECRET || process.env.API_SECRET;
   const tokenPath = path.resolve(__dirname, 'blogger_token.json');
 
-  const timestamp = new Date().toLocaleString();
-  const title = briefingData.title || `🔱 Sovereign Hub Update — ${new Date().toLocaleDateString()}`;
-  const htmlContent = `
-    <div style="background:#090d16; border:1px solid #1e293b; border-radius:12px; padding:28px; font-family:'Inter', system-ui, -apple-system, sans-serif; color:#e2e8f0 !important; max-width:720px; margin:0 auto; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:16px; margin-bottom:24px;">
-        <div>
-          <span style="background:rgba(0, 192, 255, 0.15); color:#00c0ff !important; font-size:0.75rem; font-weight:800; padding:6px 12px; border-radius:20px; text-transform:uppercase; letter-spacing:1.5px; border:1px solid rgba(0, 192, 255, 0.3);">🟢 BASE L2 ACTIVE</span>
-        </div>
-        <div style="font-size:0.8rem; color:#94a3b8 !important; font-family:monospace;">
-          TIMESTAMP: ${timestamp}
-        </div>
-      </div>
-
-      <div style="margin-bottom:28px;">
-        <div style="font-size:1.05rem; line-height:1.7; color:#f8fafc !important; font-weight:400; margin:0;">
-          ${briefingData.bodyText}
-        </div>
-      </div>
-
-      <div style="background:#0f172a; border-left:4px solid #00c0ff; border-radius:0 8px 8px 0; padding:16px 20px; margin-bottom:28px;">
-        <p style="margin:0 0 8px 0; font-size:0.85rem; font-weight:700; color:#38bdf8 !important; text-transform:uppercase; letter-spacing:1px;">⚡ Sovereign Hub &amp; Base L2 Utility</p>
-        <p style="margin:0; font-size:0.9rem; color:#cbd5e1 !important; line-height:1.5;">
-          Play Midday Cipher Quest, stack Gold points, and explore the Sovereign Hub Mini App on Base L2 with seamless Google Pay, PayPal Business, and on-chain checkout support.
-        </p>
-      </div>
-
-      <div style="border-top:1px dashed #334155; padding-top:20px; margin-top:10px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-        <span style="font-size:0.8rem; color:#94a3b8 !important; width:100%; margin-bottom:4px; font-weight:600;">Verified Communication &amp; Checkout Links:</span>
-        <a href="https://farcaster.xyz/geminidapp" style="background:transparent; border:1px solid #00c0ff; padding:8px 16px; color:#00c0ff !important; text-transform:uppercase; font-weight:700; border-radius:6px; text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;" target="_blank">🌐 Farcaster</a>
-        <a href="https://web3-social-connect.web.app/?utm_source=blogger&amp;utm_medium=referral&amp;utm_campaign=post_to_home_cta" style="background:transparent; border:1px solid #fbbf24; padding:8px 16px; color:#fbbf24 !important; text-transform:uppercase; font-weight:700; border-radius:6px; text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;" target="_blank">👑 Sovereign Mini App</a>
-        <a href="https://www.paypal.biz/rcsdistribution1" style="background:rgba(0, 112, 186, 0.15); border:1px solid #0070ba; padding:8px 16px; color:#38bdf8 !important; text-transform:uppercase; font-weight:700; border-radius:6px; text-decoration:none; font-size:0.75rem; letter-spacing:0.5px;" target="_blank">💳 PayPal Business</a>
-      </div>
-
-      <div style="margin-top:20px; padding:16px; border:1px solid #334155; border-radius:10px; background:#0f172a;">
-        <h4 style="margin:0 0 8px 0; color:#fbbf24;">⚡ Explore the Sovereign Hub &amp; Daily Cipher</h4>
-        <p style="margin:0 0 12px 0; color:#e2e8f0; line-height:1.5;">
-          Catch today's <strong>Daily Cipher</strong>, launch the Base L2 Mini App tools, or pick up <strong>Sovereign Hub</strong> gear directly from the main hub.
-        </p>
-        <a href="https://web3-social-connect.web.app/?utm_source=blogger&amp;utm_medium=referral&amp;utm_campaign=post_to_home_cta"
-           style="display:inline-block; padding:10px 14px; border-radius:8px; background:#fbbf24; color:#0f172a; font-weight:bold; text-decoration:none;" target="_blank">
-          Open Sovereign Hub →
-        </a>
-      </div>
-    </div>
-  `;
+  const title = briefingData.title || `⚡ Sovereign Hub Update — ${new Date().toLocaleDateString()}`;
+  const htmlContent = buildBlogHtml(briefingData);
 
   if (!blogId || !clientId || !clientSecret) {
     throw new Error("Missing BLOGGER_BLOG_ID, BLOGGER_CLIENT_ID, or BLOGGER_CLIENT_SECRET");
@@ -96,6 +107,7 @@ export async function publishBriefingToBlog(briefingData) {
     oAuth2Client.setCredentials(tokenData);
 
     oAuth2Client.on('tokens', (tokens) => {
+      if (!tokens || (!tokens.access_token && !tokens.refresh_token)) return;
       const updatedTokens = { ...tokenData, ...tokens };
       if (fs.existsSync(path.dirname(tokenPath))) {
         fs.writeFileSync(tokenPath, JSON.stringify(updatedTokens, null, 2), 'utf8');
@@ -122,7 +134,8 @@ export async function publishBriefingToBlog(briefingData) {
         {
           post_status: 'success',
           platform: 'blogger',
-          network: 'base_l2'
+          network: 'base_l2',
+          feature: briefingData.featureKey || 'general'
         },
         { measurementId, apiSecret }
       );
@@ -134,7 +147,7 @@ export async function publishBriefingToBlog(briefingData) {
     fs.mkdirSync(draftsDir, { recursive: true });
     fs.writeFileSync(
       path.join(draftsDir, 'latest-blogger-post.html'),
-      `<!-- Title: ${title} -->\n${htmlContent.trim()}\n`,
+      `<!-- Title: ${title} -->\n${htmlContent}\n`,
       'utf8'
     );
     console.error("💾 Saved fallback HTML post to drafts/latest-blogger-post.html");
@@ -145,11 +158,11 @@ export async function publishBriefingToBlog(briefingData) {
 export const publishCryptoMatrixToBlog = publishBriefingToBlog;
 
 if (process.argv[1] === __filename && process.argv[2]) {
-  const smartphoneRawInput = process.argv[2];
+  const smartphoneRawInput = process.argv.slice(2).join(' ');
 
   const mockPayload = {
-    title: `📡 Sovereign Node Broadcast — ${new Date().toLocaleDateString()}`,
-    bodyText: smartphoneRawInput
+    title: `⚡ Sovereign Node Broadcast — ${new Date().toLocaleDateString()}`,
+    bodyText: `<p>${smartphoneRawInput}</p>`
   };
 
   publishBriefingToBlog(mockPayload).catch(err => {
