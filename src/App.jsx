@@ -1,7 +1,7 @@
 import React, { useState, useEffect, lazy, Suspense } from "react";
 import { useAccount, useConnect, useDisconnect } from "wagmi";
 import MerchandiseStore from "./components/MerchandiseStore";
-import SalesBotWidget from "./components/SalesBotWidget";
+const SalesBotWidget = lazy(() => import("./components/SalesBotWidget"));
 import { Web3Backend } from "./api-client";
 
 const SovereignSettings = lazy(() => import("./components/SovereignSettings"));
@@ -106,7 +106,8 @@ export default function App() {
             }
           });
 
-      setTimeout(runHealth, 3500);
+      const scheduleHealth = () => setTimeout(runHealth, 5000);
+        if (document.readyState === "complete") { scheduleHealth(); } else { window.addEventListener("load", scheduleHealth, { once: true }); }
     }
 
     initApp();
@@ -927,12 +928,26 @@ export default function App() {
           </p>
         </footer>
 
-        <SalesBotWidget
+        <Suspense fallback={null}>
+
+
+          <Suspense fallback={null}>
+
+
+
+            <SalesBotWidget
           fcContext={fcContext}
           onNavigateTab={setActiveTab}
           onEnableNotifications={handleEnableNotifications}
           onShareCast={handleShareCast}
         />
+
+
+
+          </Suspense>
+
+
+        </Suspense>
       </div>
     </div>
   );
