@@ -360,7 +360,7 @@ function getShippingUsd(countryCode) {
   return 12.99; // All other international destinations
 }
 
-const CATALOG_PRICES = {
+const FALLBACK_CATALOG_PRICES = {
   '5619140698': { name: 'Stainless steel tumbler', price: 28.34 },
   '5619140696': { name: 'Black Glossy Mug / 15 oz', price: 11.87 },
   '5619140694': { name: 'Tapered stainless steel tumbler', price: 32.46 },
@@ -391,13 +391,107 @@ const CATALOG_PRICES = {
   '5619140666': { name: 'Unisex classic tee / 4XL', price: 20.07 },
   '5619140667': { name: 'Unisex classic tee / 5XL', price: 22.67 },
   '5619140654': { name: 'Copper Vacuum Insulated Bottle', price: 33.97 },
-  '5619140616': { name: 'Scented soy candle', price: 15.50 }
+  '5619140616': { name: 'Scented soy candle', price: 14.95 }
 };
+
+function buildCatalogLookup() {
+  const prices = { ...FALLBACK_CATALOG_PRICES };
+  const aliasToSku = {};
+
+  for (const [variantId] of Object.entries(prices)) {
+    aliasToSku[variantId.toLowerCase()] = variantId;
+  }
+
+  const slugToFallbackSku = {
+    "stainless-steel-tumbler": "5619140698",
+    "black-glossy-mug": "5619140696",
+    "tapered-stainless-steel-tumbler": "5619140694",
+    "unisex-garment-dyed-vintage-hoodie": "5619140682",
+    "dad-hat": "5619140681",
+    "laptop-sleeve": "5619140679",
+    "white-glossy-mug": "5619140668",
+    "unisex-classic-tee": "5619140660",
+    "copper-vacuum-insulated-bottle": "5619140654",
+    "scented-soy-candle": "5619140616"
+  };
+
+  for (const [slug, vId] of Object.entries(slugToFallbackSku)) {
+    if (prices[vId]) {
+      aliasToSku[slug] = vId;
+      aliasToSku[`/merch/${slug}`] = vId;
+    }
+  }
+
+  try {
+    const hereDir = typeof __dirname !== "undefined"
+      ? __dirname
+      : path.dirname(fileURLToPath(import.meta.url));
+
+    const candidates = [
+      path.join(hereDir, "products.printful.json"),
+      path.resolve("products.printful.json"),
+      path.join(hereDir, "public", "merch-snapshot.json"),
+      path.resolve("public", "merch-snapshot.json")
+    ];
+
+    let pfData = null;
+    for (const candidate of candidates) {
+      if (fs.existsSync(candidate)) {
+        const parsed = JSON.parse(fs.readFileSync(candidate, "utf8"));
+        const list = Array.isArray(parsed) ? parsed : parsed?.products;
+        if (Array.isArray(list) && list.length > 0) {
+          pfData = Array.isArray(parsed) ? { products: parsed } : parsed;
+          break;
+        }
+      }
+    }
+
+    if (pfData?.products) {
+      for (const prod of pfData.products) {
+        const slug = String(prod.id || "").trim().toLowerCase();
+        const variants = Array.isArray(prod.variants) ? prod.variants : [];
+
+        for (let i = 0; i < variants.length; i++) {
+          const v = variants[i];
+          const vId = String(v.sync_variant_id || v.id || "").trim();
+          const vPrice = Number(v.price);
+
+          if (vId && Number.isFinite(vPrice) && vPrice > 0) {
+            prices[vId] = { name: v.name || prod.name, price: vPrice };
+            aliasToSku[vId.toLowerCase()] = vId;
+
+            if (v.sku) {
+              aliasToSku[String(v.sku).trim().toLowerCase()] = vId;
+            }
+            if (slug && (!aliasToSku[slug] || i === 0)) {
+              aliasToSku[slug] = vId;
+              aliasToSku[`/merch/${slug}`] = vId;
+            }
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("[catalog] Using built-in catalog fallback:", err.message);
+  }
+
+  return { prices, aliasToSku };
+}
+
+const { prices: CATALOG_PRICES, aliasToSku: CATALOG_ALIAS_TO_SKU } = buildCatalogLookup();
+
+function resolveCatalogSku(rawInput) {
+  const cleaned = String(rawInput || "").trim();
+  if (!cleaned) return "";
+  if (CATALOG_PRICES[cleaned]) return cleaned;
+  return CATALOG_ALIAS_TO_SKU[cleaned.toLowerCase()] || cleaned;
+}
 
 // 1. Create PayPal Order Endpoint (Server-Enforced Regional Pricing)
 app.post('/api/create-paypal-order', safeCheckoutLimiter, async (req, res) => {
   try {
-    const sku = String(req.body?.productKey || '').trim();
+    const rawKey = req.body?.productKey || req.body?.variantId || req.body?.sku || '';
+    const sku = resolveCatalogSku(rawKey);
     const countryCode = String(req.body?.countryCode || req.body?.shippingDetails?.country || 'US').trim().toUpperCase();
     const catalogItem = CATALOG_PRICES[sku];
 
@@ -458,7 +552,7 @@ app.post('/api/create-paypal-order', safeCheckoutLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Failed to retrieve PayPal approval URL.' });
     }
 
-    return res.json({ id: order.id, url: approveLink, shippingUsd, totalPrice });
+    return res.json({ id: order.id, url: approveLink, sku, shippingUsd, totalPrice });
   } catch (err) {
     console.error('[paypal] Order Creation Exception:', err);
     return res.status(500).json({ error: 'Internal checkout error.' });
@@ -505,7 +599,7 @@ app.post('/api/capture-paypal-order', safeCheckoutLimiter, async (req, res) => {
     }
 
     const purchaseUnit = captureData.purchase_units?.[0];
-    const verifiedSku = String(purchaseUnit?.reference_id || '').trim();
+    const verifiedSku = resolveCatalogSku(purchaseUnit?.reference_id || '');
     const catalogItem = CATALOG_PRICES[verifiedSku];
 
     if (!catalogItem) {

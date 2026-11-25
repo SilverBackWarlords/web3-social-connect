@@ -1,105 +1,229 @@
 {
-  "shippingUsd": "5.00",
+  "generatedAt": "2026-11-25T04:58:43.802Z",
   "products": [
     {
       "id": "stainless-steel-tumbler",
       "name": "Stainless steel tumbler",
-      "image": "/merch/stainless-steel-tumbler.webp",
+      "image": "/merch/stainless-steel-tumbler-400w.webp",
       "variants": [
-        { "id": 5619140698, "name": "Stainless steel tumbler", "price": "28.34" }
+        {
+          "id": 5619140698,
+          "name": "Stainless steel tumbler",
+          "price": "28.34"
+        }
       ]
     },
     {
       "id": "black-glossy-mug",
       "name": "Black Glossy Mug",
-      "image": "/merch/black-glossy-mug.webp",
+      "image": "/merch/black-glossy-mug-400w.webp",
       "variants": [
-        { "id": 5619140696, "name": "Black Glossy Mug / 15 oz", "price": "11.87" }
+        {
+          "id": 5619140696,
+          "name": "Black Glossy Mug / 15 oz",
+          "price": "11.87"
+        }
       ]
     },
     {
       "id": "tapered-stainless-steel-tumbler",
       "name": "Tapered stainless steel tumbler",
-      "image": "/merch/tapered-stainless-steel-tumbler.webp",
+      "image": "/merch/tapered-stainless-steel-tumbler-400w.webp",
       "variants": [
-        { "id": 5619140694, "name": "Tapered stainless steel tumbler", "price": "32.46" }
+        {
+          "id": 5619140694,
+          "name": "Tapered stainless steel tumbler",
+          "price": "32.46"
+        }
       ]
     },
     {
       "id": "unisex-garment-dyed-vintage-hoodie",
       "name": "Unisex garment-dyed vintage hoodie",
-      "image": "/merch/unisex-garment-dyed-vintage-hoodie.webp",
+      "image": "/merch/unisex-garment-dyed-vintage-hoodie-400w.webp",
       "variants": [
-        { "id": 5619140682, "name": "Unisex garment-dyed vintage hoodie / G. Dyed Black Rock / S", "price": "62.40" },
-        { "id": 5619140683, "name": "Unisex garment-dyed vintage hoodie / G. Dyed Black Rock / M", "price": "62.40" },
-        { "id": 5619140684, "name": "Unisex garment-dyed vintage hoodie / G. Dyed Black Rock / L", "price": "62.40" },
-        { "id": 5619140685, "name": "Unisex garment-dyed vintage hoodie / G. Dyed Black Rock / XL", "price": "62.40" },
-        { "id": 5619140686, "name": "Unisex garment-dyed vintage hoodie / G. Dyed Black Rock / 2XL", "price": "65.00" },
-        { "id": 5619140687, "name": "Unisex garment-dyed vintage hoodie / G. Dyed Black Rock / 3XL", "price": "67.60" },
-        { "id": 5619140688, "name": "Unisex garment-dyed vintage hoodie / G. Dyed Blush / S", "price": "62.40" },
-        { "id": 5619140689, "name": "Unisex garment-dyed vintage hoodie / G. Dyed Blush / M", "price": "62.40" },
-        { "id": 5619140690, "name": "Unisex garment-dyed vintage hoodie / G. Dyed Blush / L", "price": "62.40" },
-        { "id": 5619140691, "name": "Unisex garment-dyed vintage hoodie / G. Dyed Blush / XL", "price": "62.40" },
-        { "id": 5619140692, "name": "Unisex garment-dyed vintage hoodie / G. Dyed Blush / 2XL", "price": "65.00" },
-        { "id": 5619140693, "name": "Unisex garment-dyed vintage hoodie / G. Dyed Blush / 3XL", "price": "67.60" }
+        {
+          "id": 5619140682,
+          "name": "Unisex garment-dyed vintage hoodie / G. Dyed Black Rock / S",
+          "price": "62.40"
+        },
+        {
+          "id": 5619140683,
+          "name": "Unisex garment-dyed vintage hoodie / G. Dyed Black Rock / M",
+          "price": "62.40"
+        },
+        {
+          "id": 5619140684,
+          "name": "Unisex garment-dyed vintage hoodie / G. Dyed Black Rock / L",
+          "price": "62.40"
+        },
+        {
+          "id": 5619140685,
+          "name": "Unisex garment-dyed vintage hoodie / G. Dyed Black Rock / XL",
+          "price": "62.40"
+        },
+        {
+          "id": 5619140686,
+          "name": "Unisex garment-dyed vintage hoodie / G. Dyed Black Rock / 2XL",
+          "price": "65.00"
+        },
+        {
+          "id": 5619140687,
+          "name": "Unisex garment-dyed vintage hoodie / G. Dyed Black Rock / 3XL",
+          "price": "67.60"
+        },
+        {
+          "id": 5619140688,
+          "name": "Unisex garment-dyed vintage hoodie / G. Dyed Blush / S",
+          "price": "62.40"
+        },
+        {
+          "id": 5619140689,
+          "name": "Unisex garment-dyed vintage hoodie / G. Dyed Blush / M",
+          "price": "62.40"
+        },
+        {
+          "id": 5619140690,
+          "name": "Unisex garment-dyed vintage hoodie / G. Dyed Blush / L",
+          "price": "62.40"
+        },
+        {
+          "id": 5619140691,
+          "name": "Unisex garment-dyed vintage hoodie / G. Dyed Blush / XL",
+          "price": "62.40"
+        },
+        {
+          "id": 5619140692,
+          "name": "Unisex garment-dyed vintage hoodie / G. Dyed Blush / 2XL",
+          "price": "65.00"
+        },
+        {
+          "id": 5619140693,
+          "name": "Unisex garment-dyed vintage hoodie / G. Dyed Blush / 3XL",
+          "price": "67.60"
+        }
       ]
     },
     {
       "id": "dad-hat",
       "name": "Dad hat",
-      "image": "/merch/dad-hat.webp",
+      "image": "/merch/dad-hat-400w.webp",
       "variants": [
-        { "id": 5619140681, "name": "Dad hat", "price": "19.42" }
+        {
+          "id": 5619140681,
+          "name": "Dad hat",
+          "price": "19.42"
+        }
       ]
     },
     {
       "id": "laptop-sleeve",
       "name": "Laptop Sleeve",
-      "image": "/merch/laptop-sleeve.webp",
+      "image": "/merch/laptop-sleeve-400w.webp",
       "variants": [
-        { "id": 5619140679, "name": "Laptop Sleeve / 13″", "price": "28.05" },
-        { "id": 5619140680, "name": "Laptop Sleeve / 15″", "price": "30.76" }
+        {
+          "id": 5619140679,
+          "name": "Laptop Sleeve / 13″",
+          "price": "28.05"
+        },
+        {
+          "id": 5619140680,
+          "name": "Laptop Sleeve / 15″",
+          "price": "30.76"
+        }
       ]
     },
     {
       "id": "white-glossy-mug",
       "name": "White glossy mug",
-      "image": "/merch/white-glossy-mug.webp",
+      "image": "/merch/white-glossy-mug-400w.webp",
       "variants": [
-        { "id": 5619140668, "name": "White glossy mug / 11 oz", "price": "7.89" },
-        { "id": 5619140669, "name": "White glossy mug / 15 oz", "price": "10.54" },
-        { "id": 5619140670, "name": "White glossy mug / 20 oz", "price": "12.60" }
+        {
+          "id": 5619140668,
+          "name": "White glossy mug / 11 oz",
+          "price": "7.89"
+        },
+        {
+          "id": 5619140669,
+          "name": "White glossy mug / 15 oz",
+          "price": "10.54"
+        },
+        {
+          "id": 5619140670,
+          "name": "White glossy mug / 20 oz",
+          "price": "12.60"
+        }
       ]
     },
     {
       "id": "unisex-classic-tee",
       "name": "Unisex classic tee",
-      "image": "/merch/unisex-classic-tee.webp",
+      "image": "/merch/unisex-classic-tee-400w.webp",
       "variants": [
-        { "id": 5619140660, "name": "Unisex classic tee / S", "price": "12.27" },
-        { "id": 5619140661, "name": "Unisex classic tee / M", "price": "12.27" },
-        { "id": 5619140662, "name": "Unisex classic tee / L", "price": "12.27" },
-        { "id": 5619140663, "name": "Unisex classic tee / XL", "price": "12.27" },
-        { "id": 5619140664, "name": "Unisex classic tee / 2XL", "price": "14.87" },
-        { "id": 5619140665, "name": "Unisex classic tee / 3XL", "price": "17.47" },
-        { "id": 5619140666, "name": "Unisex classic tee / 4XL", "price": "20.07" },
-        { "id": 5619140667, "name": "Unisex classic tee / 5XL", "price": "22.67" }
+        {
+          "id": 5619140660,
+          "name": "Unisex classic tee / S",
+          "price": "12.27"
+        },
+        {
+          "id": 5619140661,
+          "name": "Unisex classic tee / M",
+          "price": "12.27"
+        },
+        {
+          "id": 5619140662,
+          "name": "Unisex classic tee / L",
+          "price": "12.27"
+        },
+        {
+          "id": 5619140663,
+          "name": "Unisex classic tee / XL",
+          "price": "12.27"
+        },
+        {
+          "id": 5619140664,
+          "name": "Unisex classic tee / 2XL",
+          "price": "14.87"
+        },
+        {
+          "id": 5619140665,
+          "name": "Unisex classic tee / 3XL",
+          "price": "17.47"
+        },
+        {
+          "id": 5619140666,
+          "name": "Unisex classic tee / 4XL",
+          "price": "20.07"
+        },
+        {
+          "id": 5619140667,
+          "name": "Unisex classic tee / 5XL",
+          "price": "22.67"
+        }
       ]
     },
     {
       "id": "copper-vacuum-insulated-bottle",
       "name": "Copper Vacuum Insulated Bottle",
-      "image": "/merch/copper-vacuum-insulated-bottle.webp",
+      "image": "/merch/copper-vacuum-insulated-bottle-400w.webp",
       "variants": [
-        { "id": 5619140654, "name": "Copper Vacuum Insulated Bottle", "price": "33.97" }
+        {
+          "id": 5619140654,
+          "name": "Copper Vacuum Insulated Bottle",
+          "price": "33.97"
+        }
       ]
     },
     {
       "id": "scented-soy-candle",
       "name": "Scented soy candle",
-      "image": "/merch/scented-soy-candle.webp",
+      "image": "/merch/scented-soy-candle-400w.webp",
       "variants": [
-        { "id": 5619140616, "name": "Scented soy candle", "price": "15.50" }
+        {
+          "id": 5619140616,
+          "name": "Scented soy candle",
+          "price": "14.95"
+        }
       ]
     }
   ]

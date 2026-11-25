@@ -2,81 +2,81 @@
   {
     "id": "stainless-steel-tumbler",
     "title": "Stainless steel tumbler",
-    "description": "Stainless steel tumbler with a custom design. Insulated to keep drinks hot or cold.",
-    "price": 28.34,
-    "image": "https://images.printful.com/upload/product-catalog-img/5a/5af864146a482b7b253dbaf505f0a0d9_l",
-    "link": "https://web3-social-connect.web.app/merch/stainless-steel-tumbler"
+    "price": "28.34 USD",
+    "image": "https://web3-social-connect.web.app/merch/stainless-steel-tumbler-400w.webp",
+    "link": "https://web3-social-connect.web.app/merch/stainless-steel-tumbler",
+    "defaultSku": "5619140698"
   },
   {
     "id": "black-glossy-mug",
     "title": "Black Glossy Mug",
-    "description": "Black glossy mug with custom branding for daily use.",
-    "price": 16.50,
-    "image": "https://images.printful.com/upload/product-catalog-img/18/18151_l",
-    "link": "https://web3-social-connect.web.app/merch/black-glossy-mug"
+    "price": "11.87 USD",
+    "image": "https://web3-social-connect.web.app/merch/black-glossy-mug-400w.webp",
+    "link": "https://web3-social-connect.web.app/merch/black-glossy-mug",
+    "defaultSku": "5619140696"
   },
   {
     "id": "tapered-stainless-steel-tumbler",
-    "title": "Tapered Stainless Steel Tumbler",
-    "description": "Tapered insulated tumbler built for travel and durability.",
-    "price": 29.99,
-    "image": "https://images.printful.com/upload/product-catalog-img/c3/c3479a83a0058b29ea10c4f8069537bc_l",
-    "link": "https://web3-social-connect.web.app/merch/tapered-stainless-steel-tumbler"
+    "title": "Tapered stainless steel tumbler",
+    "price": "32.46 USD",
+    "image": "https://web3-social-connect.web.app/merch/tapered-stainless-steel-tumbler-400w.webp",
+    "link": "https://web3-social-connect.web.app/merch/tapered-stainless-steel-tumbler",
+    "defaultSku": "5619140694"
   },
   {
     "id": "unisex-garment-dyed-vintage-hoodie",
-    "title": "Unisex Garment-Dyed Vintage Hoodie",
-    "description": "Comfortable, premium vintage-wash hoodie with custom embroidery/print.",
-    "price": 48.00,
-    "image": "https://images.printful.com/upload/product-catalog-img/83/8354_l",
-    "link": "https://web3-social-connect.web.app/merch/unisex-garment-dyed-vintage-hoodie"
+    "title": "Unisex garment-dyed vintage hoodie",
+    "price": "62.40 USD",
+    "image": "https://web3-social-connect.web.app/merch/unisex-garment-dyed-vintage-hoodie-400w.webp",
+    "link": "https://web3-social-connect.web.app/merch/unisex-garment-dyed-vintage-hoodie",
+    "defaultSku": "5619140682"
   },
   {
     "id": "dad-hat",
-    "title": "Dad Hat",
-    "description": "Classic low-profile unstructured dad hat.",
-    "price": 22.00,
-    "image": "https://images.printful.com/upload/product-catalog-img/42/4282_l",
-    "link": "https://web3-social-connect.web.app/merch/dad-hat"
+    "title": "Dad hat",
+    "price": "19.42 USD",
+    "image": "https://web3-social-connect.web.app/merch/dad-hat-400w.webp",
+    "link": "https://web3-social-connect.web.app/merch/dad-hat",
+    "defaultSku": "5619140681"
   },
   {
     "id": "laptop-sleeve",
     "title": "Laptop Sleeve",
-    "description": "Protective, lightweight laptop sleeve featuring custom graphics.",
-    "price": 32.50,
-    "image": "https://images.printful.com/upload/product-catalog-img/2a/2a353_l",
-    "link": "https://web3-social-connect.web.app/merch/laptop-sleeve"
+    "price": "28.05 USD",
+    "image": "https://web3-social-connect.web.app/merch/laptop-sleeve-400w.webp",
+    "link": "https://web3-social-connect.web.app/merch/laptop-sleeve",
+    "defaultSku": "5619140679"
   },
   {
     "id": "white-glossy-mug",
-    "title": "White Glossy Mug",
-    "description": "Classic ceramic white glossy mug.",
-    "price": 15.00,
-    "image": "https://images.printful.com/upload/product-catalog-img/14/14980_l",
-    "link": "https://web3-social-connect.web.app/merch/white-glossy-mug"
+    "title": "White glossy mug",
+    "price": "7.89 USD",
+    "image": "https://web3-social-connect.web.app/merch/white-glossy-mug-400w.webp",
+    "link": "https://web3-social-connect.web.app/merch/white-glossy-mug",
+    "defaultSku": "5619140668"
   },
   {
     "id": "unisex-classic-tee",
-    "title": "Unisex Classic Tee",
-    "description": "Soft and durable 100% cotton classic t-shirt.",
-    "price": 24.00,
-    "image": "https://images.printful.com/upload/product-catalog-img/75/7510_l",
-    "link": "https://web3-social-connect.web.app/merch/unisex-classic-tee"
+    "title": "Unisex classic tee",
+    "price": "12.27 USD",
+    "image": "https://web3-social-connect.web.app/merch/unisex-classic-tee-400w.webp",
+    "link": "https://web3-social-connect.web.app/merch/unisex-classic-tee",
+    "defaultSku": "5619140660"
   },
   {
     "id": "copper-vacuum-insulated-bottle",
     "title": "Copper Vacuum Insulated Bottle",
-    "description": "High-performance vacuum insulated water bottle.",
-    "price": 31.00,
-    "image": "https://images.printful.com/upload/product-catalog-img/9a/9ae9a02379b1d9bf5ca61c4714dbf555_l",
-    "link": "https://web3-social-connect.web.app/merch/copper-vacuum-insulated-bottle"
+    "price": "33.97 USD",
+    "image": "https://web3-social-connect.web.app/merch/copper-vacuum-insulated-bottle-400w.webp",
+    "link": "https://web3-social-connect.web.app/merch/copper-vacuum-insulated-bottle",
+    "defaultSku": "5619140654"
   },
   {
     "id": "scented-soy-candle",
-    "title": "Scented Soy Candle",
-    "description": "Hand-poured soy wax candle with long-lasting scent.",
-    "price": 20.00,
-    "image": "https://images.printful.com/upload/product-catalog-img/2f/2f317_l",
-    "link": "https://web3-social-connect.web.app/merch/scented-soy-candle"
+    "title": "Scented soy candle",
+    "price": "14.95 USD",
+    "image": "https://web3-social-connect.web.app/merch/scented-soy-candle-400w.webp",
+    "link": "https://web3-social-connect.web.app/merch/scented-soy-candle",
+    "defaultSku": "5619140616"
   }
 ]
