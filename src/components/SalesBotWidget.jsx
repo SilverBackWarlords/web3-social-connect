@@ -12,6 +12,25 @@ const isLocalHost = () =>
 const API_BASE = isLocalHost() ? '' : ENV_API;
 const STORE_URL = 'https://web3-social-connect.web.app';
 const REMINDERS_STORAGE_KEY = 'rcs_buyer_reminders_v1';
+const VIEWED_STORAGE_KEY = 'rcs_buyer_viewed_v1';
+
+function loadViewedItems() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(VIEWED_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistViewedItems(items) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(VIEWED_STORAGE_KEY, JSON.stringify(items.slice(0, 12)));
+  } catch {}
+}
 
 const FALLBACK_PRODUCTS = [
   {
@@ -213,6 +232,7 @@ export default function SalesBotWidget({
   const [selectedVariantId, setSelectedVariantId] = useState(String(FALLBACK_PRODUCTS[0].variants[0].id));
   const [countryCode, setCountryCode] = useState('US');
   const [reminders, setReminders] = useState(() => loadSavedReminders());
+  const [viewedHistory, setViewedHistory] = useState(() => loadViewedItems());
   const [telemetryState, setTelemetryState] = useState('READY');
   const [promptInput, setPromptInput] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
@@ -277,6 +297,23 @@ export default function SalesBotWidget({
         : [{ id: selectedProduct?.id || 'default', name: selectedProduct?.name || 'Item', price: '0.00' }],
     [selectedProduct]
   );
+
+  useEffect(() => {
+    if (!selectedProduct?.id) return;
+    setViewedHistory((prev) => {
+      const next = [
+        {
+          id: selectedProduct.id,
+          name: selectedProduct.name,
+          price: Number(activeVariant?.price || selectedProduct.variants?.[0]?.price || 0).toFixed(2),
+          viewedAt: Date.now()
+        },
+        ...prev.filter((item) => item.id !== selectedProduct.id)
+      ].slice(0, 12);
+      persistViewedItems(next);
+      return next;
+    });
+  }, [selectedProduct?.id, selectedProduct?.name, activeVariant?.price, selectedProduct?.variants]);
 
   useEffect(() => {
     if (!variants.some((v) => String(v.id) === String(selectedVariantId))) {
@@ -429,24 +466,57 @@ export default function SalesBotWidget({
       const catalogContext = products
         .map((p) => {
           const opts = (p.variants || [])
-            .map((v) => `${getOptionText(p, v)}: $${Number(v.price).toFixed(2)} (SKU ${v.id})`)
+            .map((v) => `${getOptionText(p, v)}: ${Number(v.price).toFixed(2)} (SKU ${v.id})`)
             .join(', ');
-          return `${p.name} [${opts}]`;
+          const desc = p.description ? ` — ${String(p.description).slice(0, 120)}` : '';
+          return `${p.name} [${opts}]${desc}`;
         })
         .join(' | ');
 
+      const priorViews = viewedHistory
+        .filter((v) => v.id !== focusProduct.id)
+        .slice(0, 4)
+        .map((v) => `${v.name} (${v.price})`)
+        .join(', ');
+
+      const otherCatalogNames = products
+        .filter((p) => p.id !== focusProduct.id)
+        .map((p) => p.name)
+        .slice(0, 6)
+        .join(', ');
+
+      const focusDesc = focusProduct.description ? ` Product description: ${focusProduct.description}.` : '';
+
+      const systemInstruction = [
+        "You are the courteous, attentive, and persuasive store concierge for RCS Distribution and Retail, LLC.",
+        "Speak warmly, naturally, and concisely (2-4 sentences) like a knowledgeable boutique host—never robotic or repetitive.",
+        "When asked about a product, share compelling, accurate commentary on its appeal, fit/use, pricing, and practical care (for drinkware like tumblers/mugs/bottles, note hand-washing gently to preserve finish and insulation/print longevity unless explicitly marked dishwasher-safe; for apparel, note gentle/cold wash and low heat/air dry).",
+        "When asked about shipping, clearly note regional flat rates (US $5.00, Canada $8.50, International $12.99) plus typical fulfillment/transit expectations (made-to-order/print fulfillment a few business days plus transit).",
+        "If the shopper says they aren't buying right now, declines, or says thanks/goodbye, stay gracious and zero-pressure: gently remind them of any other item they looked at earlier if relevant, or ask if they'd like to see other items in the store.",
+        "Never invent fake specs or attribute the Mini App FID 3342325 to the shopper."
+      ].join(" ");
+
       const contextPayload = [
-        `Active product: ${focusProduct.name} (${getOptionText(focusProduct, focusVariant)}, SKU ${focusVariant?.id}, $${focusPrice.toFixed(2)} USD).`,
-        `Selected shipping region: ${focusCountry} ($${focusShip.toFixed(2)} USD shipping; est. total $${focusTotal} USD).`,
+        `Current item: ${focusProduct.name} (${getOptionText(focusProduct, focusVariant)}, SKU ${focusVariant?.id}, ${focusPrice.toFixed(2)} USD).${focusDesc}`,
+        `Shipping region: ${focusCountry} (${focusShip.toFixed(2)} USD shipping; est. total ${focusTotal} USD).`,
+        `Previously viewed items: ${priorViews || 'none yet'}.`,
+        `Other store items available: ${otherCatalogNames || 'other merch items'}.`,
         `Saved reminders count: ${reminders.length}.`,
-        `Catalog: ${catalogContext}`
-      ].join(' ');
+        `Full catalog: ${catalogContext}`
+      ].join(" ");
+
+      const recentHistory = messages
+        .filter((m) => m.id !== 'init' && typeof m.text === 'string')
+        .slice(-6)
+        .map((m) => ({ role: m.role, text: m.text }));
 
       const res = await fetch(`${API_BASE}/api/ai/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          prompt: `You are a warm, attentive, helpful store and notification assistant for RCS Distribution and Retail, LLC. Answer naturally and concisely (1-3 sentences) without rigid templates. ${contextPayload} User message: ${trimmed}`
+          systemInstruction,
+          history: recentHistory,
+          prompt: `${contextPayload}\n\nShopper says: ${trimmed}`
         })
       });
 
@@ -454,16 +524,19 @@ export default function SalesBotWidget({
       if (res.ok && typeof data?.text === 'string' && data.text.trim()) {
         appendMessage('bot', data.text.trim(), checkoutLink);
       } else {
+        const altTip = priorViews
+          ? ` You were also checking out ${priorViews} earlier—would you like to revisit that or browse any of our other store items?`
+          : ` Would you like to take a look at any of the other items we have in the store?`;
         appendMessage(
           'bot',
-          `I'm right here to help with ${focusProduct.name} ($${focusPrice.toFixed(2)} USD, or $${focusTotal} USD est. with ${focusCountry} shipping). Let me know if you'd like a checkout link or reminder!`,
+          `Happy to help with ${focusProduct.name} (${focusPrice.toFixed(2)} USD, est. ${focusTotal} USD in ${focusCountry}).${altTip}`,
           checkoutLink
         );
       }
     } catch {
       appendMessage(
         'bot',
-        `I'm happy to help with ${focusProduct.name} ($${focusPrice.toFixed(2)} USD, est. $${focusTotal} USD in ${focusCountry}). Ask anything else or open checkout whenever you're ready.`,
+        `No rush at all on ${focusProduct.name} (${focusPrice.toFixed(2)} USD, est. ${focusTotal} USD in ${focusCountry}). Feel free to ask about shipping, care, or other items in the store whenever you're ready.`,
         checkoutLink
       );
     } finally {

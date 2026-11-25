@@ -1800,14 +1800,30 @@ app.post('/api/ai/generate', safeGlobalLimiter, async (req, res) => {
   try {
     if (!ai) return res.status(503).json({ error: 'AI service not configured on server' });
 
-    const { prompt } = req.body || {};
+    const { prompt, systemInstruction, history } = req.body || {};
     if (!prompt || typeof prompt !== 'string') {
       return res.status(400).json({ error: 'Valid prompt string is required' });
     }
 
+    const turns = Array.isArray(history)
+      ? history
+          .filter((m) => m && (m.role === 'user' || m.role === 'assistant' || m.role === 'bot') && typeof m.text === 'string' && m.text.trim())
+          .slice(-8)
+          .map((m) => ({
+            role: m.role === 'user' ? 'user' : 'model',
+            parts: [{ text: m.text.trim() }]
+          }))
+      : [];
+
+    const contents = [...turns, { role: 'user', parts: [{ text: prompt.trim() }] }];
+    const config = systemInstruction && typeof systemInstruction === 'string'
+      ? { systemInstruction: systemInstruction.trim() }
+      : undefined;
+
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL_ID,
-      contents: prompt,
+      contents,
+      ...(config ? { config } : {})
     });
 
     return res.json({
