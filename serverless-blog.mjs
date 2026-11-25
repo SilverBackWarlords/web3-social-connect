@@ -29,7 +29,7 @@ const FEATURE_PILLARS = [
     ctaText: "Launch Base L2 Hub →",
     ctaUrl: "https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=base_l2_hub",
     angle:
-      "Explain how the Farcaster Mini App (FID 3342325) on Base Mainnet connects social discovery with on-chain utility (RCS SOVEREIGN CONNECT and USDC) alongside express fiat checkout."
+      "Frame 'Social Meets Sovereign Utility on Base': explain how Farcaster Mini App FID 3342325 on Base Mainnet connects social discovery with on-chain utility (RCS SOVEREIGN CONNECT and USDC) alongside express fiat checkout, keeping FID 3342325 strictly as the Mini App's identifier while each user uses their own connected profile or wallet."
   },
   {
     key: "nodes_gold_curation",
