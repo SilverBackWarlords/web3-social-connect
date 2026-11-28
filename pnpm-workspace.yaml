@@ -2,12 +2,12 @@ packages:
   - "."
 
 allowBuilds:
-  '@google/genai': set this to true or false
-  '@reown/appkit': set this to true or false
-  core-js: set this to true or false
-  cpu-features: set this to true or false
-  protobufjs: set this to true or false
-  puppeteer: set this to true or false
-  ssh2: set this to true or false
+  '@google/genai': false
+  '@reown/appkit': false
+  core-js: false
+  cpu-features: false
+  protobufjs: false
+  puppeteer: true
+  ssh2: false
 overrides:
   qr: "^0.7.2"
