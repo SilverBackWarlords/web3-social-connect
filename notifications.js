@@ -116,7 +116,8 @@ export function createNotifier({
     });
     if (!res.ok) throw new Error(`host responded ${res.status}`);
     const j = await res.json();
-    return { successful: arr(j.successfulTokens), invalid: arr(j.invalidTokens), rateLimited: arr(j.rateLimitedTokens) };
+    const data = j?.result && typeof j.result === "object" ? j.result : j;
+    return { successful: arr(data.successfulTokens), invalid: arr(data.invalidTokens), rateLimited: arr(data.rateLimitedTokens) };
   }
 
   async function notify({ fids, all, cursor, title, body, path, notificationId }) {
