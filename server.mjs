@@ -1937,12 +1937,17 @@ app.post('/api/notifications/register', requireDb, async (req, res) => {
     }
 
     const userId = String(fid);
-    await db.collection('farcaster_notifications').doc(userId).set({
+    const payload = {
       fid: userId,
       token: notificationDetails.token,
       url: notificationDetails.url,
+      enabled: true,
       updatedAt: new Date().toISOString()
-    }, { merge: true });
+    };
+    await Promise.all([
+      db.collection('farcaster_notifications').doc(userId).set(payload, { merge: true }),
+      db.collection('farcaster_tokens').doc(userId).set(payload, { merge: true })
+    ]);
 
     return res.json({ success: true, message: '🔔 Notifications successfully registered!' });
   } catch (err) {
