@@ -24,6 +24,8 @@ const ID_MAX = 128;
 const BATCH_SIZE = 100; // host limit: max 100 tokens per request
 const ID_RE = /^[\w:.-]{1,128}$/;
 const PATH_RE = /^\/(?!\/)[\w\-./?=&%#:@+~]{0,200}$/;
+const PRIMARY_COLLECTION = 'farcaster_tokens';
+const FALLBACK_COLLECTION = 'farcaster_notifications';
 
 const arr = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
 
@@ -59,19 +61,49 @@ export function createNotifier({
 
   async function loadRecipients({ fids, all, cursor }) {
     const db = getDb();
-    const col = db.collection('farcaster_tokens');
+    const primaryCol = db.collection(PRIMARY_COLLECTION);
+    const fallbackCol = db.collection(FALLBACK_COLLECTION);
+
     if (Array.isArray(fids) && fids.length) {
       const clean = [...new Set(fids.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, maxRecipients);
-      const snaps = await db.getAll(...clean.map((fid) => col.doc(String(fid))));
-      return { docs: snaps.filter((s) => s.exists), nextCursor: null };
+      const primarySnaps = await db.getAll(...clean.map((fid) => primaryCol.doc(String(fid))));
+      const docs = [];
+      const missing = [];
+
+      primarySnaps.forEach((snap, idx) => {
+        if (snap.exists) {
+          docs.push({ doc: snap, collection: PRIMARY_COLLECTION });
+        } else {
+          missing.push(clean[idx]);
+        }
+      });
+
+      if (missing.length) {
+        const fallbackSnaps = await db.getAll(...missing.map((fid) => fallbackCol.doc(String(fid))));
+        fallbackSnaps.forEach((snap) => {
+          if (snap.exists) docs.push({ doc: snap, collection: FALLBACK_COLLECTION });
+        });
+      }
+
+      return { docs, nextCursor: null };
     }
+
     if (all === true) {
-      let q = col.orderBy('__name__').limit(maxRecipients);
+      let q = primaryCol.orderBy('__name__').limit(maxRecipients);
       if (typeof cursor === 'string' && /^\d{1,12}$/.test(cursor)) q = q.startAfter(cursor);
-      const snap = await q.get();
-      const docs = snap.docs;
-      return { docs, nextCursor: docs.length === maxRecipients ? docs[docs.length - 1].id : null };
+      const primarySnap = await q.get();
+      if (!primarySnap.empty) {
+        const docs = primarySnap.docs.map((doc) => ({ doc, collection: PRIMARY_COLLECTION }));
+        return { docs, nextCursor: docs.length === maxRecipients ? docs[docs.length - 1].doc.id : null };
+      }
+
+      let fq = fallbackCol.orderBy('__name__').limit(maxRecipients);
+      if (typeof cursor === 'string' && /^\d{1,12}$/.test(cursor)) fq = fq.startAfter(cursor);
+      const fallbackSnap = await fq.get();
+      const docs = fallbackSnap.docs.map((doc) => ({ doc, collection: FALLBACK_COLLECTION }));
+      return { docs, nextCursor: docs.length === maxRecipients ? docs[docs.length - 1].doc.id : null };
     }
+
     return { docs: [], nextCursor: null };
   }
 
@@ -98,13 +130,14 @@ export function createNotifier({
 
     const result = { requested: docs.length, sent: 0, invalidRemoved: 0, rateLimited: 0, skipped: 0, failedBatches: 0, nextCursor };
 
-    // Group by delivery URL; remember which doc owns which token.
+    // Group by delivery URL; remember which doc/collection owns which token.
     const groups = new Map();
-    for (const d of docs) {
+    for (const item of docs) {
+      const d = item.doc;
       const data = d.data();
       if (!data?.token || !deliveryUrlOk(data.url)) { result.skipped++; continue; }
       if (!groups.has(data.url)) groups.set(data.url, []);
-      groups.get(data.url).push({ id: d.id, token: data.token });
+      groups.get(data.url).push({ id: d.id, collection: item.collection, token: data.token });
     }
 
     for (const [url, entries] of groups) {
@@ -117,7 +150,7 @@ export function createNotifier({
           const bad = new Set(out.invalid);
           for (const e of chunk) {
             if (bad.has(e.token)) {
-              await db.collection('farcaster_tokens').doc(e.id).delete().catch(() => {});
+              await db.collection(e.collection).doc(e.id).delete().catch(() => {});
               result.invalidRemoved++;
             }
           }
