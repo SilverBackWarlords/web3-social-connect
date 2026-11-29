@@ -13,7 +13,7 @@ import crypto from 'crypto';
 import rateLimit from 'express-rate-limit';
 import { ethers } from 'ethers';
 import { GoogleGenAI } from '@google/genai';
-
+import { parseWebhookEvent, verifyAppKeyWithNeynar } from '@farcaster/miniapp-node';
 import mcpRouter from './mcpRouter.js';
 import createFarcasterBridgeRouter from './farcasterBridgeRoute.js';
 import { globalLimiter, strictLimiter } from './middleware/rateLimiter.js';
@@ -328,6 +328,49 @@ if (mcpRouter) {
 app.use('/api/', safeGlobalLimiter);
 app.use('/api/web3/', safeStrictLimiter);
 app.use(express.json({ limit: '100kb' }));
+app.post('/api/farcaster/webhook', async (req, res) => {
+  try {
+    const data = await parseWebhookEvent(req.body, verifyAppKeyWithNeynar);
+    const { fid, appFid, event } = data;
+    const database = typeof db !== 'undefined' && db ? db : admin.firestore();
+
+    if (!database) {
+      return res.status(503).json({ error: 'Storage unavailable' });
+    }
+
+    const docRef = database.collection('farcaster_tokens').doc(String(fid));
+
+    switch (event.event) {
+      case 'miniapp_added':
+      case 'notifications_enabled':
+        if (event.notificationDetails) {
+          await docRef.set(
+            {
+              fid,
+              appFid,
+              url: event.notificationDetails.url,
+              token: event.notificationDetails.token,
+              enabled: true,
+              updatedAt: Date.now()
+            },
+            { merge: true }
+          );
+        }
+        break;
+
+      case 'miniapp_removed':
+      case 'notifications_disabled':
+        await docRef.delete().catch(() => {});
+        break;
+    }
+
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    console.error('[farcaster-webhook] Verification failed:', err?.message || err);
+    return res.status(401).json({ error: 'Invalid webhook signature' });
+  }
+});
+
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use(express.text({ type: ['application/graphql', 'text/plain'], limit: '100kb' }));
 
