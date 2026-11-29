@@ -35,10 +35,6 @@
     ],
     "rewrites": [
       {
-        "source": "/merch/**",
-        "destination": "/merch/**"
-      },
-      {
         "source": "/llms.txt",
         "destination": "/llms.txt"
       },
@@ -49,10 +45,6 @@
       {
         "source": "/sitemap.xml",
         "destination": "/sitemap.xml"
-      },
-      {
-        "source": "/.well-known/**",
-        "destination": "/.well-known/**"
       },
       {
         "source": "/terms.html",
