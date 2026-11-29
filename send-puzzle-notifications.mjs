@@ -1,99 +1,103 @@
-import { initializeApp, cert, getApps } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
 import dotenv from 'dotenv';
 dotenv.config();
 
-if (!getApps().length) {
-  const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT
-    ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
-    : null;
+const NOTIFY_ENDPOINT = (
+  process.env.NOTIFY_ENDPOINT ||
+  'https://web3-social-connect.onrender.com/api/notify'
+).trim();
+const API_KEY = (process.env.MCP_API_KEY || '').trim();
+const PUZZLE_PATH = (process.env.PUZZLE_PATH || '/?open=puzzle').trim();
 
-  if (serviceAccount) {
-    initializeApp({ credential: cert(serviceAccount) });
-  } else {
-    initializeApp();
-  }
+function buildRunNotificationId() {
+  const day = new Date().toISOString().slice(0, 10);
+  const custom = (process.env.NOTIFICATION_ID || '').trim();
+  return custom || `midday-cipher-${day}`;
 }
 
-const db = getFirestore();
-const FRONTEND_URL = process.env.FRONTEND_URL || 'https://web3-social-connect.web.app';
-
-/**
- * Sends a Farcaster frame push notification to a registered user token endpoint
- */
-async function sendFarcasterPushNotification(targetUrl, token, notificationPayload) {
-  if (targetUrl === 'https://api.warpcast.com/v1/notifications') {
-    targetUrl = 'https://api.warpcast.com/v1/frame-notifications';
-  }
-
-  const response = await fetch(targetUrl, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      notificationId: `puzzle_${Date.now()}`,
-      title: notificationPayload.title,
-      body: notificationPayload.body,
-      targetUrl: notificationPayload.targetUrl,
-      tokens: [token],
-    }),
-    signal: AbortSignal.timeout(8000),
-  });
-
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Farcaster push failed [${response.status}]: ${errText}`);
-  }
-
-  return response.json();
-}
-
-/**
- * Queries all users from Firestore and dispatches the Midday Cipher Notification with deep-link parameter
- */
 export async function broadcastMiddayPuzzleNotification() {
-  console.log('📡 [notifications] Fetching registered Farcaster notification tokens...');
-  
-  const snapshot = await db.collection('farcaster_notifications').get();
-  if (snapshot.empty) {
-    console.log('⚠️ [notifications] No registered users found in Firestore.');
-    return;
+  if (!API_KEY) {
+    throw new Error('Missing MCP_API_KEY in environment (.env or process env).');
   }
 
-  const notificationPayload = {
-    title: '🧠 Midday Cipher is Live!',
+  const notificationId = buildRunNotificationId();
+  const basePayload = {
+    title: 'Midday Cipher Live',
     body: "Solve today's Web3 riddle in Sovereign Corridor 3D for +50.00 Sovereign Gold!",
-    targetUrl: `${FRONTEND_URL}/game?open=puzzle`,
+    path: PUZZLE_PATH,
+    notificationId,
   };
 
-  const uuidRegex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-  let successCount = 0;
-  let failCount = 0;
+  const targetFidsEnv = (process.env.TARGET_FIDS || '').trim();
+  const explicitFids = targetFidsEnv
+    ? targetFidsEnv
+        .split(',')
+        .map((s) => Number(s.trim()))
+        .filter((n) => Number.isInteger(n) && n > 0)
+    : null;
 
-  for (const doc of snapshot.docs) {
-    const user = doc.data();
-    if (!user.token || !user.url) continue;
+  console.log(`📡 [puzzle-notify] Dispatching "${notificationId}" via ${NOTIFY_ENDPOINT}...`);
 
-    if (!uuidRegex.test(user.token)) {
-      console.warn(`⚠️ [notifications] Skipping FID ${user.fid}: Stored token is not a valid UUID v4 (${user.token})`);
-      failCount++;
-      continue;
-    }
+  let cursor = null;
+  let page = 0;
+  const totals = {
+    requested: 0,
+    sent: 0,
+    invalidRemoved: 0,
+    rateLimited: 0,
+    skipped: 0,
+    failedBatches: 0,
+  };
 
+  do {
+    page += 1;
+    const body = explicitFids
+      ? { ...basePayload, fids: explicitFids }
+      : { ...basePayload, all: true, ...(cursor ? { cursor } : {}) };
+
+    const res = await fetch(NOTIFY_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15000),
+    });
+
+    const rawText = await res.text();
+    let json;
     try {
-      await sendFarcasterPushNotification(user.url, user.token, notificationPayload);
-      console.log(`✅ Push notification sent to FID: ${user.fid}`);
-      successCount++;
-    } catch (err) {
-      console.error(`❌ Push notification failed for FID ${user.fid}:`, err.message);
-      failCount++;
+      json = JSON.parse(rawText);
+    } catch {
+      throw new Error(`Non-JSON response [${res.status}]: ${rawText}`);
     }
-  }
 
-  console.log(`\n🎉 Notification dispatch complete! Successes: ${successCount}, Failures: ${failCount}\n`);
+    if (!res.ok || json.success === false) {
+      throw new Error(`Notify endpoint failed [${res.status}]: ${JSON.stringify(json)}`);
+    }
+
+    totals.requested += Number(json.requested || 0);
+    totals.sent += Number(json.sent || 0);
+    totals.invalidRemoved += Number(json.invalidRemoved || 0);
+    totals.rateLimited += Number(json.rateLimited || 0);
+    totals.skipped += Number(json.skipped || 0);
+    totals.failedBatches += Number(json.failedBatches || 0);
+    cursor = json.nextCursor || null;
+
+    console.log(
+      `✅ [puzzle-notify] Page ${page}: requested=${json.requested ?? 0}, sent=${json.sent ?? 0}, invalidRemoved=${json.invalidRemoved ?? 0}, rateLimited=${json.rateLimited ?? 0}, skipped=${json.skipped ?? 0}`
+    );
+
+    if (explicitFids) break;
+  } while (cursor);
+
+  console.log('\n🎉 [puzzle-notify] Dispatch summary:', totals);
+  return totals;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  broadcastMiddayPuzzleNotification();
+  broadcastMiddayPuzzleNotification().catch((err) => {
+    console.error('❌ [puzzle-notify] Error:', err.message);
+    process.exit(1);
+  });
 }
