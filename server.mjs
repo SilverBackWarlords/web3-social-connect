@@ -389,7 +389,7 @@ if (typeof createNotificationsRouter === 'function') {
   app.use('/api/notify', createNotificationsRouter({
     getDb: () => db,
     requireApiKey,
-    frontendUrl: STORE_FRONTEND_URL
+    frontendUrl: (process.env.FRONTEND_URL || "https://web3-social-connect.web.app").trim()
   }));
 }
 
