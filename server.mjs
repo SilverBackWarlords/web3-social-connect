@@ -1038,7 +1038,30 @@ app.get('/api/user/:id', requireDb, async (req, res) => {
     console.error('[user-fetch] error:', err.message);
     return res.status(500).json({ success: false, error: 'Failed to fetch user data' });
   }
-});
+})
+
+app.get('/api/leaderboard', requireDb, async (_req, res) => {
+  try {
+    const snap = await db.collection('tap_rewards').get();
+    const leaders = [];
+    snap.forEach((doc) => {
+      const d = doc.data() || {};
+      const gold = Number(d.goldBalance ?? 0);
+      const fid = d.fid || doc.id;
+      leaders.push({
+        fid,
+        handle: d.username || d.handle || `fid-${fid}`,
+        gold,
+        badge: gold >= 250 ? 'APEX NODE' : gold >= 50 ? 'OVERDRIVE' : 'ACTIVE SYNC',
+      });
+    });
+    leaders.sort((a, b) => b.gold - a.gold);
+    return res.json({ success: true, leaders: leaders.slice(0, 10) });
+  } catch (err) {
+    console.error('[leaderboard-fetch] error:', err.message);
+    return res.status(500).json({ success: false, error: 'Failed to load leaderboard' });
+  }
+});;
 
 // Puzzle Verification & Reward
 app.post('/api/puzzle/verify', safeTapLimiter, requireDb, async (req, res) => {

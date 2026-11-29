@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Web3Backend } from "../api-client";
 
-export default function SovereignTapCard({ fcContext, address, goldBalance, setGoldBalance, tapCount, setTapCount }) {
+export default function SovereignTapCard({ fcContext, address, goldBalance, setGoldBalance, tapCount, setTapCount, onSharedPulse }) {
   const [isTapping, setIsTapping] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState("");
 
@@ -10,6 +10,12 @@ export default function SovereignTapCard({ fcContext, address, goldBalance, setG
     setFeedbackMsg("");
 
     try {
+      if (typeof onSharedPulse === "function") {
+        await onSharedPulse();
+        setFeedbackMsg("⚡ TELEMETRY PULSE SYNCED (+5.00 PTS)");
+        return;
+      }
+
       const fid = fcContext?.user?.fid || 3342325;
       const response = await Web3Backend.recordTap(fid, address || "guest_user");
       

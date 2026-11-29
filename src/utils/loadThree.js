@@ -1,4 +1,3 @@
-mkdir -p src/utils && cat << 'EOF' > src/utils/loadThree.js
 let loadPromise = null;
 
 export const loadThreeJS = () => {
@@ -30,4 +29,3 @@ export const loadThreeJS = () => {
 
   return loadPromise;
 };
-EOF

@@ -23,6 +23,31 @@ const FARCASTER_APP_URL = "https://warpcast.com/";
 const MINI_APP_URL = "https://web3-social-connect.web.app/";
 const BACKEND_BASE = "https://web3-social-connect.onrender.com";
 
+
+async function promptAddMiniAppAfterAction() {
+  try {
+    const sdk = await getSdk();
+    if (!sdk) return { status: "sdk_unavailable" };
+
+    const isMini = typeof sdk.isInMiniApp === "function" ? await sdk.isInMiniApp() : true;
+    if (!isMini) return { status: "not_in_miniapp" };
+
+    const context = await sdk.context;
+    if (context?.client?.added && context?.client?.notificationDetails) {
+      return { status: "already_enabled" };
+    }
+
+    if (typeof sdk.actions?.addMiniApp === "function") {
+      await sdk.actions.addMiniApp();
+      return { status: "prompt_completed" };
+    }
+    return { status: "unsupported_action" };
+  } catch (err) {
+    console.warn("[miniapp] addMiniApp skipped or declined:", err?.message || err);
+    return { status: "declined_or_unavailable", error: err?.message };
+  }
+}
+
 export default function App() {
   const { address, isConnected } = useAccount();
   const { connect, connectors, isPending: isConnecting } = useConnect();
@@ -35,6 +60,24 @@ export default function App() {
 
   const [goldBalance, setGoldBalance] = useState(0.0);
   const [tapCount, setTapCount] = useState(0);
+
+  const handleSharedPulse = async () => {
+    const fid = fcContext?.user?.fid || 3342325;
+    try {
+      const response = await Web3Backend.recordTap(fid, address || "guest_user");
+      if (response?.success && response?.data) {
+        setTapCount(Number(response.data.tapCount ?? 0));
+        setGoldBalance(Number(response.data.goldBalance ?? 0));
+        return response;
+      }
+    } catch (err) {
+      console.warn("Shared pulse sync fallback:", err);
+    }
+
+    setTapCount((prev) => Number(prev || 0) + 1);
+    setGoldBalance((prev) => Math.round((Number(prev || 0) + 5.0) * 100) / 100);
+    return { success: true };
+  };
   const [serverStatus, setServerStatus] = useState("Connecting...");
   const [isPuzzleOpen, setIsPuzzleOpen] = useState(false);
   const [notifRegistering, setNotifRegistering] = useState(false);
@@ -738,6 +781,7 @@ export default function App() {
                   setGoldBalance={setGoldBalance}
                   tapCount={tapCount}
                   setTapCount={setTapCount}
+                  onSharedPulse={handleSharedPulse}
                 />
                 <SovereignSocialCard
                   fcContext={fcContext}
@@ -762,7 +806,7 @@ export default function App() {
               <Suspense
                 fallback={<p style={{ color: "#94a3b8" }}>Loading Simulator...</p>}
               >
-                <GamingPage goldBalance={goldBalance} tapCount={tapCount} />
+                <GamingPage goldBalance={goldBalance} tapCount={tapCount} onSharedPulse={handleSharedPulse} />
               </Suspense>
             </div>
           )}
@@ -776,7 +820,10 @@ export default function App() {
               onClose={() => setIsPuzzleOpen(false)}
               userFid={resolvedFid}
               userWalletAddress={resolvedWallet}
-              onGoldRewarded={(newBalance) => setGoldBalance(newBalance)}
+              onGoldRewarded={async (newBalance) => {
+                setGoldBalance(newBalance);
+                await promptAddMiniAppAfterAction();
+              }}
             />
           </Suspense>
         )}

@@ -11,8 +11,9 @@
     "homeUrl": "https://web3-social-connect.web.app/",
     "splashImageUrl": "https://web3-social-connect.web.app/icon.png",
     "splashBackgroundColor": "#06080d",
-    "subtitle": "Midday Cipher, Tap and Store",
+    "subtitle": "Base Quests, Drops and Flexes",
     "description": "Play Midday Cipher Quest, sync your fleet, and shop Sovereign Hub on Base L2.",
-    "primaryCategory": "games"
+    "primaryCategory": "games",
+    "webhookUrl": "https://web3-social-connect.onrender.com/api/farcaster/webhook"
   }
 }

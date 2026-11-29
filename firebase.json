@@ -59,6 +59,14 @@
         "destination": "/refund.html"
       },
       {
+        "source": "/.well-known/ard.json",
+        "destination": "/.well-known/ard.json"
+      },
+      {
+        "source": "/.well-known/farcaster.json",
+        "destination": "/.well-known/farcaster.json"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }
