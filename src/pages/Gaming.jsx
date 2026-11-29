@@ -51,11 +51,21 @@ export default function GamingPage({ goldBalance = 0, tapCount = 0, onSharedPuls
       .then((data) => {
         if (!active || !data || !Array.isArray(data.leaders) || data.leaders.length === 0) return;
         setLiveLeaders(
-          data.leaders.map((item, idx) => ({
-            handle: item.handle || `fid-${item.fid || idx + 1}`,
-            gold: Number(item.gold ?? 0),
-            badge: item.badge || "FLEET NODE",
-          }))
+          data.leaders.map((item, idx) => {
+            const raw = String(item.handle || item.fid || idx + 1)
+              .trim()
+              .replace(/^fid-(0x[a-fA-F0-9]{40})$/i, "$1");
+            const clean = /^0x[a-fA-F0-9]{40}$/.test(raw)
+              ? `${raw.slice(0, 6)}...${raw.slice(-4)}`
+              : /^\d+$/.test(raw)
+              ? `FID #${raw}`
+              : raw;
+            return {
+              handle: clean,
+              gold: Number(item.gold ?? 0),
+              badge: item.badge || "FLEET NODE",
+            };
+          })
         );
       })
       .catch(() => {});

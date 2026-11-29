@@ -1047,10 +1047,16 @@ app.get('/api/leaderboard', requireDb, async (_req, res) => {
     snap.forEach((doc) => {
       const d = doc.data() || {};
       const gold = Number(d.goldBalance ?? 0);
-      const fid = d.fid || doc.id;
+      const fid = String(d.fid || doc.id || "").trim();
+      const rawHandle = String(d.username || d.handle || fid).trim().replace(/^fid-(0x[a-fA-F0-9]{40})$/i, "$1");
+      const cleanHandle = /^0x[a-fA-F0-9]{40}$/.test(rawHandle)
+        ? `${rawHandle.slice(0, 6)}...${rawHandle.slice(-4)}`
+        : /^\d+$/.test(rawHandle)
+        ? `FID #${rawHandle}`
+        : rawHandle;
       leaders.push({
         fid,
-        handle: d.username || d.handle || `fid-${fid}`,
+        handle: cleanHandle,
         gold,
         badge: gold >= 250 ? 'APEX NODE' : gold >= 50 ? 'OVERDRIVE' : 'ACTIVE SYNC',
       });
