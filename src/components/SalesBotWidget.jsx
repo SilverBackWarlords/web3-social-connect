@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { getMerchItem, buildAssistantItemContext } from '../utils/merchHelper';
 
 const ENV_API =
   import.meta.env.VITE_PAYPAL_API_BASE ||
@@ -502,7 +503,8 @@ useEffect(() => {
         `Previously viewed items: ${priorViews || 'none yet'}.`,
         `Other store items available: ${otherCatalogNames || 'other merch items'}.`,
         `Saved reminders count: ${reminders.length}.`,
-        `Full catalog: ${catalogContext}`
+        `Full catalog: ${catalogContext}`,
+        buildAssistantItemContext(selectedProduct)
       ].join(" ");
 
       const recentHistory = messages

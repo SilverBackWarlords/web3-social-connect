@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { getMerchItem, buildProductJsonLd } from '../utils/merchHelper';
 
 const ENV_API =
   import.meta.env.VITE_PAYPAL_API_BASE ||
@@ -754,6 +755,12 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
           </select>
         )}
 
+        {getMerchItem(p)?.description && (
+          <p style={{ fontSize: '12px', lineHeight: 1.45, color: '#cbd5e1', margin: '6px 0 8px' }}>
+            {getMerchItem(p).description}
+          </p>
+        )}
+
         <div style={S.payStack}>
           {isMiniApp ? (
             <a
@@ -798,6 +805,18 @@ export default function MerchandiseStore() {
       loadPayPalSdk(PAYPAL_CLIENT_ID);
     }
   }, []);
+
+  useEffect(() => {
+    const primaryProduct = Array.isArray(data?.products) && data.products.length > 0 ? data.products[0] : null;
+    const jsonLd = buildProductJsonLd(primaryProduct);
+    if (!jsonLd) return;
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.setAttribute('data-merch-jsonld', String(jsonLd.sku || 'primary'));
+    script.text = JSON.stringify(jsonLd);
+    document.head.appendChild(script);
+    return () => { script.remove(); };
+  }, [data]);
 
   const [error, setError] = useState('');
   const [completedOrder, setCompletedOrder] = useState(null);
