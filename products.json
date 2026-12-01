@@ -5,7 +5,8 @@
     "price": "28.34 USD",
     "image": "https://web3-social-connect.web.app/merch/stainless-steel-tumbler-400w.webp",
     "link": "https://web3-social-connect.web.app/merch/stainless-steel-tumbler",
-    "defaultSku": "5619140698"
+    "defaultSku": "5619140698",
+    "shortDescription": "Insulated stainless drinkware built for daily hot or cold sips—ask the assistant below for care tips, sizing, or shipping details."
   },
   {
     "id": "black-glossy-mug",
@@ -13,7 +14,8 @@
     "price": "11.87 USD",
     "image": "https://web3-social-connect.web.app/merch/black-glossy-mug-400w.webp",
     "link": "https://web3-social-connect.web.app/merch/black-glossy-mug",
-    "defaultSku": "5619140696"
+    "defaultSku": "5619140696",
+    "shortDescription": "Glossy black mug with bold styling for morning coffee or desk setups—ask the assistant for care tips or shipping info."
   },
   {
     "id": "tapered-stainless-steel-tumbler",
@@ -21,7 +23,8 @@
     "price": "32.46 USD",
     "image": "https://web3-social-connect.web.app/merch/tapered-stainless-steel-tumbler-400w.webp",
     "link": "https://web3-social-connect.web.app/merch/tapered-stainless-steel-tumbler",
-    "defaultSku": "5619140694"
+    "defaultSku": "5619140694",
+    "shortDescription": "Tapered insulated stainless tumbler shaped for comfortable grip and daily carry—ask the assistant for sizing, care, or checkout details."
   },
   {
     "id": "unisex-garment-dyed-vintage-hoodie",
@@ -29,7 +32,8 @@
     "price": "62.40 USD",
     "image": "https://web3-social-connect.web.app/merch/unisex-garment-dyed-vintage-hoodie-400w.webp",
     "link": "https://web3-social-connect.web.app/merch/unisex-garment-dyed-vintage-hoodie",
-    "defaultSku": "5619140682"
+    "defaultSku": "5619140682",
+    "shortDescription": "Relaxed garment-dyed hoodie with a soft vintage finish for everyday wear—ask the assistant for fit notes, care, or shipping details."
   },
   {
     "id": "dad-hat",
@@ -37,7 +41,8 @@
     "price": "19.42 USD",
     "image": "https://web3-social-connect.web.app/merch/dad-hat-400w.webp",
     "link": "https://web3-social-connect.web.app/merch/dad-hat",
-    "defaultSku": "5619140681"
+    "defaultSku": "5619140681",
+    "shortDescription": "Low-profile everyday cap designed for easy casual wear—ask the assistant below for fit details or shipping options."
   },
   {
     "id": "laptop-sleeve",
@@ -45,7 +50,8 @@
     "price": "28.05 USD",
     "image": "https://web3-social-connect.web.app/merch/laptop-sleeve-400w.webp",
     "link": "https://web3-social-connect.web.app/merch/laptop-sleeve",
-    "defaultSku": "5619140679"
+    "defaultSku": "5619140679",
+    "shortDescription": "Protective sleeve made to carry your laptop cleanly between work and travel—ask the assistant for sizing or shipping specifics."
   },
   {
     "id": "white-glossy-mug",
@@ -53,7 +59,8 @@
     "price": "7.89 USD",
     "image": "https://web3-social-connect.web.app/merch/white-glossy-mug-400w.webp",
     "link": "https://web3-social-connect.web.app/merch/white-glossy-mug",
-    "defaultSku": "5619140668"
+    "defaultSku": "5619140668",
+    "shortDescription": "Crisp white glossy mug suited for daily drinks, desk setups, or gifting—ask the assistant for care tips or order details."
   },
   {
     "id": "unisex-classic-tee",
@@ -61,7 +68,8 @@
     "price": "12.27 USD",
     "image": "https://web3-social-connect.web.app/merch/unisex-classic-tee-400w.webp",
     "link": "https://web3-social-connect.web.app/merch/unisex-classic-tee",
-    "defaultSku": "5619140660"
+    "defaultSku": "5619140660",
+    "shortDescription": "Versatile unisex tee made for comfortable daily wear and easy layering—ask the assistant for sizing, care, or shipping info."
   },
   {
     "id": "copper-vacuum-insulated-bottle",
@@ -69,7 +77,8 @@
     "price": "33.97 USD",
     "image": "https://web3-social-connect.web.app/merch/copper-vacuum-insulated-bottle-400w.webp",
     "link": "https://web3-social-connect.web.app/merch/copper-vacuum-insulated-bottle",
-    "defaultSku": "5619140654"
+    "defaultSku": "5619140654",
+    "shortDescription": "Copper-lined vacuum-insulated bottle built for dependable temperature retention—ask the assistant for capacity, care, or checkout help."
   },
   {
     "id": "scented-soy-candle",
@@ -77,6 +86,7 @@
     "price": "14.95 USD",
     "image": "https://web3-social-connect.web.app/merch/scented-soy-candle-400w.webp",
     "link": "https://web3-social-connect.web.app/merch/scented-soy-candle",
-    "defaultSku": "5619140616"
+    "defaultSku": "5619140616",
+    "shortDescription": "Scented soy candle crafted for cozy room ambiance or easy gifting—ask the assistant below for scent notes, care, or shipping details."
   }
 ]

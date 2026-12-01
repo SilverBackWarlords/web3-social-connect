@@ -13,7 +13,7 @@ const FEATURE_PILLARS = [
     ctaText: "Try the Shopping Assistant →",
     ctaUrl: "https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=assistant_launch",
     angle:
-      "Highlight the new interactive Shopping Assistant in Gemini DApp Companion—how it helps shoppers browse gear, jump between sections, check regional shipping (US $5.00, Canada $8.50, International $12.99), and checkout cleanly via Google Pay, PayPal Business, or Base L2 on a fast, lazy-loaded storefront."
+      "Highlight the interactive Shopping Assistant in Gemini DApp Companion—how it helps shoppers browse gear, check item details and regional shipping (US $5.00, Canada $8.50, International $12.99), and check out cleanly via Google Pay, PayPal Business, or Base L2 on a fast storefront."
   },
   {
     key: "cipher_quest_gold",
@@ -21,7 +21,7 @@ const FEATURE_PILLARS = [
     ctaText: "Play Midday Cipher Quest →",
     ctaUrl: "https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=cipher_quest",
     angle:
-      "Encourage daily engagement with the Midday Cipher Quest (+50.00 Sovereign Gold), tap-to-earn participation, and per-user identity isolation via Farcaster FID or Base wallet address."
+      "Encourage daily engagement with the Midday Cipher Quest (+50.00 Gold), interactive challenges, and per-user session isolation via Farcaster FID or Base wallet address."
   },
   {
     key: "base_l2_miniapp",
@@ -29,15 +29,15 @@ const FEATURE_PILLARS = [
     ctaText: "Launch Base L2 Hub →",
     ctaUrl: "https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=base_l2_hub",
     angle:
-      "Frame 'Social Meets Sovereign Utility on Base': explain how Farcaster Mini App FID 3342325 on Base Mainnet connects social discovery with on-chain utility (RCS SOVEREIGN CONNECT and USDC) alongside express fiat checkout, keeping FID 3342325 strictly as the Mini App's identifier while each user uses their own connected profile or wallet."
+      "Frame 'Social Meets Sovereign Utility on Base': explain how Farcaster Mini App FID 3342325 on Base connects social discovery with on-chain utility (RCS SOVEREIGN CONNECT and USDC) alongside express fiat checkout, keeping FID 3342325 strictly as the Mini App's identifier while each user uses their own connected profile or wallet."
   },
   {
-    key: "nodes_gold_curation",
-    label: "Decentralized Data Nodes, Gold Tracking & Curation",
-    ctaText: "Explore Sovereign Hub →",
-    ctaUrl: "https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=nodes_curation",
+    key: "storefront_sprint",
+    label: "Storefront AI Assistant & Product SEO Sprint",
+    ctaText: "View Sprint Details →",
+    ctaUrl: "https://geminidappcompanion.blogspot.com/2026/11/web3-storefront-ai-assistant-product.html",
     angle:
-      "Explain in clear, beginner-friendly terms how web3-social-connect scales corporate capital with decentralized data nodes, tracks gold signals, and rewards curation with a 10% royalty distribution."
+      "Share how founders on Base, Farcaster, or web storefronts can book a 3–5 day Storefront AI + SEO Sprint ($450 starter) for a product-aware AI assistant, JSON-LD Product schema, and clean product card UX by emailing rcsoneshop@gmail.com with subject 'SPRINT INQUIRY — [Store/Mini App Name]' or messaging @geminidapp."
   }
 ];
 
@@ -84,7 +84,6 @@ function selectPillar(featureArg) {
     if (match) return match;
   }
 
-  // Rotate deterministically by day-of-year so every day highlights a different feature
   const now = new Date();
   const startOfYear = new Date(now.getFullYear(), 0, 0);
   const dayOfYear = Math.floor((now - startOfYear) / 86_400_000);
@@ -93,11 +92,8 @@ function selectPillar(featureArg) {
 
 function sanitizeHtmlFragment(raw) {
   let text = raw.trim();
-
-  // Strip ```html ... ``` fences if present
   text = text.replace(/^```(?:html)?\s*/i, "").replace(/\s*```$/i, "").trim();
 
-  // If the model returned plain text or Markdown instead of HTML tags, format cleanly
   const hasHtmlTags = /<\/?(p|h[2-4]|ul|ol|li|strong|em|a|div|section)\b/i.test(text);
   if (!hasHtmlTags) {
     const blocks = text.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
@@ -111,7 +107,6 @@ function sanitizeHtmlFragment(raw) {
       })
       .join("\n");
   } else {
-    // Strip inline color/background styles so dark-theme contrast stays intact
     text = text.replace(/\sstyle="[^"]*(?:color|background)[^"]*"/gi, "");
   }
 
@@ -120,17 +115,18 @@ function sanitizeHtmlFragment(raw) {
 
 async function generateAgentBriefing(geminiKey, model, pillar, customTopic) {
   const focusInstruction = customTopic
-    ? `Custom Focus / Announcement: ${customTopic}\nAlso weave in how it connects to the broader web3-social-connect hub (Shopping Assistant, Storefront, Midday Cipher Quest & Gold points, and Base L2 Mini App).`
+    ? `Custom Focus / Announcement: ${customTopic}\nAlso weave in how it connects to the broader web3-social-connect hub (Shopping Assistant, Storefront, Midday Cipher Quest & Gold points, Base L2 Mini App, and the Storefront AI + SEO Sprint).`
     : `Featured Pillar: ${pillar.label}\nAngle: ${pillar.angle}`;
 
   const prompt = [
-    "You are the autonomous growth and community agent for web3-social-connect (Gemini DApp Companion, operated by RCS DISTRIBUTION & RETAIL, LLC).",
-    "Write a sharp, engaging, beginner-friendly daily micro-blog post (around 180-260 words) designed to drive daily return visits and hands-on feature exploration.",
+    "You are the growth and community agent for web3-social-connect (Gemini DApp Companion, operated by RCS DISTRIBUTION & RETAIL, LLC).",
+    "Write a clear, accurate, beginner-friendly daily micro-blog post (around 180-260 words) grounded strictly in real features: the Shopping Assistant, store checkout (Google Pay, PayPal Business, Base L2), Midday Cipher Quest (+50.00 Gold), Base L2 Mini App (FID 3342325), and the 3-5 day Storefront AI + SEO Sprint ($450 starter, rcsoneshop@gmail.com with subject 'SPRINT INQUIRY — [Store/Mini App Name]', @geminidapp).",
+    "Never invent unbuilt features such as real-world asset (RWA) tokenization, decentralized data nodes, or curation royalty payouts.",
     focusInstruction,
     "Rules:",
     "- Return ONLY clean HTML body markup using <p>, <h3>, <ul>, <li>, and <strong> tags (no <html>/<body> wrappers, no ``` fences, and NO inline color or background styles).",
-    "- Include a short 'Today's Action Step' bullet or closing line inviting readers to try the feature right away.",
-    "- Keep tone energetic, clear, and practical—no hype fluff."
+    "- Include a short 'Today's Action Step' bullet or closing line inviting readers to try the feature or inquire about a sprint.",
+    "- Keep tone practical, clear, and honest—no hype fluff."
   ].join("\n");
 
   const aiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
@@ -145,7 +141,7 @@ async function generateAgentBriefing(geminiKey, model, pillar, customTopic) {
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: {
-        temperature: 0.75,
+        temperature: 0.7,
         maxOutputTokens: 1800
       }
     })
