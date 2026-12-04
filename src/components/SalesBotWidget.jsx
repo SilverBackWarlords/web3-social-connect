@@ -504,7 +504,7 @@ useEffect(() => {
         `Other store items available: ${otherCatalogNames || 'other merch items'}.`,
         `Saved reminders count: ${reminders.length}.`,
         `Full catalog: ${catalogContext}`,
-        buildAssistantItemContext(selectedProduct)
+        buildAssistantItemContext(focusProduct)
       ].join(" ");
 
       const recentHistory = messages

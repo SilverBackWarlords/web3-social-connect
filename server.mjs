@@ -1868,6 +1868,40 @@ if (!ai) {
   console.warn('[gemini] GEMINI_API_KEY is not set or GoogleGenAI unavailable.');
 }
 
+async function generateWithRetryAndFallback(primaryModel, contents, config) {
+  const candidates = [...new Set([primaryModel, 'gemini-2.5-flash', 'gemini-2.0-flash'])];
+  const retryable = /\b(429|500|502|503|504|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|capacity)\b/i;
+  const maxAttempts = 3;
+  let lastError = null;
+
+  for (const activeModel of candidates) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        const response = await ai.models.generateContent({
+          model: activeModel,
+          contents,
+          ...(config ? { config } : {})
+        });
+        return { response, usedModel: activeModel };
+      } catch (err) {
+        lastError = err;
+        const msg = String(err?.message || err || '');
+        if (!retryable.test(msg)) {
+          throw err;
+        }
+        if (attempt < maxAttempts) {
+          const delayMs = 1500 * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 500);
+          console.warn(`[gemini] Transient error on ${activeModel} (attempt ${attempt}/${maxAttempts}), retrying in ${delayMs}ms: ${msg}`);
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+        }
+      }
+    }
+    console.warn(`[gemini] Exhausted retries on ${activeModel}, trying next model...`);
+  }
+
+  throw lastError || new Error('All Gemini models failed');
+}
+
 app.post('/api/ai/generate', safeGlobalLimiter, async (req, res) => {
   try {
     if (!ai) return res.status(503).json({ error: 'AI service not configured on server' });
@@ -1892,16 +1926,12 @@ app.post('/api/ai/generate', safeGlobalLimiter, async (req, res) => {
       ? { systemInstruction: systemInstruction.trim() }
       : undefined;
 
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL_ID,
-      contents,
-      ...(config ? { config } : {})
-    });
+    const { response, usedModel } = await generateWithRetryAndFallback(GEMINI_MODEL_ID, contents, config);
 
     return res.json({
       success: true,
       text: response.text,
-      model: GEMINI_MODEL_ID
+      model: usedModel
     });
   } catch (err) {
     console.error('[gemini] generation error:', err.message);
