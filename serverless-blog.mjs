@@ -137,7 +137,7 @@ async function callGeminiWithFallback(geminiKey, primaryModel, pillarKey, prompt
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: {
             temperature: 0.7,
-            maxOutputTokens: 1800
+            maxOutputTokens: 4096
           }
         })
       });
