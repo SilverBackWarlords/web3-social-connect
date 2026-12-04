@@ -113,6 +113,64 @@ function sanitizeHtmlFragment(raw) {
   return text;
 }
 
+async function callGeminiWithFallback(geminiKey, primaryModel, pillarKey, prompt) {
+  const candidateModels = [...new Set([primaryModel, "gemini-2.5-flash"])];
+  const retryableStatuses = new Set([429, 500, 502, 503, 504]);
+  const maxAttemptsPerModel = 3;
+  let lastError = null;
+
+  for (const activeModel of candidateModels) {
+    const aiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent`;
+
+    for (let attempt = 1; attempt <= maxAttemptsPerModel; attempt += 1) {
+      console.log(
+        `🧠 Querying Gemini agent (${activeModel}) for [${pillarKey}] (attempt ${attempt}/${maxAttemptsPerModel})...`
+      );
+
+      const aiResponse = await fetch(aiUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": geminiKey
+        },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.7,
+            maxOutputTokens: 1800
+          }
+        })
+      });
+
+      if (aiResponse.ok) {
+        const parsed = await aiResponse.json();
+        if (parsed.error) {
+          lastError = new Error(`Gemini API error (${activeModel}): ${parsed.error.message}`);
+          break;
+        }
+        return parsed;
+      }
+
+      const errorText = await aiResponse.text();
+      lastError = new Error(`Gemini HTTP ${aiResponse.status} (${activeModel}): ${errorText}`);
+
+      if (!retryableStatuses.has(aiResponse.status)) {
+        throw lastError;
+      }
+
+      if (attempt < maxAttemptsPerModel) {
+        const backoffMs = 2000 * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 750);
+        console.warn(`⏳ Transient ${aiResponse.status} on ${activeModel}; retrying in ${backoffMs}ms...`);
+        await new Promise((resolve) => setTimeout(resolve, backoffMs));
+      }
+    }
+
+    console.warn(`⚠️ Switching fallback model after ${activeModel} failed...`);
+  }
+
+  throw lastError || new Error("All Gemini models failed to respond");
+}
+
 async function generateAgentBriefing(geminiKey, model, pillar, customTopic) {
   const focusInstruction = customTopic
     ? `Custom Focus / Announcement: ${customTopic}\nAlso weave in how it connects to the broader web3-social-connect hub (Shopping Assistant, Storefront, Midday Cipher Quest & Gold points, Base L2 Mini App, and the Storefront AI + SEO Sprint).`
@@ -129,33 +187,7 @@ async function generateAgentBriefing(geminiKey, model, pillar, customTopic) {
     "- Keep tone practical, clear, and honest—no hype fluff."
   ].join("\n");
 
-  const aiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-
-  console.log(`🧠 Querying Gemini agent (${model}) for [${pillar.key}]...`);
-  const aiResponse = await fetch(aiUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": geminiKey
-    },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: 1800
-      }
-    })
-  });
-
-  if (!aiResponse.ok) {
-    const errorText = await aiResponse.text();
-    throw new Error(`Gemini HTTP ${aiResponse.status}: ${errorText}`);
-  }
-
-  const aiJson = await aiResponse.json();
-  if (aiJson.error) {
-    throw new Error(`Gemini API error: ${aiJson.error.message}`);
-  }
+  const aiJson = await callGeminiWithFallback(geminiKey, model, pillar.key, prompt);
 
   const rawText = aiJson.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
   if (!rawText) {
