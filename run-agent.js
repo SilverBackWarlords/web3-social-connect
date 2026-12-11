@@ -9,7 +9,7 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const MCP_BRIDGE_URL = process.env.BRIDGE_URL || 'http://localhost:3000';
 
 // Active Model Selection
-const ACTIVE_MODEL = process.env.GEMINI_MODEL || 'gemini-3-flash-preview';
+const ACTIVE_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 
 // 1. Load GEMINI.md for persistent context
 let systemContext = '';

@@ -4,7 +4,7 @@ let content = fs.readFileSync('run-agent.js', 'utf8');
 
 const updatedCallCloudAgent = `
 async function callCloudAgent(prompt) {
-  const modelsToTry = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+  const modelsToTry = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
   for (const model of modelsToTry) {
     try {
       const response = await ai.models.generateContent({

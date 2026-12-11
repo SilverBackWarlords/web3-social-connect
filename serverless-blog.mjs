@@ -114,7 +114,7 @@ function sanitizeHtmlFragment(raw) {
 }
 
 async function callGeminiWithFallback(geminiKey, primaryModel, pillarKey, prompt) {
-  const candidateModels = [...new Set([primaryModel, "gemini-2.5-flash"])];
+  const candidateModels = [...new Set([primaryModel, "gemini-3.5-flash-lite"])];
   const retryableStatuses = new Set([429, 500, 502, 503, 504]);
   const maxAttemptsPerModel = 3;
   let lastError = null;
@@ -227,7 +227,7 @@ async function runDecentralizedMarketingAgent() {
       throw new Error("Missing GEMINI_API_KEY in environment or .env");
     }
 
-    const model = process.env.GEMINI_MODEL || "gemini-3-flash-preview";
+    const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
     const pillar = selectPillar(featureArg);
     const payload = await generateAgentBriefing(geminiKey, model, pillar, customTopic);
 

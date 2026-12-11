@@ -1861,7 +1861,7 @@ app.get('/invoice', (_req, res) => {
 // Gemini AI & Farcaster Cast Integrations
 // ---------------------------------------------------------------------------
 const geminiApiKey = (process.env.GEMINI_API_KEY || '').trim();
-const GEMINI_MODEL_ID = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_MODEL_ID = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const ai = geminiApiKey && typeof GoogleGenAI !== 'undefined' ? new GoogleGenAI({ apiKey: geminiApiKey }) : null;
 
 if (!ai) {
@@ -1869,7 +1869,7 @@ if (!ai) {
 }
 
 async function generateWithRetryAndFallback(primaryModel, contents, config) {
-  const candidates = [...new Set([primaryModel, 'gemini-2.5-flash', 'gemini-2.0-flash'])];
+  const candidates = [...new Set([primaryModel, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'])];
   const retryable = /\b(429|500|502|503|504|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|capacity)\b/i;
   const maxAttempts = 3;
   let lastError = null;
