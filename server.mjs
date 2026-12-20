@@ -283,7 +283,7 @@ app.use(helmet({ contentSecurityPolicy: false }));
 
 const allowedOrigins = [
   'http://localhost:3000', 'http://127.0.0.1:3000',
-  'https://web3-social-connect.web.app', 'https://web3-social-connect.onrender.com',
+  'https://web3-social-connect.web.app', 'https://silverbackwarlords.github.io', 'https://web3-social-connect.onrender.com',
   ...(process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean)
 ];
 app.use(cors({

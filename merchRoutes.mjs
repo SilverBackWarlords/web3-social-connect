@@ -3,7 +3,11 @@ import fs from 'node:fs';
 const PRODUCTS = JSON.parse(
   fs.readFileSync(new URL('./products.printful.json', import.meta.url), 'utf8')
 );
-const FRONTEND = process.env.FRONTEND_URL || 'https://web3-social-connect.web.app';
+
+const FRONTEND = (
+  process.env.FRONTEND_URL || 'https://silverbackwarlords.github.io'
+).trim();
+
 const toCents = (s) => Math.round(parseFloat(s) * 100);
 const usd = (c) => (c / 100).toFixed(2);
 
@@ -16,7 +20,60 @@ function getShippingCents(countryCode) {
 
 const variantIndex = new Map();
 for (const p of PRODUCTS) {
-  for (const v of p.variants) variantIndex.set(String(v.sync_variant_id), { product: p, variant: v });
+  for (const v of p.variants) {
+    variantIndex.set(String(v.sync_variant_id), { product: p, variant: v });
+  }
+}
+
+function buildRecipientFromShipping(shippingDetails = {}) {
+  return {
+    name: String(shippingDetails.fullName || shippingDetails.name || '').trim(),
+    address1: String(shippingDetails.address1 || shippingDetails.street || '').trim(),
+    address2: String(shippingDetails.address2 || '').trim(),
+    city: String(shippingDetails.city || '').trim(),
+    state_code: String(shippingDetails.state || shippingDetails.state_code || '').trim(),
+    country_code: String(
+      shippingDetails.country || shippingDetails.countryCode || 'US'
+    )
+      .trim()
+      .toUpperCase(),
+    zip: String(shippingDetails.zip || shippingDetails.postalCode || '').trim(),
+    email: String(shippingDetails.email || '').trim(),
+  };
+}
+
+async function submitPrintfulOrder({ getPrintfulToken, externalId, recipient, variantId, qty }) {
+  const printfulToken = typeof getPrintfulToken === 'function' ? getPrintfulToken() : '';
+  if (!printfulToken) {
+    console.warn('[merch] Printful token missing; skipping fulfillment.');
+    return { fulfillment: 'skipped', reason: 'missing_token' };
+  }
+
+  const confirm = process.env.PRINTFUL_CONFIRM === 'true';
+  const pf = await fetch(`https://api.printful.com/orders?confirm=${confirm}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${printfulToken}`,
+      'X-PF-Store-Id': process.env.PRINTFUL_STORE_ID,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      external_id: externalId,
+      recipient,
+      items: [{ sync_variant_id: Number(variantId), quantity: qty }],
+    }),
+  });
+
+  const pfBody = await pf.json().catch(() => ({}));
+  if (!pf.ok) {
+    console.error(`[merch] PRINTFUL FAILED for order ${externalId}:`, pf.status, JSON.stringify(pfBody));
+    return { fulfillment: 'failed' };
+  }
+
+  console.log(
+    `[merch] Printful order ${pfBody.result?.id} created (${confirm ? 'confirmed' : 'draft'}) for ${externalId}`
+  );
+  return { fulfillment: confirm ? 'submitted' : 'draft', printfulOrderId: pfBody.result?.id };
 }
 
 export function registerMerchRoutes(app, { getPayPalAccessToken, paypalBase, getPrintfulToken }) {
@@ -44,7 +101,9 @@ export function registerMerchRoutes(app, { getPayPalAccessToken, paypalBase, get
       }
       const countryCode = String(
         req.body?.countryCode || req.body?.shippingDetails?.country || 'US'
-      ).trim().toUpperCase();
+      )
+        .trim()
+        .toUpperCase();
       const shippingCents = getShippingCents(countryCode);
       const qty = Math.min(Math.max(parseInt(req.body?.quantity, 10) || 1, 1), 10);
       const unit = toCents(entry.variant.price);
@@ -97,11 +156,57 @@ export function registerMerchRoutes(app, { getPayPalAccessToken, paypalBase, get
         console.error('[merch] create-order failed:', r.status, JSON.stringify(order));
         return res.status(502).json({ error: 'Could not start PayPal checkout.' });
       }
-      console.log(`[merch] order ${order.id} created for variant ${entry.variant.sync_variant_id} x${qty} (${countryCode})`);
+      console.log(
+        `[merch] order ${order.id} created for variant ${entry.variant.sync_variant_id} x${qty} (${countryCode})`
+      );
       res.json({ id: order.id, url: link });
     } catch (err) {
       console.error('[merch] create-order exception:', err.message);
       res.status(500).json({ error: 'Server error starting checkout.' });
+    }
+  });
+
+  app.post('/api/merch/paypal-gpay-checkout', async (req, res) => {
+    try {
+      const { variantId, productKey, paymentData, shippingDetails, countryCode, quantity } =
+        req.body || {};
+      const resolvedId = String(variantId || productKey || '');
+      const entry = variantIndex.get(resolvedId);
+      const token = paymentData?.paymentMethodData?.tokenizationData?.token;
+
+      if (!token) {
+        return res.status(400).json({ error: 'Missing Google Pay payment token.' });
+      }
+
+      // Temporary test-only path for Google Pay review screenshots (remove before live GPay capture)
+      const isExampleToken =
+        typeof token === 'string' &&
+        (token.includes('example') || token.startsWith('{"signedMessage"'));
+
+      if (isExampleToken && process.env.ALLOW_GPAY_TEST_CHECKOUT === 'true') {
+        const orderId = `GPAY-TEST-${Date.now()}`;
+        console.log(`[merch] accepted Google Pay TEST token for ${orderId}`);
+        return res.json({
+          ok: true,
+          testMode: true,
+          fulfillment: 'skipped',
+          orderId,
+        });
+      }
+
+      if (!entry || !entry.variant.available) {
+        return res.status(400).json({ error: 'Unknown or unavailable item.' });
+      }
+
+      // Production Google Pay token decryption/gateway verification must happen server-side
+      // via your configured PSP before submitting a real Printful order.
+      return res.status(501).json({
+        error:
+          'Production Google Pay server-side gateway verification is not configured yet.',
+      });
+    } catch (err) {
+      console.error('[merch] paypal-gpay-checkout exception:', err.message);
+      res.status(500).json({ error: 'Server error processing Google Pay checkout.' });
     }
   });
 
@@ -149,29 +254,15 @@ export function registerMerchRoutes(app, { getPayPalAccessToken, paypalBase, get
       };
       console.log(`[merch] payment captured for ${orderID}; sending to Printful...`);
 
-      const confirm = process.env.PRINTFUL_CONFIRM === 'true';
-      const pf = await fetch(`https://api.printful.com/orders?confirm=${confirm}`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${getPrintfulToken()}`,
-          'X-PF-Store-Id': process.env.PRINTFUL_STORE_ID,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          external_id: orderID,
-          recipient,
-          items: [{ sync_variant_id: Number(variantId), quantity: qty }],
-        }),
+      const pfResult = await submitPrintfulOrder({
+        getPrintfulToken,
+        externalId: orderID,
+        recipient,
+        variantId,
+        qty,
       });
-      const pfBody = await pf.json().catch(() => ({}));
-      if (!pf.ok) {
-        console.error(`[merch] PRINTFUL FAILED for paid order ${orderID}:`, pf.status, JSON.stringify(pfBody));
-        return res.json({ ok: true, fulfillment: 'failed' });
-      }
-      console.log(
-        `[merch] Printful order ${pfBody.result?.id} created (${confirm ? 'confirmed' : 'draft'}) for ${orderID}`
-      );
-      res.json({ ok: true, fulfillment: confirm ? 'submitted' : 'draft' });
+
+      res.json({ ok: true, ...pfResult });
     } catch (err) {
       console.error('[merch] capture exception:', err.message);
       res.status(500).json({ error: 'Server error confirming payment.' });

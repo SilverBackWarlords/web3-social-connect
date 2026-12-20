@@ -1,6 +1,6 @@
 import products from "../config/products.json";
 
-const STORE_URL = "https://web3-social-connect.web.app/";
+const STORE_URL = "https://silverbackwarlords.github.io/";
 const BRAND_NAME = "Official RCS Distribution and Retail, LLC";
 
 // Add rich descriptions keyed by product id, sku, or lowercase title/name

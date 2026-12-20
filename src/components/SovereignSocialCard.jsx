@@ -6,7 +6,7 @@ export default function SovereignSocialCard({ fcContext, goldBalance, tapCount, 
     const fid = fcContext?.user?.fid || "3342325";
     const username = fcContext?.user?.username || "sovereign_node";
     const castText = `⚡ Syncing Sovereign Fleet Swarm on @geminidapp!\n\n👤 FID: ${fid} (@${username})\n🏆 Gold Units: ${goldBalance.toFixed(2)}g\n📡 Active Mesh: ${20 + Math.floor(tapCount * 3)} Nodes\n\nExplore the Hub on Base L2:`;
-    const targetUrl = "https://web3-social-connect.web.app/";
+    const targetUrl = "https://silverbackwarlords.github.io/";
 
     try {
       if (surface === "warpcast" && sdk.actions.openUrl) {

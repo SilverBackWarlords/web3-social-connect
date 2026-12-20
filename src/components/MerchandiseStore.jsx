@@ -82,7 +82,7 @@ const toAbsoluteUrl = (path) => {
   if (typeof window !== 'undefined' && window.location?.origin) {
     return `${window.location.origin}${path.startsWith('/') ? '' : '/'}${path}`;
   }
-  return `https://web3-social-connect.web.app${path.startsWith('/') ? '' : '/'}${path}`;
+  return `https://silverbackwarlords.github.io${path.startsWith('/') ? '' : '/'}${path}`;
 };
 
 const getWebpBase = (imagePath) => {
@@ -384,7 +384,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
 
       try {
         const paymentsClient = new paymentsApi.PaymentsClient({
-          environment: 'PRODUCTION'
+          environment: 'TEST'
         });
 
         const allowedPaymentMethods = [
@@ -399,8 +399,8 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
             tokenizationSpecification: {
               type: 'PAYMENT_GATEWAY',
               parameters: {
-                gateway: 'paypal',
-                gatewayMerchantId: 'RCS Distribution and Retail, LLC'
+                gateway: 'example',
+                gatewayMerchantId: 'exampleGatewayMerchantId'
               }
             }
           }
@@ -491,7 +491,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
 
                       await runWithLock(async () => {
                         try {
-                          const result = await call('/api/merch/paypal-gpay-checkout', {
+                          const result = await call('https://web3-social-connect.onrender.com/api/merch/paypal-gpay-checkout', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
@@ -764,7 +764,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
         <div style={S.payStack}>
           {isMiniApp ? (
             <a
-              href="https://web3-social-connect.web.app/"
+              href="https://silverbackwarlords.github.io/"
               target="_blank"
               rel="noopener noreferrer"
               style={S.browserFallbackBtn}
@@ -890,7 +890,7 @@ export default function MerchandiseStore() {
           },
           offers: {
             '@type': 'Offer',
-            url: 'https://web3-social-connect.web.app/',
+            url: 'https://silverbackwarlords.github.io/',
             priceCurrency: 'USD',
             price: String(firstVariant?.price ?? '0.00'),
             availability: 'https://schema.org/InStock',

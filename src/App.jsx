@@ -20,7 +20,7 @@ const maybeMiniApp = () =>
   (window.parent !== window || Boolean(window.ReactNativeWebView));
 
 const FARCASTER_APP_URL = "https://warpcast.com/";
-const MINI_APP_URL = "https://web3-social-connect.web.app/";
+const MINI_APP_URL = "https://silverbackwarlords.github.io/";
 const BACKEND_BASE = "https://web3-social-connect.onrender.com";
 
 

@@ -11,7 +11,7 @@ const isLocalHost = () =>
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
 const API_BASE = isLocalHost() ? '' : ENV_API;
-const STORE_URL = 'https://web3-social-connect.web.app';
+const STORE_URL = 'https://silverbackwarlords.github.io';
 const REMINDERS_STORAGE_KEY = 'rcs_buyer_reminders_v1';
 const VIEWED_STORAGE_KEY = 'rcs_buyer_viewed_v1';
 
