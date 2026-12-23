@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
-import { publishBriefingToBlog } from "./bloggerPublisher.js";
+import fs from "fs";
+import path from "path";
 
 if (!globalThis.__sovereignEnvLoaded) {
   dotenv.config({ override: true });
@@ -240,20 +241,44 @@ async function runDecentralizedMarketingAgent() {
       process.exit(0);
     }
 
-    try {
-      await publishBriefingToBlog(payload);
-    } catch (blogError) {
-      console.error("❌ Blogger publishing failed:", blogError.message);
-      if (blogError.response?.data || blogError.errors) {
-        console.error("Google API details:", JSON.stringify(blogError.response?.data || blogError.errors));
-      }
+      const blogDir = path.resolve("blog");
+      fs.mkdirSync(blogDir, { recursive: true });
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const safeSlug = (payload.featureKey || "dispatch").toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+      const filename = `${dateStr}-${safeSlug}.html`;
+      const safeTitle = String(payload.title || "Sovereign Dispatch").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const pageHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${safeTitle}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0b0f19; color: #f3f4f6; max-width: 760px; margin: 0 auto; padding: 2rem 1.25rem; line-height: 1.6; }
+    a { color: #fbbf24; }
+    .meta { color: #9ca3af; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <p><a href="./index.html">← All Dispatches</a> | <a href="https://silverbackwarlords.github.io/">Sovereign Hub</a></p>
+  <h1>${safeTitle}</h1>
+  <p class="meta">Published ${dateStr}</p>
+  <article>${payload.bodyText}</article>
+</body>
+</html>`;
+      fs.writeFileSync(path.join(blogDir, filename), pageHtml, "utf8");
+      fs.writeFileSync(path.join(blogDir, "latest-dispatch.html"), pageHtml, "utf8");
 
-      if (bloggerRequired) {
-        throw blogError;
+      const indexPath = path.join(blogDir, "index.html");
+      if (fs.existsSync(indexPath)) {
+        let indexHtml = fs.readFileSync(indexPath, "utf8");
+        const entry = `    <div class="card">\n      <h2><a href="./${filename}">${safeTitle}</a></h2>\n      <p class="meta">${dateStr}</p>\n    </div>\n`;
+        if (!indexHtml.includes(filename)) {
+          indexHtml = indexHtml.replace("<main>\n", `<main>\n${entry}`);
+          fs.writeFileSync(indexPath, indexHtml, "utf8");
+        }
       }
-
-      console.warn("⚠️ Continuing because BLOGGER_REQUIRED is set to 'false'.");
-    }
+      console.log("✅ Wrote static briefing to blog/" + filename);
 
     process.exit(0);
   } catch (e) {
