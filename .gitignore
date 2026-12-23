@@ -67,3 +67,7 @@ __pycache__/
 marketing.log
 cron_farcaster.log
 drafts/
+
+# Disabled/local tokens
+*.disabled
+blogger_token*.json

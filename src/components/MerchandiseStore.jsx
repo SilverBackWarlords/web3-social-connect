@@ -491,7 +491,7 @@ function ProductCard({ p, index, shippingUsd, shippingDetails, paymentSdkReady, 
 
                       await runWithLock(async () => {
                         try {
-                          const result = await call('https://web3-social-connect.onrender.com/api/merch/paypal-gpay-checkout', {
+                          const result = await call('/api/merch/paypal-gpay-checkout', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({

@@ -77,16 +77,6 @@ export default function SovereignSettings() {
           </select>
         </div>
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-          <span style={{ fontSize: "0.9rem" }}>x402 Micropayment Enforcement:</span>
-          <input 
-            type="checkbox" 
-            checked={paywallEnabled} 
-            onChange={(e) => setPaywallEnabled(e.target.checked)} 
-            aria-label="x402 Micropayment Enforcement"
-            style={{ width: "18px", height: "18px", cursor: "pointer", accentColor: "#00f0ff" }}
-          />
-        </div>
 
       </div>
     </div>

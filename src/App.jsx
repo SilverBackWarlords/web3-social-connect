@@ -21,15 +21,18 @@ const maybeMiniApp = () =>
 
 const FARCASTER_APP_URL = "https://warpcast.com/";
 const MINI_APP_URL = "https://silverbackwarlords.github.io/";
-const BACKEND_BASE = "https://web3-social-connect.onrender.com";
-
+const BACKEND_BASE =
+  import.meta.env.VITE_PAYPAL_API_BASE ||
+  import.meta.env.VITE_API_BASE_URL ||
+  "https://web3-social-connect.onrender.com";
 
 async function promptAddMiniAppAfterAction() {
   try {
     const sdk = await getSdk();
     if (!sdk) return { status: "sdk_unavailable" };
 
-    const isMini = typeof sdk.isInMiniApp === "function" ? await sdk.isInMiniApp() : true;
+    const isMini =
+      typeof sdk.isInMiniApp === "function" ? await sdk.isInMiniApp() : true;
     if (!isMini) return { status: "not_in_miniapp" };
 
     const context = await sdk.context;
@@ -43,7 +46,10 @@ async function promptAddMiniAppAfterAction() {
     }
     return { status: "unsupported_action" };
   } catch (err) {
-    console.warn("[miniapp] addMiniApp skipped or declined:", err?.message || err);
+    console.warn(
+      "[miniapp] addMiniApp skipped or declined:",
+      err?.message || err
+    );
     return { status: "declined_or_unavailable", error: err?.message };
   }
 }
@@ -55,6 +61,7 @@ export default function App() {
   const [walletMenuOpen, setWalletMenuOpen] = useState(false);
 
   const [activeTab, setActiveTab] = useState("merchandise");
+  const [digitalModalOpen, setDigitalModalOpen] = useState(false);
   const [fcContext, setFcContext] = useState(null);
   const [surface, setSurface] = useState("browser");
 
@@ -78,6 +85,7 @@ export default function App() {
     setGoldBalance((prev) => Math.round((Number(prev || 0) + 5.0) * 100) / 100);
     return { success: true };
   };
+
   const [serverStatus, setServerStatus] = useState("Connecting...");
   const [isPuzzleOpen, setIsPuzzleOpen] = useState(false);
   const [notifRegistering, setNotifRegistering] = useState(false);
@@ -150,7 +158,11 @@ export default function App() {
           });
 
       const scheduleHealth = () => setTimeout(runHealth, 5000);
-        if (document.readyState === "complete") { scheduleHealth(); } else { window.addEventListener("load", scheduleHealth, { once: true }); }
+      if (document.readyState === "complete") {
+        scheduleHealth();
+      } else {
+        window.addEventListener("load", scheduleHealth, { once: true });
+      }
     }
 
     initApp();
@@ -244,7 +256,9 @@ export default function App() {
 
         const data = await res.json();
         if (data.success) {
-          alert("🔔 Success! Push notifications registered for Sovereign updates.");
+          alert(
+            "🔔 Success! Push notifications registered for Sovereign updates."
+          );
         } else {
           alert(
             "⚠️ Token received but registration failed: " +
@@ -331,10 +345,10 @@ export default function App() {
               paddingLeft: "100%",
             }}
           >
-            ⚡ BASE L2 MAINNET: ACTIVE &bull; OFFICIAL MERCHANDISE STORE
-            &bull; RUNTIME: {surface.toUpperCase()} &bull; DAEMON:{" "}
-            {serverStatus} &bull; RCS DISTRIBUTION AND RETAIL, LLC — DETROIT,
-            MI
+            ⚡ BASE L2 MAINNET: ACTIVE &bull; OFFICIAL MERCHANDISE &amp; RCS
+            DIGITAL STORE &bull; RUNTIME: {surface.toUpperCase()} &bull;
+            DAEMON: {serverStatus} &bull; RCS DISTRIBUTION AND RETAIL, LLC —
+            DETROIT, MI
           </div>
         </div>
 
@@ -680,12 +694,19 @@ export default function App() {
         )}
 
         {/* 🎛️ Clean Section Navigation Tabs */}
-        <div style={{ display: "flex", gap: "12px", marginBottom: "24px" }}>
+        <div
+          style={{
+            display: "flex",
+            gap: "12px",
+            marginBottom: "24px",
+            flexWrap: "wrap",
+          }}
+        >
           <button
             type="button"
             onClick={() => setActiveTab("merchandise")}
             style={{
-              flex: 1,
+              flex: "1 1 180px",
               padding: "14px",
               background:
                 activeTab === "merchandise"
@@ -702,13 +723,36 @@ export default function App() {
               transition: "all 0.2s",
             }}
           >
-            🛍️ Store & Merchandise
+            🛍️ Store &amp; Merchandise
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("digital")}
+            style={{
+              flex: "1 1 180px",
+              padding: "14px",
+              background:
+                activeTab === "digital"
+                  ? "linear-gradient(135deg, #0284c7, #0369a1)"
+                  : "rgba(15, 23, 42, 0.6)",
+              color: "#fff",
+              border:
+                activeTab === "digital"
+                  ? "1px solid #38bdf8"
+                  : "1px solid rgba(30, 41, 59, 0.8)",
+              borderRadius: "10px",
+              cursor: "pointer",
+              fontWeight: "bold",
+              transition: "all 0.2s",
+            }}
+          >
+            💾 RCS Digital (6 Kits)
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("dashboard")}
             style={{
-              flex: 1,
+              flex: "1 1 180px",
               padding: "14px",
               background:
                 activeTab === "dashboard"
@@ -731,7 +775,7 @@ export default function App() {
             type="button"
             onClick={() => setActiveTab("gaming")}
             style={{
-              flex: 1,
+              flex: "1 1 180px",
               padding: "14px",
               background:
                 activeTab === "gaming"
@@ -762,6 +806,64 @@ export default function App() {
           }}
         >
           {activeTab === "merchandise" && <MerchandiseStore />}
+
+          {activeTab === "digital" && (
+            <div
+              style={{
+                background: "rgba(15, 23, 42, 0.92)",
+                border: "1px solid rgba(56, 189, 248, 0.35)",
+                borderRadius: "14px",
+                padding: "16px",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: "12px",
+                  marginBottom: "12px",
+                }}
+              >
+                <div>
+                  <strong style={{ color: "#38bdf8", fontSize: "15px" }}>
+                    RCS Digital — Builder &amp; Automation Catalog
+                  </strong>
+                  <div style={{ fontSize: "12px", color: "#94a3b8" }}>
+                    6 zero-dependency digital kits ($5–$29 USD) via PayRequest
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDigitalModalOpen(true)}
+                  style={{
+                    background: "linear-gradient(135deg, #0284c7, #2563eb)",
+                    color: "#fff",
+                    border: "1px solid #38bdf8",
+                    padding: "8px 14px",
+                    borderRadius: "8px",
+                    fontSize: "12px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  ⛶ Pop Out Window
+                </button>
+              </div>
+              <iframe
+                src="/digital.html"
+                title="RCS Digital Catalog"
+                style={{
+                  width: "100%",
+                  height: "760px",
+                  border: "1px solid rgba(56, 189, 248, 0.25)",
+                  borderRadius: "10px",
+                  background: "#06080d",
+                }}
+              />
+            </div>
+          )}
 
           {activeTab === "dashboard" && (
             <Suspense
@@ -806,11 +908,83 @@ export default function App() {
               <Suspense
                 fallback={<p style={{ color: "#94a3b8" }}>Loading Simulator...</p>}
               >
-                <GamingPage goldBalance={goldBalance} tapCount={tapCount} onSharedPulse={handleSharedPulse} />
+                <GamingPage
+                  goldBalance={goldBalance}
+                  tapCount={tapCount}
+                  onSharedPulse={handleSharedPulse}
+                />
               </Suspense>
             </div>
           )}
         </div>
+
+        {/* 💾 RCS Digital Pop-Out Window Modal */}
+        {digitalModalOpen && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="RCS Digital Store Window"
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(2, 6, 23, 0.85)",
+              zIndex: 90,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: "16px",
+            }}
+          >
+            <div
+              style={{
+                width: "min(1120px, 100%)",
+                height: "min(88vh, 860px)",
+                background: "#06080d",
+                border: "1px solid rgba(56, 189, 248, 0.5)",
+                borderRadius: "14px",
+                overflow: "hidden",
+                display: "flex",
+                flexDirection: "column",
+                boxShadow: "0 24px 64px rgba(0, 0, 0, 0.75)",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "12px 16px",
+                  background: "#0f172a",
+                  borderBottom: "1px solid rgba(56, 189, 248, 0.25)",
+                }}
+              >
+                <strong style={{ color: "#38bdf8", fontSize: "14px" }}>
+                  💾 RCS Digital Storefront (6 Kits)
+                </strong>
+                <button
+                  type="button"
+                  onClick={() => setDigitalModalOpen(false)}
+                  style={{
+                    background: "#1e293b",
+                    color: "#f8fafc",
+                    border: "1px solid #475569",
+                    borderRadius: "8px",
+                    padding: "6px 12px",
+                    cursor: "pointer",
+                    fontWeight: 700,
+                  }}
+                >
+                  ✕ Close
+                </button>
+              </div>
+              <iframe
+                src="/digital.html"
+                title="RCS Digital Storefront Window"
+                style={{ flex: 1, width: "100%", border: "none" }}
+              />
+            </div>
+          </div>
+        )}
 
         {/* 🧩 Midday Puzzle Overlay Modal */}
         {isPuzzleOpen && (
@@ -977,11 +1151,12 @@ export default function App() {
 
         <Suspense fallback={null}>
           <SalesBotWidget
-          fcContext={fcContext}
-          onNavigateTab={setActiveTab}
-          onEnableNotifications={handleEnableNotifications}
-          onShareCast={handleShareCast}
-        />
+            fcContext={fcContext}
+            onNavigateTab={setActiveTab}
+            onEnableNotifications={handleEnableNotifications}
+            onShareCast={handleShareCast}
+            onOpenDigitalStore={() => setDigitalModalOpen(true)}
+          />
         </Suspense>
       </div>
     </div>

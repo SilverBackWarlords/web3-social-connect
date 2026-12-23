@@ -11,7 +11,7 @@ const FEATURE_PILLARS = [
     key: "shopping_assistant",
     label: "Shopping Assistant & Fast Storefront",
     ctaText: "Try the Shopping Assistant →",
-    ctaUrl: "https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=assistant_launch",
+    ctaUrl: "https://silverbackwarlords.github.io/?utm_source=blogger&utm_medium=referral&utm_campaign=assistant_launch",
     angle:
       "Highlight the interactive Shopping Assistant in Gemini DApp Companion—how it helps shoppers browse gear, check item details and regional shipping (US $5.00, Canada $8.50, International $12.99), and check out cleanly via Google Pay, PayPal Business, or Base L2 on a fast storefront."
   },
@@ -19,7 +19,7 @@ const FEATURE_PILLARS = [
     key: "cipher_quest_gold",
     label: "Midday Cipher Quest & Gold Points",
     ctaText: "Play Midday Cipher Quest →",
-    ctaUrl: "https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=cipher_quest",
+    ctaUrl: "https://silverbackwarlords.github.io/?utm_source=blogger&utm_medium=referral&utm_campaign=cipher_quest",
     angle:
       "Encourage daily engagement with the Midday Cipher Quest (+50.00 Gold), interactive challenges, and per-user session isolation via Farcaster FID or Base wallet address."
   },
@@ -27,7 +27,7 @@ const FEATURE_PILLARS = [
     key: "base_l2_miniapp",
     label: "Base L2 Mini App & On-Chain Rails",
     ctaText: "Launch Base L2 Hub →",
-    ctaUrl: "https://web3-social-connect.web.app/?utm_source=blogger&utm_medium=referral&utm_campaign=base_l2_hub",
+    ctaUrl: "https://silverbackwarlords.github.io/?utm_source=blogger&utm_medium=referral&utm_campaign=base_l2_hub",
     angle:
       "Frame 'Social Meets Sovereign Utility on Base': explain how Farcaster Mini App FID 3342325 on Base connects social discovery with on-chain utility (RCS SOVEREIGN CONNECT and USDC) alongside express fiat checkout, keeping FID 3342325 strictly as the Mini App's identifier while each user uses their own connected profile or wallet."
   },
