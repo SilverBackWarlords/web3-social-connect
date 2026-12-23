@@ -30,6 +30,7 @@ jobs:
 
       - name: Trigger Daily AI Dispatch Broadcast
         env:
+          BLOGGER_REQUIRED: "false"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: gemini-3-flash-preview
           BLOGGER_BLOG_ID: ${{ secrets.BLOGGER_BLOG_ID }}
