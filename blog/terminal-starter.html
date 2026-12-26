@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sovereign Terminal Starter — Silverback Warlords</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --surface: #111827;
+      --surface-2: #161f33;
+      --border: #334155;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #fbbf24;
+      --accent-dark: #0b0f19;
+      --ok: #34d399;
+      --info: #38bdf8;
+      --warn: #f87171;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 15, 25, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand { font-weight: 800; font-size: 0.95rem; }
+    .brand span { color: var(--accent); }
+    nav { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+    nav a {
+      font-size: 0.84rem;
+      color: var(--text);
+      padding: 0.32rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    nav a:hover { background: var(--surface-2); border-color: var(--border); text-decoration: none; }
+
+    .wrap { max-width: 920px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    .hero {
+      padding: 1.6rem;
+      background: linear-gradient(135deg, #111827 0%, #172036 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      margin-bottom: 0.75rem;
+    }
+    h1 { margin: 0 0 0.5rem; font-size: 1.9rem; line-height: 1.2; }
+    h2 { margin: 0 0 0.65rem; font-size: 1.35rem; }
+    h3 { margin: 0 0 0.35rem; font-size: 1.03rem; }
+    p { margin: 0 0 0.75rem; }
+    .muted { color: var(--muted); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.35rem;
+      margin-top: 1.25rem;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+      margin-top: 0.75rem;
+    }
+    .mini {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+    }
+    .mini.recommended { border-color: var(--accent); }
+    .mini.danger { border-color: rgba(248, 113, 113, 0.5); }
+
+    .pill {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      margin-bottom: 0.4rem;
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--ok);
+    }
+    .pill.cloud { background: rgba(56, 189, 248, 0.15); color: var(--info); }
+    .pill.warn { background: rgba(248, 113, 113, 0.15); color: var(--warn); }
+
+    /* Code boxes with clear Paste-in-Terminal header & Copy button */
+    .code-wrap {
+      margin-top: 0.75rem;
+      border: 1px solid #263248;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #050811;
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.45rem 0.75rem;
+      background: #0f172a;
+      border-bottom: 1px solid #263248;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .code-head strong { color: var(--text); }
+    .copy-mini {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.25rem 0.6rem;
+      border-radius: 6px;
+      font: inherit;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-mini:hover { background: var(--accent); color: var(--accent-dark); border-color: var(--accent); }
+    pre {
+      margin: 0;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.87rem;
+      color: #e5e7eb;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .tabs, .step-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+    .tab-btn, .step-pill {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.42rem 0.8rem;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    .step-pill { border-radius: 999px; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+    .tab-btn.active, .step-pill.active {
+      background: var(--accent);
+      color: var(--accent-dark);
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+    .os-panel { display: none; }
+    .os-panel.active { display: block; }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.85rem;
+      margin: 0.85rem 0;
+    }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; }
+    .help-text { display: block; font-size: 0.78rem; color: var(--muted); font-weight: 400; margin-top: 0.25rem; }
+    input, select {
+      width: 100%;
+      font: inherit;
+      font-size: 0.94rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.9rem; }
+    button.primary, a.primary {
+      display: inline-block;
+      background: var(--accent);
+      color: var(--accent-dark);
+      border: none;
+      padding: 0.55rem 1.05rem;
+      border-radius: 8px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.secondary, a.secondary {
+      display: inline-block;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.55rem 1rem;
+      border-radius: 8px;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .callout {
+      padding: 0.75rem 0.95rem;
+      border-radius: 0 8px 8px 0;
+      margin-top: 0.85rem;
+      font-size: 0.9rem;
+    }
+    .callout.info { background: rgba(56, 189, 248, 0.08); border-left: 3px solid var(--info); }
+    .callout.tip { background: rgba(251, 191, 36, 0.08); border-left: 3px solid var(--accent); }
+    .callout.warn { background: rgba(248, 113, 113, 0.08); border-left: 3px solid var(--warn); }
+
+    details {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      margin-top: 0.6rem;
+    }
+    summary { cursor: pointer; font-weight: 600; }
+    details p { margin: 0.5rem 0 0; font-size: 0.9rem; color: var(--muted); }
+
+    .cta-box {
+      background: linear-gradient(135deg, #161f33 0%, #111827 100%);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 1.35rem;
+      margin-top: 1.25rem;
+    }
+    footer {
+      margin-top: 2rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">Silverback <span>Warlords</span> • Sovereign Terminal Guide</div>
+      <nav aria-label="Page sections">
+        <a href="#sovereignty">Why Local?</a>
+        <a href="#install">Update Terminal</a>
+        <a href="#env">.env Safety</a>
+        <a href="#builder">Step Builder</a>
+        <a href="#safety">Safety Tips</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <span class="badge">Free Beginner Lesson • 100% Local • Zero Tokens Used</span>
+      <h1>Own Your Tools: Local Terminal &amp; First Contract</h1>
+      <p class="muted">In the new digital asset world, relying only on someone else's cloud dashboard means you don't truly own your workflow. Learn how to open and update your <strong>local terminal</strong>, protect your secrets with a <strong><code>.env</code> file</strong>, and build your first project folder in 4 guided steps.</p>
+      <div class="btn-row">
+        <a class="primary" href="#builder">Start Interactive Builder →</a>
+        <a class="secondary" href="#env">Learn .env File Safety</a>
+      </div>
+    </section>
+
+    <section class="card" id="sovereignty">
+      <h2>1. Why a Local Terminal Is Sovereign &amp; Decentralized</h2>
+      <p>A <strong>terminal</strong> is just a text window that talks directly to your computer. When you run it <strong>locally</strong> instead of inside a rented cloud box, you take back control of your digital work:</p>
+      <div class="grid-2">
+        <div class="mini recommended">
+          <span class="pill">Sovereign Setup</span>
+          <h3>Local Terminal (Your Device)</h3>
+          <p class="muted">Your folders, smart contract files, and secret keys live on hardware you own. Nobody can lock you out of your folder or wipe your session when a browser tab closes.</p>
+        </div>
+        <div class="mini">
+          <span class="pill cloud">Rented Space</span>
+          <h3>Cloud Terminal (Browser Shell)</h3>
+          <p class="muted">Runs on a company's remote server. Great for a quick 2-minute demo, but sessions reset, limits apply, and you never fully control the environment.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="install">
+      <h2>2. Open &amp; Update Your Local Terminal</h2>
+      <p class="muted">Select your computer below, then click <strong>Copy</strong> and paste the command into your <strong>terminal window</strong> (not your web browser address bar).</p>
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" type="button" data-os="linux">Linux / Chromebook</button>
+        <button class="tab-btn" type="button" data-os="mac">Mac (macOS)</button>
+        <button class="tab-btn" type="button" data-os="win">Windows</button>
+      </div>
+
+      <div class="os-panel active" id="os-linux">
+        <p><strong>Open it:</strong> Launch the <em>Terminal</em> app (on Chromebook: <strong>Settings → Developers → Linux development environment</strong>).</p>
+        <div class="code-wrap">
+          <div class="code-head">
+            <span><strong>Paste into your Terminal</strong> (press Enter)</span>
+            <button class="copy-mini" type="button" data-copy-target="cmd-linux">📋 Copy</button>
+          </div>
+          <pre id="cmd-linux">sudo apt-get update && sudo apt-get upgrade -y && sudo apt-get install -y git curl nano</pre>
+        </div>
+        <p class="help-text">Updates your system packages and installs <code>git</code>, <code>curl</code>, and <code>nano</code>.</p>
+      </div>
+
+      <div class="os-panel" id="os-mac">
+        <p><strong>Open it:</strong> Press <strong>Cmd + Space</strong>, type <code>Terminal</code>, and press <strong>Enter</strong>.</p>
+        <div class="code-wrap">
+          <div class="code-head">
+            <span><strong>Paste into your Terminal</strong> (press Enter)</span>
+            <button class="copy-mini" type="button" data-copy-target="cmd-mac">📋 Copy</button>
+          </div>
+          <pre id="cmd-mac">xcode-select --install</pre>
+        </div>
+        <p class="help-text">Installs or verifies Apple's free command-line tools (includes <code>git</code>). If you use Homebrew, run <code>brew update && brew upgrade</code> to stay current.</p>
+      </div>
+
+      <div class="os-panel" id="os-win">
+        <p><strong>Open it:</strong> Press the <strong>Windows key</strong>, type <code>Windows Terminal</code> or <code>PowerShell</code>, and press <strong>Enter</strong>.</p>
+        <div class="code-wrap">
+          <div class="code-head">
+            <span><strong>Paste into PowerShell / Windows Terminal</strong> (press Enter)</span>
+            <button class="copy-mini" type="button" data-copy-target="cmd-win">📋 Copy</button>
+          </div>
+          <pre id="cmd-win">wsl --install && wsl --update</pre>
+        </div>
+        <p class="help-text">Installs and updates a local Linux terminal inside Windows (restart if prompted).</p>
+      </div>
+    </section>
+
+    <section class="card" id="env">
+      <h2>3. What Is a <code>.env</code> File &amp; Why Must You Lock It Down?</h2>
+      <p>Think of a <strong><code>.env</code> (environment) file</strong> as a locked safe that holds your project's private settings—like API keys, wallet project IDs, or RPC URLs—separate from your public code.</p>
+      <div class="grid-2">
+        <div class="mini danger">
+          <span class="pill warn">Never Share These</span>
+          <h3>What Stays Secret</h3>
+          <p class="muted">Never paste your real <code>.env</code> file into Facebook, Discord, GitHub, email, or screenshots. Anyone with your private keys or paid API keys can drain funds or run up charges.</p>
+        </div>
+        <div class="mini recommended">
+          <span class="pill">Local Lock-In</span>
+          <h3>How to Lock &amp; Activate It</h3>
+          <p class="muted"><strong>1.</strong> Add <code>.env</code> to <code>.gitignore</code> so Git never uploads it.<br /><strong>2.</strong> Run <code>chmod 600 .env</code> so only <em>your</em> user account can read/write it.<br /><strong>3.</strong> Load it into your active terminal with <code>set -a && source .env && set +a</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="builder">
+      <h2>4. Interactive Step-by-Step Builder</h2>
+      <p class="muted">Pick your own folder name, starter track, and message. Each step gives you one clean command to <strong>copy and paste into your local terminal</strong>.</p>
+
+      <div class="controls">
+        <div>
+          <label for="dir">1. Your Folder Name
+            <span class="help-text">Letters, numbers, and dashes only.</span>
+          </label>
+          <input id="dir" value="my-first-dapp" placeholder="e.g. detroit-dapp" />
+        </div>
+        <div>
+          <label for="track">2. Starter Track
+            <span class="help-text">Solidity smart contract or Go starter.</span>
+          </label>
+          <select id="track">
+            <option value="solidity">Hello World Smart Contract (Solidity)</option>
+            <option value="go">Go Gemini DApp Starter</option>
+          </select>
+        </div>
+        <div>
+          <label for="msg">3. First Message Parameter
+            <span class="help-text">Dropped straight into your starter code.</span>
+          </label>
+          <input id="msg" value="Hello Gemini DApp!" placeholder="Your greeting text" />
+        </div>
+      </div>
+
+      <div class="step-bar" role="tablist" aria-label="Builder steps">
+        <button type="button" class="step-pill active" data-step="0">Step 1: Folder</button>
+        <button type="button" class="step-pill" data-step="1">Step 2: Contract</button>
+        <button type="button" class="step-pill" data-step="2">Step 3: Lock .env</button>
+        <button type="button" class="step-pill" data-step="3">Step 4: Verify</button>
+      </div>
+
+      <div class="code-wrap">
+        <div class="code-head">
+          <span><strong>Paste into your Terminal</strong> → press Enter</span>
+          <button class="copy-mini" id="copyBtn" type="button">📋 Copy Command</button>
+        </div>
+        <pre id="out"></pre>
+      </div>
+
+      <div class="callout info" id="explain"></div>
+      <div class="callout tip"><strong>How to paste inside a terminal:</strong> On Linux/Chromebook use <strong>Ctrl + Shift + V</strong> (or right-click → Paste). On Mac use <strong>Cmd + V</strong>. On Windows Terminal right-click or use <strong>Ctrl + V</strong>.</div>
+
+      <div class="btn-row">
+        <button class="secondary" id="prevBtn" type="button">← Previous Step</button>
+        <button class="primary" id="nextBtn" type="button">Next Step →</button>
+        <span id="copyStatus" class="muted" style="align-self:center;font-size:0.85rem;"></span>
+      </div>
+    </section>
+
+    <section class="card" id="safety">
+      <h2>5. Beginner Safety Checklist &amp; Help</h2>
+      <details>
+        <summary>Never paste commands you don't understand (especially with <code>sudo</code>)</summary>
+        <p><code>sudo</code> gives a command administrator power. Only run it for trusted system updates or official installs.</p>
+      </details>
+      <details>
+        <summary>Check where you are with <code>pwd</code> before deleting anything</summary>
+        <p>Always run <code>pwd</code> and <code>ls -la</code> so you know the exact folder you're working inside.</p>
+      </details>
+      <details>
+        <summary>Always test with dry-run defaults first</summary>
+        <p>Keep real wallet keys and live trading disabled until you've tested your setup locally.</p>
+      </details>
+      <details>
+        <summary>Does this page use AI tokens or send my folder name anywhere?</summary>
+        <p>No. Everything runs right inside your browser locally—zero API calls, zero token cost.</p>
+      </details>
+    </section>
+
+    <section class="cta-box">
+      <h2>Ready to Plug In &amp; Build Faster?</h2>
+      <p class="muted">Now that you know how to run a sovereign local terminal and lock down a <code>.env</code> file, you're ready for our <strong>6 zero-dependency digital starter kits</strong> via instant RequestPay checkout—built so you can drop them straight into your own folder and move fast.</p>
+      <div class="btn-row">
+        <a class="primary" href="https://silverbackwarlords.github.io/" target="_blank" rel="noopener noreferrer">Get the 6 Digital Downloads →</a>
+        <a class="secondary" href="#top">Back to Top ↑</a>
+      </div>
+    </section>
+
+    <footer>
+      <p>Built locally for the <strong>Silverback Warlords</strong> community • Sovereign workflows, local control.</p>
+    </footer>
+  </main>
+
+  <script>
+    let currentStep = 0;
+
+    const sanitize = (v) =>
+      (v || "my-first-dapp").toLowerCase().replace(/[^a-z0-9-_]+/g, "-").replace(/^-+|-+$/g, "") || "my-first-dapp";
+    const esc = (s) => (s || "Hello Gemini DApp!").replace(/"/g, '\\"');
+
+    function render() {
+      const dir = sanitize(document.getElementById("dir").value);
+      const track = document.getElementById("track").value;
+      const msg = esc(document.getElementById("msg").value);
+
+      const file = track === "go" ? "main.go" : "HelloWorld.sol";
+      const fileContent = track === "go"
+        ? `cat << 'EOF' > main.go\npackage main\n\nimport (\n\t"fmt"\n\t"os"\n)\n\nfunc main() {\n\tmsg := os.Getenv("GREETING")\n\tif msg == "" {\n\t\tmsg = "${msg}"\n\t}\n\tfmt.Println(msg)\n}\nEOF`
+        : `cat << 'EOF' > HelloWorld.sol\n// SPDX-License-Identifier: MIT\npragma solidity ^0.8.24;\n\ncontract HelloWorld {\n    string public greeting = "${msg}";\n\n    function setGreeting(string calldata nextGreeting) external {\n        greeting = nextGreeting;\n    }\n}\nEOF`;
+
+      const steps = [
+        {
+          cmd: `mkdir -p ${dir} && cd ${dir} && pwd`,
+          why: `<strong>What this does:</strong> Creates your folder <code>${dir}</code>, steps inside it, and prints your exact location.`
+        },
+        {
+          cmd: `mkdir -p ${dir} && cd ${dir} && ${fileContent}`,
+          why: `<strong>What this does:</strong> Creates <code>${file}</code> with your message <code>"${msg}"</code> already wired in.`
+        },
+        {
+          cmd: `cd ${dir} && printf 'GREETING="${msg}"\\nDRY_RUN=true\\n' > .env && chmod 600 .env && echo ".env" >> .gitignore && set -a && source .env && set +a && echo "Active GREETING: $GREETING"`,
+          why: `<strong>What this does:</strong> Creates your local <code>.env</code> safe, locks permissions to your user only (<code>chmod 600</code>), adds it to <code>.gitignore</code> so you never leak secrets, and loads it into your active terminal.`
+        },
+        {
+          cmd: track === "go"
+            ? `cd ${dir} && ls -la && go run main.go`
+            : `cd ${dir} && ls -la && cat HelloWorld.sol`,
+          why: track === "go"
+            ? `<strong>What this does:</strong> Shows your files and runs your Go app reading <code>GREETING</code> straight from your local <code>.env</code>.`
+            : `<strong>What this does:</strong> Lists your locked files and prints <code>HelloWorld.sol</code> so you can inspect it before compiling.`
+        }
+      ];
+
+      document.getElementById("out").textContent = steps[currentStep].cmd;
+      document.getElementById("explain").innerHTML = steps[currentStep].why;
+      document.querySelectorAll(".step-pill").forEach((b, i) => b.classList.toggle("active", i === currentStep));
+    }
+
+    function copyText(text, btn, statusEl) {
+      navigator.clipboard?.writeText(text).then(() => {
+        const prev = btn.textContent;
+        btn.textContent = "✓ Copied!";
+        if (statusEl) statusEl.textContent = "Copied! Paste into your terminal window and press Enter.";
+        setTimeout(() => {
+          btn.textContent = prev;
+          if (statusEl) statusEl.textContent = "";
+        }, 2200);
+      });
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const os = btn.dataset.os;
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".os-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`os-${os}`).classList.add("active");
+      });
+    });
+
+    document.querySelectorAll("[data-copy-target]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = document.getElementById(btn.dataset.copyTarget);
+        if (target) copyText(target.textContent, btn);
+      });
+    });
+
+    document.querySelectorAll(".step-pill").forEach((p) => {
+      p.addEventListener("click", () => { currentStep = Number(p.dataset.step); render(); });
+    });
+    document.getElementById("prevBtn").addEventListener("click", () => { currentStep = Math.max(0, currentStep - 1); render(); });
+    document.getElementById("nextBtn").addEventListener("click", () => { currentStep = Math.min(3, currentStep + 1); render(); });
+    document.getElementById("copyBtn").addEventListener("click", (e) => {
+      copyText(document.getElementById("out").textContent, e.currentTarget, document.getElementById("copyStatus"));
+    });
+
+    ["dir", "track", "msg"].forEach((id) => document.getElementById(id).addEventListener("input", render));
+    render();
+  </script>
+</body>
+</html>
