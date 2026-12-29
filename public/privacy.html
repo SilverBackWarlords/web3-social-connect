@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy - Sovereign Hub & Gemini DApp Companion</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; background-color: #06080d; color: #94a3b8; font-size: 11px; line-height: 1.4; margin: 0; padding: 1.5rem; }
+        .container { max-width: 650px; margin: 0 auto; background: #0b0f19; padding: 1.25rem; border-radius: 6px; border: 1px solid #1e293b; }
+        h1 { color: #38bdf8; font-size: 14px; margin-top: 0; margin-bottom: 8px; }
+        h2 { color: #7dd3fc; font-size: 12px; margin-top: 1rem; margin-bottom: 4px; }
+        p, li { color: #94a3b8; margin: 4px 0; }
+        a { color: #38bdf8; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        .contact-accordion { margin-top: 1.5rem; border: 1px solid #1e293b; border-radius: 6px; overflow: hidden; background: #0f172a; }
+        .accordion-btn { width: 100%; background: #1e293b; color: #38bdf8; padding: 8px 12px; border: none; text-align: left; font-size: 11px; font-weight: bold; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+        .accordion-btn:hover { background: #334155; }
+        .accordion-content { display: none; padding: 10px 12px; font-size: 10px; color: #cbd5e1; border-top: 1px solid #1e293b; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Privacy Policy</h1>
+        <p><strong>Effective Date:</strong> January 1, 2026</p>
+        <p><strong>RCS DISTRIBUTION AND RETAIL, LLC</strong> is committed to protecting your privacy across our web platform, e-commerce storefront, Farcaster MiniApp interfaces, and interactive Web3 modules.</p>
+
+        <h2>1. Data We Collect & Technical Processing</h2>
+        <p>We collect essential operational information required to fulfill store orders and maintain app telemetry:</p>
+        <ul>
+            <li><strong>E-Commerce & Checkout:</strong> Customer name, email address, phone number, and physical shipping address provided during PayPal checkout for product delivery. Payment card data is processed directly and securely by PayPal; we do not store raw card numbers.</li>
+            <li><strong>Web3 & Farcaster MiniApp Context:</strong> Public EVM wallet addresses, Farcaster FIDs, usernames, and push notification tokens (when explicitly authorized inside Warpcast).</li>
+            <li><strong>Gaming Telemetry:</strong> In-app score counts and cipher progression linked to your user identifier or wallet address.</li>
+        </ul>
+
+        <h2>2. Third-Party Logistics & Service Sharing</h2>
+        <p>Customer shipping recipient data is transmitted securely to our print-on-demand fulfillment partner (Printful) solely to manufacture and ship ordered physical merchandise. We do not sell, rent, or trade personal customer data to third parties for commercial marketing.</p>
+
+        <h2>3. Data Retention & Security</h2>
+        <p>Order record metadata is stored securely on encrypted backend infrastructure (Firebase & Render) to support customer service, shipping tracking, and financial compliance.</p>
+
+        <div class="contact-accordion">
+            <button class="accordion-btn" onclick="toggleContact()">
+                <span>🏢 Official Merchant & Contact Information</span>
+                <span id="acc-arrow">▼</span>
+            </button>
+            <div class="accordion-content" id="contact-details">
+                <p><strong>Legal Business Entity:</strong> RCS DISTRIBUTION AND RETAIL, LLC</p>
+                <p><strong>Headquarters Address:</strong> 11619 Belleterre St., Unit 101, Detroit, MI 48204, USA</p>
+                <p><strong>Support Email:</strong> <a href="mailto:rcsonework@gmail.com">rcsonework@gmail.com</a></p>
+                <p><strong>Customer Support Phone:</strong> <a href="tel:12483828317">+1 (248) 382-8317</a></p>
+            </div>
+        </div>
+
+        <p style="margin-top: 1.5rem;"><a href="/">&larr; Return to Hub</a> | <a href="/terms.html">Terms of Service</a> | <a href="/refund.html">Refund Policy</a> | <a href="/shipping.html">Shipping Policy</a></p>
+    </div>
+
+    <script>
+        function toggleContact() {
+            var content = document.getElementById('contact-details');
+            var arrow = document.getElementById('acc-arrow');
+            if (content.style.display === 'block') {
+                content.style.display = 'none';
+                arrow.textContent = '▼';
+            } else {
+                content.style.display = 'block';
+                arrow.textContent = '▲';
+            }
+        }
+    </script>
+</body>
+</html>

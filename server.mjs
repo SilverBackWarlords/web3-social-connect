@@ -2019,9 +2019,15 @@ app.post('/api/notifications/register', requireDb, async (req, res) => {
 // Error Handlers & Server Listen
 // ---------------------------------------------------------------------------
 registerMerchRoutes(app, { getPayPalAccessToken, paypalBase: PAYPAL_API_BASE, getPrintfulToken });
-app.get('/refund.html', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'refund.html')));
-app.get('/privacy.html', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'privacy.html')));
-app.get('/terms.html', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'terms.html')));
+const servePolicy = (file) => (_req, res, next) => {
+  res.sendFile(path.resolve(__dirname, 'public', file), (err) => {
+    if (err && !res.headersSent) next(err);
+  });
+};
+app.get('/refund.html', servePolicy('refund.html'));
+app.get('/privacy.html', servePolicy('privacy.html'));
+app.get('/terms.html', servePolicy('terms.html'));
+app.get('/shipping.html', servePolicy('shipping.html'));
 app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 
 app.use((err, _req, res, _next) => {
