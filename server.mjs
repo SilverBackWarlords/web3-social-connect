@@ -279,7 +279,7 @@ async function logAuditEvent(action, performedBy, targetId, details = {}, { requ
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
-app.use(helmet({ contentSecurityPolicy: false }));
+app.use(helmet({ contentSecurityPolicy: false, crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' } }));
 
 const allowedOrigins = [
   'http://localhost:3000', 'http://127.0.0.1:3000',
