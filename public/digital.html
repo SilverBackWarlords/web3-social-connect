@@ -3,81 +3,165 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>RCS Digital — Builder &amp; Automation Catalog</title>
+  <title>RCS Digital — Farcaster Mini App Catalog</title>
+  <meta name="description" content="Zero-dependency Web3, Base L2, and creator automation kits from RCS Digital. Instant checkout via PayRequest." />
+  <meta name="fc:frame" content='{"version":"next","imageUrl":"https://SilverBackWarlords.github.io/og-image.png","button":{"title":"Open RCS Digital Shop","action":{"type":"launch_frame","name":"RCS Digital","url":"https://SilverBackWarlords.github.io/","splashBackgroundColor":"#070b14"}}}' />
   <style>
-    :root { color-scheme: dark; }
+    :root {
+      --bg: #070b14;
+      --surface: #0f172a;
+      --surface-2: #131d33;
+      --border: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --cta: #2563eb;
+      --cta-hover: #1d4ed8;
+      --ok: #34d399;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 20px;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: #06080d;
-      color: #e2e8f0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #101b33 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.5;
     }
-    h1 { margin: 0 0 6px; font-size: 20px; color: #38bdf8; }
-    p.sub { margin: 0 0 18px; font-size: 13px; color: #94a3b8; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 14px;
+    .wrap { max-width: 980px; margin: 0 auto; padding: 28px 16px 56px; }
+    header { padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+    .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--accent); margin: 0 0 6px; }
+    h1 { margin: 0; font-size: clamp(24px, 4vw, 34px); line-height: 1.15; }
+    .subtitle { margin: 8px 0 0; color: var(--muted); font-size: 14px; max-width: 60ch; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
+    .filter-btn {
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+      border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
     }
+    .filter-btn[aria-pressed="true"], .filter-btn:hover {
+      color: var(--text); border-color: var(--accent); background: var(--surface-2);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 14px; }
     .card {
-      background: #0f172a;
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      border-radius: 10px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 12px;
+      background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+      border: 1px solid var(--border); border-radius: var(--radius); padding: 18px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
     }
-    .card h2 { margin: 0 0 6px; font-size: 15px; color: #f8fafc; }
-    .card p { margin: 0; font-size: 12px; color: #94a3b8; line-height: 1.45; }
-    .meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-top: 8px;
+    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
+    .price { font-size: 16px; font-weight: 800; color: var(--ok); white-space: nowrap; }
+    .card h2 { margin: 0 0 6px; font-size: 17px; line-height: 1.3; }
+    .card p { margin: 0; color: var(--muted); font-size: 13px; }
+    .btn {
+      display: inline-block; text-align: center; text-decoration: none;
+      background: var(--cta); color: #fff; font-weight: 700; font-size: 13px;
+      padding: 11px 14px; border-radius: 10px;
     }
-    .price { font-weight: 700; color: #38bdf8; font-size: 14px; }
-    a.btn {
-      text-decoration: none;
-      background: #0284c7;
-      color: #fff;
-      padding: 7px 12px;
-      border-radius: 7px;
-      font-size: 12px;
-      font-weight: 700;
+    .btn:hover { background: var(--cta-hover); }
+    footer {
+      margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+      color: var(--muted); font-size: 12px;
     }
-    a.btn:hover { background: #0369a1; }
+    footer a { color: var(--accent); text-decoration: none; }
   </style>
 </head>
 <body>
-  <h1>RCS Digital — Builder &amp; Automation Catalog</h1>
-  <p class="sub">6 zero-dependency digital kits ($5–$29 USD) — Gemini DApp Companion community builds via PayRequest</p>
-  <div class="grid" id="catalog"></div>
-  <script>
-    const KITS = [
-      { name: "Content Pipeline Kit v1", price: "$9", desc: "Publishing & automation templates for social and blog workflows.", url: "https://payrequest.me/" },
-      { name: "Farcaster MiniApp Starter v1", price: "$19", desc: "Starter structure and manifest setup for Base & Farcaster Mini Apps.", url: "https://payrequest.me/" },
-      { name: "Sovereign Creator Starter Kit v1", price: "$5", desc: "Foundational creator launch assets and promo templates.", url: "https://payrequest.me/" },
-      { name: "Sovereign Onchain Builder Kit v1", price: "$29", desc: "Utilities and scripts for onchain indexing and workflows.", url: "https://payrequest.me/" },
-      { name: "Sovereign WebGL Landing v1", price: "$15", desc: "Interactive landing layout and visual starter files.", url: "https://payrequest.me/" },
-      { name: "Trade Alert Bot Presets v1", price: "$12", desc: "Configurable alert presets and automation examples.", url: "https://payrequest.me/" }
-    ];
-    const root = document.getElementById("catalog");
-    root.innerHTML = KITS.map(k => `
-      <article class="card">
+  <div class="wrap">
+    <header>
+      <p class="eyebrow">RCS Digital &bull; Farcaster Mini App</p>
+      <h1>Builder &amp; Automation Catalog</h1>
+      <p class="subtitle">6 zero-dependency digital kits built for Base, Farcaster, and solo creators. Instant checkout via PayRequest.</p>
+    </header>
+
+    <nav class="controls" aria-label="Filter products">
+      <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">All (6)</button>
+      <button class="filter-btn" type="button" data-filter="starter" aria-pressed="false">Starter Kits</button>
+      <button class="filter-btn" type="button" data-filter="web3" aria-pressed="false">Web3 &amp; 3D</button>
+      <button class="filter-btn" type="button" data-filter="automation" aria-pressed="false">Automation &amp; Bots</button>
+    </nav>
+
+    <main class="grid" id="catalog">
+      <article class="card" data-category="starter">
         <div>
-          <h2>${k.name}</h2>
-          <p>${k.desc}</p>
+          <div class="card-top"><span class="tag">Starter Kit</span><span class="price">$5 USD</span></div>
+          <h2>Sovereign Creator Starter Kit v1</h2>
+          <p>Lightweight foundational scaffold for creators launching clean digital products fast.</p>
         </div>
-        <div class="meta">
-          <span class="price">${k.price} USD</span>
-          <a class="btn" href="${k.url}" target="_blank" rel="noopener noreferrer">PayRequest</a>
-        </div>
+        <!-- Swap with exact PayRequest /p/ URL when ready -->
+        <a class="btn" href="https://payrequest.me/rcs-digital/p/sovereign-creator-starter-kit-v1" target="_blank" rel="noopener">Get Starter Kit — $5</a>
       </article>
-    `).join("");
+
+      <article class="card" data-category="automation">
+        <div>
+          <div class="card-top"><span class="tag">Alerts &amp; PM2</span><span class="price">$9 USD</span></div>
+          <h2>Trade &amp; Alert Bot — Pro Preset Pack v1</h2>
+          <p>5 drop-in JSON alert presets (macro, Base pulse, momentum, depeg watch, digest) + PM2 setup guide.</p>
+        </div>
+        <a class="btn" href="https://payrequest.me/rcs-digital/p/trade-alert-bot-pro-preset-pack-v1" target="_blank" rel="noopener">Get Preset Pack — $9</a>
+      </article>
+
+      <article class="card" data-category="starter">
+        <div>
+          <div class="card-top"><span class="tag">Onchain Kit</span><span class="price">$15 USD</span></div>
+          <h2>Sovereign Onchain Builder Kit v1</h2>
+          <p>Clean onchain developer kit with safe placeholders for rapid Base &amp; Web3 prototyping.</p>
+        </div>
+        <!-- Swap with exact PayRequest /p/ URL when ready -->
+        <a class="btn" href="https://payrequest.me/rcs-digital/p/sovereign-onchain-builder-kit-v1" target="_blank" rel="noopener">Get Builder Kit — $15</a>
+      </article>
+
+      <article class="card" data-category="automation">
+        <div>
+          <div class="card-top"><span class="tag">Content Pipeline</span><span class="price">$24 USD</span></div>
+          <h2>Automated Creator Content &amp; Blog Pipeline Kit v1</h2>
+          <p>Node.js 18+ script using native fetch to pull CoinGecko snapshots and publish dark-mode HTML posts.</p>
+        </div>
+        <a class="btn" href="https://payrequest.me/rcs-digital/p/automated-creator-content-blog-pipeline-kit-v1" target="_blank" rel="noopener">Get Pipeline Kit — $24</a>
+      </article>
+
+      <article class="card" data-category="web3">
+        <div>
+          <div class="card-top"><span class="tag">Farcaster / Base</span><span class="price">$29 USD</span></div>
+          <h2>Farcaster Mini App Starter Kit v1</h2>
+          <p>Zero-build Base (8453) Mini App scaffold with manifest template, wallet connect, and CORS config.</p>
+        </div>
+        <a class="btn" href="https://payrequest.me/rcs-digital/p/farcaster-mini-app-starter-kit-v1" target="_blank" rel="noopener">Get Mini App Kit — $29</a>
+      </article>
+
+      <article class="card" data-category="web3">
+        <div>
+          <div class="card-top"><span class="tag">WebGL / 3D</span><span class="price">$29 USD</span></div>
+          <h2>Sovereign 3D / WebGL Landing Page Template v1</h2>
+          <p>Interactive WebGL/Three.js landing scaffold built for fast launch without heavy build pipelines.</p>
+        </div>
+        <!-- Swap with exact PayRequest /p/ URL when ready -->
+        <a class="btn" href="https://payrequest.me/rcs-digital/p/sovereign-3d-webgl-landing-page-template-v1" target="_blank" rel="noopener">Get WebGL Template — $29</a>
+      </article>
+    </main>
+
+    <footer>
+      <span>RCS Digital &bull; Safe templates, zero hardcoded keys</span>
+      <span>
+        <a href="https://farcaster.xyz/geminidapp" target="_blank" rel="noopener">@geminidapp</a>
+        &middot;
+        <a href="https://payrequest.me/rcs-digital" target="_blank" rel="noopener">All Listings</a>
+      </span>
+    </footer>
+  </div>
+
+  <script>
+    const buttons = document.querySelectorAll(".filter-btn");
+    const cards = document.querySelectorAll("#catalog .card");
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const filter = btn.dataset.filter;
+        buttons.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        cards.forEach((card) => {
+          card.style.display = (filter === "all" || card.dataset.category === filter) ? "" : "none";
+        });
+      });
+    });
   </script>
 </body>
 </html>
