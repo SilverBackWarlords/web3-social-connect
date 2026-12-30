@@ -2041,25 +2041,43 @@ app.get("/.well-known/ard.json", (_req, res) => {
     },
     entries: [
       {
-        id: "rcs-digital-hub",
+        identifier: "urn:rcs:digital-hub",
         name: "RCS Digital Hub",
-        type: "catalog",
+        displayName: "RCS Digital Hub",
+        mediaType: "text/html",
         url: "https://web3-social-connect.onrender.com/digital.html",
-        description: "One-time downloadable developer and creator starter kits."
+        description: "One-time downloadable developer and creator starter kits.",
+        representativeQueries: [
+          "RCS Digital Hub starter kits",
+          "developer digital downloads",
+          "Gemini DApp Companion store"
+        ]
       },
       {
-        id: "sovereign-corridor-webgl",
+        identifier: "urn:rcs:sovereign-corridor-webgl",
         name: "Sovereign Corridor WebGL Simulator",
-        type: "webapp",
+        displayName: "Sovereign Corridor WebGL Simulator",
+        mediaType: "text/html",
         url: "https://web3-social-connect.web.app/game/",
-        description: "Interactive browser-based WebGL demonstration and educational simulator."
+        description: "Interactive browser-based WebGL demonstration and educational simulator.",
+        representativeQueries: [
+          "Sovereign Corridor WebGL simulator",
+          "3D decentralized network demo",
+          "browser WebGL fleet simulator"
+        ]
       },
       {
-        id: "farcaster-manifest",
+        identifier: "urn:rcs:farcaster-manifest",
         name: "Farcaster Mini App Manifest",
-        type: "manifest",
+        displayName: "Farcaster Mini App Manifest",
+        mediaType: "application/json",
         url: "https://web3-social-connect.onrender.com/.well-known/farcaster.json",
-        description: "Farcaster Frame and Mini App configuration."
+        description: "Farcaster Frame and Mini App configuration.",
+        representativeQueries: [
+          "Farcaster Mini App manifest",
+          "Gemini DApp Companion frame config",
+          "Base Mini App metadata"
+        ]
       }
     ]
   });
