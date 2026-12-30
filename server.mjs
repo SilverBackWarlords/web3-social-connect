@@ -2028,6 +2028,38 @@ app.get('/refund.html', servePolicy('refund.html'));
 app.get('/privacy.html', servePolicy('privacy.html'));
 app.get('/terms.html', servePolicy('terms.html'));
 app.get('/shipping.html', servePolicy('shipping.html'));
+app.get("/.well-known/ard.json", (_req, res) => {
+  res.type("application/json").json({
+    name: "Gemini DApp Companion",
+    description: "Web3 social companion, developer digital hub, and interactive WebGL fleet simulator built by RCS DISTRIBUTION AND RETAIL, LLC.",
+    url: "https://web3-social-connect.onrender.com/",
+    provider: {
+      name: "RCS DISTRIBUTION AND RETAIL, LLC",
+      url: "https://web3-social-connect.onrender.com/"
+    },
+    resources: [
+      {
+        name: "RCS Digital Hub",
+        type: "catalog",
+        url: "https://web3-social-connect.onrender.com/digital.html",
+        description: "One-time downloadable developer and creator starter kits."
+      },
+      {
+        name: "Sovereign Corridor WebGL Simulator",
+        type: "webapp",
+        url: "https://web3-social-connect.web.app/game/",
+        description: "Interactive browser-based WebGL demonstration and educational simulator."
+      },
+      {
+        name: "Farcaster Mini App Manifest",
+        type: "manifest",
+        url: "https://web3-social-connect.onrender.com/.well-known/farcaster.json",
+        description: "Farcaster Frame and Mini App configuration."
+      }
+    ]
+  });
+});
+
 app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 
 app.use((err, _req, res, _next) => {
