@@ -25,6 +25,11 @@ app.use('/api/store', storeRouter);
 // 4. Health check
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 
+// Well-known ARD manifest for AI discoverability
+app.get("/.well-known/ard.json", (_req, res) => {
+  res.type("application/json").sendFile(path.join(__dirname, "../public/.well-known/ard.json"));
+});
+
 // 5. Serve frontend static files from dist/
 app.use(express.static(path.join(__dirname, '../dist')));
 
