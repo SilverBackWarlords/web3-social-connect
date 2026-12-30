@@ -2029,7 +2029,9 @@ app.get('/privacy.html', servePolicy('privacy.html'));
 app.get('/terms.html', servePolicy('terms.html'));
 app.get('/shipping.html', servePolicy('shipping.html'));
 app.get("/.well-known/ard.json", (_req, res) => {
+  res.set("Cache-Control", "public, max-age=3600");
   res.type("application/json").json({
+    specVersion: "1.0",
     name: "Gemini DApp Companion",
     description: "Web3 social companion, developer digital hub, and interactive WebGL fleet simulator built by RCS DISTRIBUTION AND RETAIL, LLC.",
     url: "https://web3-social-connect.onrender.com/",
@@ -2037,20 +2039,23 @@ app.get("/.well-known/ard.json", (_req, res) => {
       name: "RCS DISTRIBUTION AND RETAIL, LLC",
       url: "https://web3-social-connect.onrender.com/"
     },
-    resources: [
+    entries: [
       {
+        id: "rcs-digital-hub",
         name: "RCS Digital Hub",
         type: "catalog",
         url: "https://web3-social-connect.onrender.com/digital.html",
         description: "One-time downloadable developer and creator starter kits."
       },
       {
+        id: "sovereign-corridor-webgl",
         name: "Sovereign Corridor WebGL Simulator",
         type: "webapp",
         url: "https://web3-social-connect.web.app/game/",
         description: "Interactive browser-based WebGL demonstration and educational simulator."
       },
       {
+        id: "farcaster-manifest",
         name: "Farcaster Mini App Manifest",
         type: "manifest",
         url: "https://web3-social-connect.onrender.com/.well-known/farcaster.json",
