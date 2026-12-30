@@ -2041,9 +2041,10 @@ app.get("/.well-known/ard.json", (_req, res) => {
     },
     entries: [
       {
-        identifier: "urn:rcs:digital-hub",
+        identifier: "urn:air:rcs-distribution:digital-hub:catalog",
         name: "RCS Digital Hub",
         displayName: "RCS Digital Hub",
+        type: "text/html",
         mediaType: "text/html",
         url: "https://web3-social-connect.onrender.com/digital.html",
         description: "One-time downloadable developer and creator starter kits.",
@@ -2054,9 +2055,10 @@ app.get("/.well-known/ard.json", (_req, res) => {
         ]
       },
       {
-        identifier: "urn:rcs:sovereign-corridor-webgl",
+        identifier: "urn:air:rcs-distribution:sovereign-corridor-webgl:webapp",
         name: "Sovereign Corridor WebGL Simulator",
         displayName: "Sovereign Corridor WebGL Simulator",
+        type: "text/html",
         mediaType: "text/html",
         url: "https://web3-social-connect.web.app/game/",
         description: "Interactive browser-based WebGL demonstration and educational simulator.",
@@ -2067,9 +2069,10 @@ app.get("/.well-known/ard.json", (_req, res) => {
         ]
       },
       {
-        identifier: "urn:rcs:farcaster-manifest",
+        identifier: "urn:air:rcs-distribution:farcaster-manifest:manifest",
         name: "Farcaster Mini App Manifest",
         displayName: "Farcaster Mini App Manifest",
+        type: "application/json",
         mediaType: "application/json",
         url: "https://web3-social-connect.onrender.com/.well-known/farcaster.json",
         description: "Farcaster Frame and Mini App configuration.",
