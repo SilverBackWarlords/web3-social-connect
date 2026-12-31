@@ -71,3 +71,4 @@ drafts/
 # Disabled/local tokens
 *.disabled
 blogger_token*.json
+.backups/

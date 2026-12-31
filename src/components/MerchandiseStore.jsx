@@ -829,7 +829,32 @@ export default function MerchandiseStore() {
     country: 'US'
   });
 
+  const storeRef = useRef(null);
+  const [shouldLoadMerch, setShouldLoadMerch] = useState(() =>
+    typeof window !== 'undefined' && /merch|store/i.test(window.location.hash + window.location.pathname)
+  );
+
   useEffect(() => {
+    if (shouldLoadMerch) return;
+    const el = storeRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setShouldLoadMerch(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setShouldLoadMerch(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '300px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [shouldLoadMerch]);
+  useEffect(() => {
+    if (!shouldLoadMerch) return;
     let active = true;
     let liveLoaded = false;
 
@@ -861,7 +886,7 @@ export default function MerchandiseStore() {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, []);
+  }, [shouldLoadMerch]);
 
   const updateShippingField = useCallback((field, value) => {
     setShippingDetails((prev) => ({ ...prev, [field]: value }));
@@ -915,7 +940,8 @@ export default function MerchandiseStore() {
 
   return (
     <div
-      style={S.container}
+        ref={storeRef}
+        style={S.container}
       onPointerDown={ensurePaymentSdkLoaded}
       onKeyDown={ensurePaymentSdkLoaded}
       onFocusCapture={ensurePaymentSdkLoaded}

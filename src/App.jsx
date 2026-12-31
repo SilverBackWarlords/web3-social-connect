@@ -1,14 +1,19 @@
-import React, { useState, useEffect, lazy, Suspense } from "react";
+import React, { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { useAccount, useConnect, useDisconnect } from "wagmi";
 import MerchandiseStore from "./components/MerchandiseStore";
 const SalesBotWidget = lazy(() => import("./components/SalesBotWidget"));
 import { Web3Backend } from "./api-client";
+import { config, getWalletConnectConnector } from "./wagmi";
 
 const SovereignSettings = lazy(() => import("./components/SovereignSettings"));
 const SovereignTapCard = lazy(() => import("./components/SovereignTapCard"));
 const SovereignSocialCard = lazy(() => import("./components/SovereignSocialCard"));
 const GamingPage = lazy(() => import("./pages/Gaming.jsx"));
 const PuzzleModal = lazy(() => import("./components/PuzzleModal"));
+
+const HAS_WALLETCONNECT_PROJECT_ID = Boolean(
+  import.meta.env.VITE_WALLETCONNECT_PROJECT_ID
+);
 
 const getSdk = () =>
   import("@farcaster/miniapp-sdk")
@@ -59,6 +64,7 @@ export default function App() {
   const { connect, connectors, isPending: isConnecting } = useConnect();
   const { disconnect } = useDisconnect();
   const [walletMenuOpen, setWalletMenuOpen] = useState(false);
+  const [isLoadingWalletConnect, setIsLoadingWalletConnect] = useState(false);
 
   const [activeTab, setActiveTab] = useState("merchandise");
   const [digitalModalOpen, setDigitalModalOpen] = useState(false);
@@ -101,6 +107,30 @@ export default function App() {
   const resolvedFid = fcContext?.user?.fid || null;
   const resolvedWallet = address || null;
   const hasIdentity = Boolean(resolvedFid || resolvedWallet);
+  const isWalletBusy = isConnecting || isLoadingWalletConnect;
+
+  const handleConnectConnector = useCallback(
+    (connector) => {
+      if (!connector) return;
+      setWalletMenuOpen(false);
+      connect({ connector });
+    },
+    [connect]
+  );
+
+  const handleConnectWalletConnect = useCallback(async () => {
+    setIsLoadingWalletConnect(true);
+    try {
+      const connector = await getWalletConnectConnector();
+      if (!connector) return;
+      setWalletMenuOpen(false);
+      connect({ connector });
+    } catch (err) {
+      console.warn("WalletConnect load/connect failed:", err);
+    } finally {
+      setIsLoadingWalletConnect(false);
+    }
+  }, [connect]);
 
   useEffect(() => {
     let cancelled = false;
@@ -494,7 +524,7 @@ export default function App() {
                 <>
                   <button
                     type="button"
-                    disabled={isConnecting}
+                    disabled={isWalletBusy}
                     onClick={() => setWalletMenuOpen((prev) => !prev)}
                     style={{
                       background: "linear-gradient(135deg, #0284c7, #2563eb)",
@@ -504,11 +534,15 @@ export default function App() {
                       borderRadius: "8px",
                       fontSize: "12px",
                       fontWeight: "bold",
-                      cursor: isConnecting ? "wait" : "pointer",
+                      cursor: isWalletBusy ? "wait" : "pointer",
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {isConnecting ? "Connecting..." : "Connect Wallet"}
+                    {isLoadingWalletConnect
+                      ? "Loading WalletConnect..."
+                      : isConnecting
+                      ? "Connecting..."
+                      : "Connect Wallet"}
                   </button>
 
                   {walletMenuOpen && (
@@ -572,11 +606,8 @@ export default function App() {
                           <button
                             key={connector.uid || connector.id || connector.name}
                             type="button"
-                            disabled={isConnecting}
-                            onClick={() => {
-                              setWalletMenuOpen(false);
-                              connect({ connector });
-                            }}
+                            disabled={isWalletBusy}
+                            onClick={() => handleConnectConnector(connector)}
                             style={{
                               background: "rgba(30, 41, 59, 0.95)",
                               color: "#f8fafc",
@@ -593,6 +624,29 @@ export default function App() {
                             {connector.name}
                           </button>
                         ))}
+                        {HAS_WALLETCONNECT_PROJECT_ID && (
+                          <button
+                            type="button"
+                            disabled={isWalletBusy}
+                            onClick={handleConnectWalletConnect}
+                            style={{
+                              background: "rgba(30, 41, 59, 0.95)",
+                              color: "#7dd3fc",
+                              border: "1px solid rgba(56, 189, 248, 0.45)",
+                              padding: "8px 12px",
+                              borderRadius: "8px",
+                              fontSize: "12px",
+                              fontWeight: "600",
+                              cursor: "pointer",
+                              whiteSpace: "nowrap",
+                              flexShrink: 0,
+                            }}
+                          >
+                            {isLoadingWalletConnect
+                              ? "Loading WC..."
+                              : "WalletConnect"}
+                          </button>
+                        )}
                         <a
                           href="https://keys.gemini.com"
                           target="_blank"
